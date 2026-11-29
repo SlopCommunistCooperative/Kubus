@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-11-26T21:05:00+08:00",
-  "title": "Design System: Meowmos",
+  "title": "Design System: Kubus",
   "seededFrom": {
     "world": "wayfinding-cartography-signage-terminal-yellow-wayfinding",
     "seed": "seed:153c8f71b89770ea"
@@ -68,7 +68,7 @@
   ],
   "narrative": {
     "northStar": "Terminal Yellow Wayfinding on Material 3 Expressive",
-    "overview": "Meowmos pairs Jetpack Compose Material 3 Expressive components with disciplined airport wayfinding contrast so family and group members instantly recognize note spaces, sync states, and destinations.",
+    "overview": "Kubus pairs Jetpack Compose Material 3 Expressive components with disciplined airport wayfinding contrast so family and group members instantly recognize note spaces, sync states, and destinations.",
     "keyCharacteristics": [
       "Adaptive 4-tab ShortNavigationBar (3 tabs for local accounts) and >=600dp NavigationRail",
       "Signal Yellow reserved exclusively for active navigation, primary FAB, pinned markers, and space selection",

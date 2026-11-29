@@ -1,5 +1,5 @@
 ---
-name: Meowmos Design System
+name: Kubus Design System
 description: Terminal Yellow Wayfinding built on Jetpack Compose Material 3 Expressive for shared family and group note-taking.
 world: "wayfinding-cartography-signage-terminal-yellow-wayfinding"
 colors:
@@ -116,21 +116,21 @@ components:
     height: "64px"
 ---
 
-# Design System: Meowmos
+# Design System: Kubus
 
 ## Overview
 
-Meowmos uses the Terminal Yellow Wayfinding palette and Jetpack Compose Material 3 Expressive (`1.5.0`). Memo cards show each note's space, author, pin, and sync status where applicable.
+Kubus uses the Terminal Yellow Wayfinding palette and Jetpack Compose Material 3 Expressive (`1.5.0`). Memo cards show each note's space, author, pin, and sync status where applicable.
 
 The navigation drawer is retired in favor of an adaptive Material 3 navigation shell: a compact `ShortNavigationBar` with 4 destinations (`Memos`, `Explore`, `Resources`, `Me`; 3 for local accounts where `Explore` is hidden) on phone widths, transitioning seamlessly into a persistent `NavigationRail` at medium and expanded widths (`>= 600dp`) alongside the two-pane `MemoListDetailLayout` (`>= 840dp`). All tags live directly inside `SearchPage` for immediate discovery and filtering.
 
 ## Colors
 
-Meowmos uses Material You colors by default. To use the Terminal Yellow Wayfinding palette, open Preferences in Settings and turn off **Material You colors**. Meowmos still follows the system light or dark mode.
+Kubus uses Material You colors by default. To use the Terminal Yellow Wayfinding palette, open Preferences in Settings and turn off **Material You colors**. Kubus still follows the system light or dark mode.
 
 - **Signal Yellow (`#F4CC00`) + Signal Ink (`#181500`)**: Reserved strictly for wayfinding beacons—the active navigation indicator pill, primary compose FAB, pinned note badge, and active posting-space selector. Contrast exceeds 11:1.
 - **Tonal Plaster & Charcoal Surfaces**: Light mode pairs a warm plaster canvas (`#F5F5F0`) with crisp white cards (`#FFFFFF`) and `1dp` subtle borders (`#C9CAC0`). Dark mode flips to departure-hall charcoal (`#111210`) with elevated charcoal cards (`#181916`) and glowing signal beacons.
-- **Extended Semantic Tokens (`MeowmosTheme.colors`)**: `wayfindingContainer`, `beaconContainer`, `cardSurface`, `pinnedBorder`, and a 5-step `heatmapEmpty` / `heatmapLevel1..4` ramp derived from the active `ColorScheme` so light, dark, and Material You dynamic themes stay harmonious.
+- **Extended Semantic Tokens (`KubusTheme.colors`)**: `wayfindingContainer`, `beaconContainer`, `cardSurface`, `pinnedBorder`, and a 5-step `heatmapEmpty` / `heatmapLevel1..4` ramp derived from the active `ColorScheme` so light, dark, and Material You dynamic themes stay harmonious.
 
 Source of truth: `app/src/main/java/io/github/slopcommunistcooperative/meowmos/ui/theme/Color.kt`, `DesignTokens.kt`, and `Theme.kt`.
 
@@ -143,11 +143,11 @@ Built on the Android system humanist sans-serif family (`FontFamily.SansSerif`, 
 
 ## Iconography
 
-App, widget, and shortcut controls use Google Material Symbols Sharp at weight 400, grade 0, and optical size 24. Use filled icons only for the selected top-level destination. Directional icons mirror in right-to-left layouts. Keep the Meowmos launcher icon and Memos account mark unchanged.
+App, widget, and shortcut controls use Google Material Symbols Sharp at weight 400, grade 0, and optical size 24. Use filled icons only for the selected top-level destination. Directional icons mirror in right-to-left layouts. Keep the Kubus launcher icon and Memos account mark unchanged.
 
 ## Layout
 
-- **Grid & Rhythm**: Strict `4dp / 8dp` spacing scale (`MeowmosSpacing`: `4, 8, 12, 16, 24dp`). Memo cards use `16dp` horizontal screen inset and `6dp` vertical margin (`12dp` gap between cards).
+- **Grid & Rhythm**: Strict `4dp / 8dp` spacing scale (`KubusSpacing`: `4, 8, 12, 16, 24dp`). Memo cards use `16dp` horizontal screen inset and `6dp` vertical margin (`12dp` gap between cards).
 - **Adaptive Breakpoints**:
   - `< 600dp` (Compact): `ShortNavigationBar` at bottom; `ExtendedFloatingActionButton` on `MemosHomePage` collapses on scroll.
   - `>= 600dp` (Medium/Expanded): Persistent `NavigationRail` on start edge hosting the single compose `FloatingActionButton`; home page hides its duplicate FAB.
@@ -156,15 +156,15 @@ App, widget, and shortcut controls use Google Material Symbols Sharp at weight 4
 
 ## Elevation & Depth
 
-Meowmos relies on **tonal surface layering + crisp `1dp` structural outlines** rather than heavy drop shadows:
+Kubus relies on **tonal surface layering + crisp `1dp` structural outlines** rather than heavy drop shadows:
 
 - Page ground sits on `surface` (`#F5F5F0` light / `#111210` dark).
-- Memo cards and settings groups sit on `MeowmosTheme.colors.cardSurface` (`#FFFFFF` light / `#181916` dark) with `1dp` `outlineVariant` border (`1.5dp` `pinnedBorder` when pinned).
+- Memo cards and settings groups sit on `KubusTheme.colors.cardSurface` (`#FFFFFF` light / `#181916` dark) with `1dp` `outlineVariant` border (`1.5dp` `pinnedBorder` when pinned).
 - Navigation chrome (`ShortNavigationBar`, `NavigationRail`, scrolled `TopAppBar`) steps to `surfaceContainer` (`#E8E8DF` light / `#1F211C` dark) with a `1dp` divider.
 
 ## Shapes
 
-Defined in `MeowmosShapes` (`Shape.kt`):
+Defined in `KubusShapes` (`Shape.kt`):
 
 - `extraSmall` (`4dp`): Activity heatmap cells and `WayfindingBadge` tags.
 - `small` (`8dp`): Tag filter chips, posting-space button, icon tiles.
@@ -201,13 +201,13 @@ Defined in `MeowmosShapes` (`Shape.kt`):
 ## Do's and Don'ts
 
 ### Do:
-- **Do** reserve `MeowmosTheme.colors.wayfindingContainer` (Signal Yellow) for wayfinding signals: active navigation state, primary FAB, pinned markers, and active posting space.
-- Use `MeowmosTheme.colors` and `MaterialTheme.colorScheme` for colors that change with the active palette.
+- **Do** reserve `KubusTheme.colors.wayfindingContainer` (Signal Yellow) for wayfinding signals: active navigation state, primary FAB, pinned markers, and active posting space.
+- Use `KubusTheme.colors` and `MaterialTheme.colorScheme` for colors that change with the active palette.
 - **Do** keep one primary FAB per screen (`NavigationRail` header on wide screens, bottom-end `ExtendedFloatingActionButton` on compact screens).
 - **Do** maintain at least `48x48dp` interactive targets via `ActionIconButton` and standard Material 3 controls.
 
 ### Don't:
 - **Don't** flood large card backgrounds or body copy with Signal Yellow.
-- **Don't** hardcode hex colors inside UI composables (such as heatmap tiles); always read from `MeowmosTheme.colors` or `MaterialTheme.colorScheme`.
+- **Don't** hardcode hex colors inside UI composables (such as heatmap tiles); always read from `KubusTheme.colors` or `MaterialTheme.colorScheme`.
 - **Don't** reintroduce a modal navigation drawer or split top-level navigation across two patterns.
 - **Don't** bypass Spaces destination memory, autosave, or predictive Back in the editor or list-detail browser.
