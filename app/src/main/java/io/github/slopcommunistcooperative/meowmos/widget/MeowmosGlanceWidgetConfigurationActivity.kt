@@ -55,7 +55,7 @@ import kotlinx.coroutines.launch
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.service.MemoService
 import io.github.slopcommunistcooperative.meowmos.ui.security.AppLockGate
-import io.github.slopcommunistcooperative.meowmos.ui.theme.MeowmosTheme
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import io.github.slopcommunistcooperative.meowmos.util.AppLanguage
 import javax.inject.Inject
 
@@ -91,7 +91,7 @@ class MeowmosGlanceWidgetConfigurationActivity : FragmentActivity() {
 
         setContent {
             AppLockGate { dynamicColor ->
-                MeowmosTheme(dynamicColor = dynamicColor) {
+                KubusTheme(dynamicColor = dynamicColor) {
                     ConfigurationScreen()
                 }
             }
@@ -124,9 +124,9 @@ class MeowmosGlanceWidgetConfigurationActivity : FragmentActivity() {
                     glanceId = glanceId
                 )
                 
-                selectedTag = prefs[MeowmosWidgetKeys.filterTag]
-                pinnedOnly = prefs[MeowmosWidgetKeys.pinnedOnly] ?: false
-                maxItems = (prefs[MeowmosWidgetKeys.maxItems] ?: 10).toFloat()
+                selectedTag = prefs[KubusWidgetKeys.filterTag]
+                pinnedOnly = prefs[KubusWidgetKeys.pinnedOnly] ?: false
+                maxItems = (prefs[KubusWidgetKeys.maxItems] ?: 10).toFloat()
             } catch (e: Exception) {
                 // Ignore error
             } finally {
@@ -250,15 +250,15 @@ class MeowmosGlanceWidgetConfigurationActivity : FragmentActivity() {
             
             updateAppWidgetState(this@MeowmosGlanceWidgetConfigurationActivity, glanceId) { prefs ->
                 if (filterTag != null) {
-                    prefs[MeowmosWidgetKeys.filterTag] = filterTag
+                    prefs[KubusWidgetKeys.filterTag] = filterTag
                 } else {
-                    prefs.remove(MeowmosWidgetKeys.filterTag)
+                    prefs.remove(KubusWidgetKeys.filterTag)
                 }
-                prefs[MeowmosWidgetKeys.pinnedOnly] = pinnedOnly
-                prefs[MeowmosWidgetKeys.maxItems] = maxItems
+                prefs[KubusWidgetKeys.pinnedOnly] = pinnedOnly
+                prefs[KubusWidgetKeys.maxItems] = maxItems
             }
             
-            MeowmosGlanceWidget().update(this@MeowmosGlanceWidgetConfigurationActivity, glanceId)
+            KubusGlanceWidget().update(this@MeowmosGlanceWidgetConfigurationActivity, glanceId)
             
             val resultValue = Intent().apply {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)

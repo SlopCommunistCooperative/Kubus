@@ -1,6 +1,6 @@
 ---
 name: verify-memo-destination
-description: Check that the Meowmos editor waits for the posting destination before saving. Run this when changing remembered Memos Spaces, initialization, Post, Back, Close, autosave, or the background save.
+description: Check that the Kubus editor waits for the posting destination before saving. Run this when changing remembered Memos Spaces, initialization, Post, Back, Close, autosave, or the background save.
 ---
 
 # Verify memo destination readiness

@@ -7,7 +7,7 @@ import com.skydoves.sandwich.ApiResponse
 import kotlinx.coroutines.runBlocking
 import io.github.slopcommunistcooperative.meowmos.data.api.*
 import io.github.slopcommunistcooperative.meowmos.data.local.FileStorage
-import io.github.slopcommunistcooperative.meowmos.data.local.MeowmosDatabase
+import io.github.slopcommunistcooperative.meowmos.data.local.KubusDatabase
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocation
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocationChange
@@ -21,7 +21,7 @@ import java.lang.reflect.Proxy
 import java.time.Instant
 
 class LocationSyncTest {
-    private lateinit var database: MeowmosDatabase
+    private lateinit var database: KubusDatabase
     private lateinit var repository: SyncingRepository
     private val account = Account.MemosV1(MemosAccount(remoteIdentifier = "users/a"))
     private val remote = linkedMapOf<String, MemosV1Memo>()
@@ -31,7 +31,7 @@ class LocationSyncTest {
 
     @Before fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        database = Room.inMemoryDatabaseBuilder(context, MeowmosDatabase::class.java).build()
+        database = Room.inMemoryDatabaseBuilder(context, KubusDatabase::class.java).build()
         val api = Proxy.newProxyInstance(MemosV1Api::class.java.classLoader, arrayOf(MemosV1Api::class.java)) { _, method, args ->
             when (method.name) {
                 "getCurrentUser" -> ApiResponse.Success(GetCurrentUserResponse(MemosV1User("users/a", username = "a")))

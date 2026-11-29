@@ -18,7 +18,7 @@ class LocationMigrationTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val name = "location-migration-${UUID.randomUUID()}"
         val testContext = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().context
-        val schema = testContext.assets.open("io.github.slopcommunistcooperative.meowmos.data.local.MeowmosDatabase/1.json").bufferedReader().use {
+        val schema = testContext.assets.open("io.github.slopcommunistcooperative.meowmos.data.local.KubusDatabase/1.json").bufferedReader().use {
             Json.parseToJsonElement(it.readText()).jsonObject.getValue("database").jsonObject
         }
         context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { db ->
@@ -34,8 +34,8 @@ class LocationMigrationTest {
             db.execSQL("INSERT INTO resources(identifier, accountKey, date, filename, uri, memoId) VALUES ('file', 'local', 1000, 'file.txt', 'file:///test', 'old')")
             db.version = 1
         }
-        val database = Room.databaseBuilder(context, MeowmosDatabase::class.java, name)
-            .addMigrations(MeowmosDatabase.MIGRATION_1_2, MeowmosDatabase.MIGRATION_2_3).build()
+        val database = Room.databaseBuilder(context, KubusDatabase::class.java, name)
+            .addMigrations(KubusDatabase.MIGRATION_1_2, KubusDatabase.MIGRATION_2_3).build()
         try {
             val memo = requireNotNull(database.memoDao().getMemoById("old", "local"))
             assertEquals("keep me", memo.content)

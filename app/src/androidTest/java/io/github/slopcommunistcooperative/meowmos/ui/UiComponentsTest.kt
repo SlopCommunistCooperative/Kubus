@@ -3,7 +3,7 @@ package io.github.slopcommunistcooperative.meowmos.ui
 import android.content.res.Configuration
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
-import io.github.slopcommunistcooperative.meowmos.ui.theme.MeowmosTheme
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import java.util.Locale
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -62,7 +62,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.page.memoinput.MemoSpacePic
 import io.github.slopcommunistcooperative.meowmos.ui.page.memoinput.MemoVisibilityPicker
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.MemoListDetailLayout
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
-import io.github.slopcommunistcooperative.meowmos.ui.page.memos.MeowmosDestination
+import io.github.slopcommunistcooperative.meowmos.ui.page.memos.KubusDestination
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.MemosNavigationScaffold
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.MemoSearchBar
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.PagingStatus
@@ -105,7 +105,7 @@ class UiComponentsTest {
         val preference = CompletableDeferred<MemoSpace>()
         val publishedTo = mutableListOf<String?>()
         compose.setContent {
-            MeowmosTheme(dynamicColor = false) {
+            KubusTheme(dynamicColor = false) {
                 var destination by remember { mutableStateOf<MemoSpace?>(null) }
                 LaunchedEffect(Unit) { destination = preference.await() }
                 MemoInputTopBar(
@@ -129,7 +129,7 @@ class UiComponentsTest {
 
     @Test fun commentAudienceLabelOpensTheDropdownAndTracksSelection() {
         compose.setContent {
-            MeowmosTheme(dynamicColor = false) {
+            KubusTheme(dynamicColor = false) {
                 var visibility by remember { mutableStateOf(MemoVisibility.PRIVATE) }
                 var expanded by remember { mutableStateOf(false) }
                 MemoVisibilityPicker(
@@ -153,9 +153,9 @@ class UiComponentsTest {
 
     @Test fun bottomNavigationSwitchesDestinationsAndRespectsDestinationList() {
         var selected by mutableStateOf(RouteName.MEMOS)
-        val localDestinations = MeowmosDestination.entries.filterNot { it == MeowmosDestination.EXPLORE }
+        val localDestinations = KubusDestination.entries.filterNot { it == KubusDestination.EXPLORE }
         compose.setContent {
-            MeowmosTheme(dynamicColor = false) {
+            KubusTheme(dynamicColor = false) {
                 MemosNavigationScaffold(
                     useRail = false,
                     destinations = localDestinations,
@@ -180,18 +180,18 @@ class UiComponentsTest {
         val zhContext = context.createConfigurationContext(zhConfig)
         assertEquals(
             listOf("笔记", "探索", "资源", "我"),
-            MeowmosDestination.entries.map { zhContext.getString(it.labelRes) },
+            KubusDestination.entries.map { zhContext.getString(it.labelRes) },
         )
     }
 
     @Test fun returningToATabRestoresItsPreviousSelection() {
         compose.setContent {
-            MeowmosTheme(dynamicColor = false) {
+            KubusTheme(dynamicColor = false) {
                 val navController = rememberNavController()
                 val entry by navController.currentBackStackEntryAsState()
                 MemosNavigationScaffold(
                     useRail = false,
-                    destinations = listOf(MeowmosDestination.MEMOS, MeowmosDestination.RESOURCES),
+                    destinations = listOf(KubusDestination.MEMOS, KubusDestination.RESOURCES),
                     selectedRoute = entry?.destination?.route ?: RouteName.MEMOS,
                     onSelectDestination = { navController.navigateToMemoTab(it.route) },
                     onCompose = {},
@@ -245,7 +245,7 @@ class UiComponentsTest {
         var copies = 0
         var deletes = 0
         compose.setContent {
-            MeowmosTheme(dynamicColor = false) {
+            KubusTheme(dynamicColor = false) {
                 MemoOverflowMenu(onDelete = { deletes++ }) {
                     listOf(MemoMenuAction(R.string.copy, R.drawable.symbol_content_copy) { copies++ })
                 }
@@ -277,7 +277,7 @@ class UiComponentsTest {
     @Test fun syncingKeepsTheSearchTargetInPlaceAndDisablesSync() {
         var syncing by mutableStateOf(false)
         compose.setContent {
-            MeowmosTheme(dynamicColor = false) {
+            KubusTheme(dynamicColor = false) {
                 Row {
                     SyncStatusBadge(syncing = syncing, unsyncedCount = 3, onSync = { syncing = true })
                     Button(onClick = {}) { Text("Search target") }
@@ -357,11 +357,11 @@ class UiComponentsTest {
     @Test fun selectionSurvivesChangingBetweenOneAndTwoPanes() {
         var wide by mutableStateOf(true)
         compose.setContent {
-            MeowmosTheme(dynamicColor = false) {
+            KubusTheme(dynamicColor = false) {
                 CompositionLocalProvider(LocalDensity provides Density(if (wide) 0.5f else 4f)) {
                     MemosNavigationScaffold(
                         useRail = wide,
-                        destinations = MeowmosDestination.entries,
+                        destinations = KubusDestination.entries,
                         selectedRoute = RouteName.MEMOS,
                         onSelectDestination = {},
                         onCompose = {},

@@ -31,7 +31,7 @@ import androidx.paging.compose.itemKey
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.model.Memo
 import io.github.slopcommunistcooperative.meowmos.ui.component.ExploreMemoCard
-import io.github.slopcommunistcooperative.meowmos.ui.component.MeowmosEmptyState
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusEmptyState
 import io.github.slopcommunistcooperative.meowmos.ui.util.edgeToEdgeContentPadding
 import io.github.slopcommunistcooperative.meowmos.viewmodel.ExploreViewModel
 
@@ -55,7 +55,7 @@ internal fun ExploreListContent(memos: LazyPagingItems<Memo>, contentPadding: Pa
             }
         } else if (memos.itemCount == 0) {
             item(key = "empty") {
-                MeowmosEmptyState(
+                KubusEmptyState(
                     icon = ImageVector.vectorResource(R.drawable.symbol_explore),
                     title = stringResource(R.string.no_memos),
                 )

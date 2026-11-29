@@ -29,7 +29,7 @@ import io.github.slopcommunistcooperative.meowmos.data.constant.MemosVersionSupp
 import io.github.slopcommunistcooperative.meowmos.data.constant.MemosVersionSupport.MEMOS_V1_MAX_VERSION
 import io.github.slopcommunistcooperative.meowmos.data.constant.MemosVersionSupport.MEMOS_V1_MIN_VERSION
 import io.github.slopcommunistcooperative.meowmos.data.local.FileStorage
-import io.github.slopcommunistcooperative.meowmos.data.local.MeowmosDatabase
+import io.github.slopcommunistcooperative.meowmos.data.local.KubusDatabase
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.ResourceEntity
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.data.model.LocalAccount
@@ -61,7 +61,7 @@ import javax.inject.Singleton
 class AccountService @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val okHttpClient: OkHttpClient,
-    private val database: MeowmosDatabase,
+    private val database: KubusDatabase,
     private val fileStorage: FileStorage,
     private val secureTokenStorage: SecureTokenStorage,
 ) {

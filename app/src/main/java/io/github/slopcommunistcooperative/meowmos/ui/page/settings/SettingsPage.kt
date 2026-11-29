@@ -49,8 +49,8 @@ import io.github.slopcommunistcooperative.meowmos.ext.settingsDataStore
 import io.github.slopcommunistcooperative.meowmos.ext.string
 import io.github.slopcommunistcooperative.meowmos.ui.component.MemosIcon
 import io.github.slopcommunistcooperative.meowmos.ui.component.WayfindingSectionHeader
-import io.github.slopcommunistcooperative.meowmos.ui.component.meowmosCardBorder
-import io.github.slopcommunistcooperative.meowmos.ui.component.meowmosCardColors
+import io.github.slopcommunistcooperative.meowmos.ui.component.kubusCardBorder
+import io.github.slopcommunistcooperative.meowmos.ui.component.kubusCardColors
 import io.github.slopcommunistcooperative.meowmos.ui.util.edgeToEdgeContentPadding
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
 import io.github.slopcommunistcooperative.meowmos.ui.security.AppLockAuthenticator
@@ -383,7 +383,7 @@ fun SettingsPage(
                 )
                 SettingsGroupCard {
                     SettingItem(icon = ImageVector.vectorResource(R.drawable.symbol_web), text = R.string.website.string) {
-                        uriHandler.openUri("https://github.com/SlopCommunistCooperative/Meowmos-Android")
+                        uriHandler.openUri("https://github.com/SlopCommunistCooperative/Kubus")
                     }
                     SettingsGroupDivider()
                     SettingItem(icon = ImageVector.vectorResource(R.drawable.symbol_lock), text = R.string.privacy_policy.string) {
@@ -398,7 +398,7 @@ fun SettingsPage(
                         icon = ImageVector.vectorResource(R.drawable.symbol_bug_report),
                         text = R.string.report_an_issue.string,
                     ) {
-                        uriHandler.openUri("https://github.com/SlopCommunistCooperative/Meowmos-Android/issues")
+                        uriHandler.openUri("https://github.com/SlopCommunistCooperative/Kubus/issues")
                     }
                 }
             }
@@ -531,8 +531,8 @@ private fun SettingsGroupCard(
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
         shape = MaterialTheme.shapes.medium,
-        colors = meowmosCardColors(),
-        border = meowmosCardBorder(),
+        colors = kubusCardColors(),
+        border = kubusCardBorder(),
     ) {
         Column(Modifier.fillMaxWidth()) {
             content()

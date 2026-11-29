@@ -44,8 +44,8 @@ import io.github.slopcommunistcooperative.meowmos.ext.popBackStackIfLifecycleIsR
 import io.github.slopcommunistcooperative.meowmos.ui.component.ActionIconButton
 import io.github.slopcommunistcooperative.meowmos.ui.component.Attachment
 import io.github.slopcommunistcooperative.meowmos.ui.component.MemoImage
-import io.github.slopcommunistcooperative.meowmos.ui.component.MeowmosEmptyState
-import io.github.slopcommunistcooperative.meowmos.ui.theme.MeowmosTheme
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusEmptyState
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import io.github.slopcommunistcooperative.meowmos.viewmodel.ResourceListViewModel
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
 import androidx.compose.foundation.lazy.items as lazyItems
@@ -116,8 +116,8 @@ fun ResourceListPage(
                 .padding(innerPadding),
         ) {
             val segmentColors = SegmentedButtonDefaults.colors(
-                activeContainerColor = MeowmosTheme.colors.wayfindingContainer,
-                activeContentColor = MeowmosTheme.colors.onWayfindingContainer,
+                activeContainerColor = KubusTheme.colors.wayfindingContainer,
+                activeContentColor = KubusTheme.colors.onWayfindingContainer,
                 inactiveContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -144,7 +144,7 @@ fun ResourceListPage(
 
             if (selectedFilter == ResourceFilter.IMAGE) {
                 if (imageResources.isEmpty()) {
-                    MeowmosEmptyState(
+                    KubusEmptyState(
                         icon = ImageVector.vectorResource(R.drawable.symbol_photo_library),
                         title = stringResource(R.string.no_resources),
                     )
@@ -172,7 +172,7 @@ fun ResourceListPage(
                 }
             } else {
                 if (otherResources.isEmpty()) {
-                    MeowmosEmptyState(
+                    KubusEmptyState(
                         icon = ImageVector.vectorResource(R.drawable.symbol_attachment),
                         title = stringResource(R.string.no_resources),
                     )

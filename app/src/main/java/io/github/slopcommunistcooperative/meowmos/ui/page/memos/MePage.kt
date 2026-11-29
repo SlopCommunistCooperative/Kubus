@@ -52,11 +52,11 @@ import io.github.slopcommunistcooperative.meowmos.ui.component.MemosIcon
 import io.github.slopcommunistcooperative.meowmos.ui.component.Stats
 import io.github.slopcommunistcooperative.meowmos.ui.component.WayfindingBadge
 import io.github.slopcommunistcooperative.meowmos.ui.component.WayfindingTone
-import io.github.slopcommunistcooperative.meowmos.ui.component.meowmosCardBorder
-import io.github.slopcommunistcooperative.meowmos.ui.component.meowmosCardColors
+import io.github.slopcommunistcooperative.meowmos.ui.component.kubusCardBorder
+import io.github.slopcommunistcooperative.meowmos.ui.component.kubusCardColors
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavController
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
-import io.github.slopcommunistcooperative.meowmos.ui.theme.MeowmosTheme
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import io.github.slopcommunistcooperative.meowmos.ui.util.edgeToEdgeContentPadding
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
@@ -140,8 +140,8 @@ fun MePage() {
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
                     shape = MaterialTheme.shapes.medium,
-                    colors = meowmosCardColors(),
-                    border = meowmosCardBorder(),
+                    colors = kubusCardColors(),
+                    border = kubusCardBorder(),
                 ) {
                     Stats()
                 }
@@ -153,8 +153,8 @@ fun MePage() {
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
                     shape = MaterialTheme.shapes.medium,
-                    colors = meowmosCardColors(),
-                    border = meowmosCardBorder(),
+                    colors = kubusCardColors(),
+                    border = kubusCardBorder(),
                 ) {
                     Column(
                         modifier = Modifier
@@ -213,8 +213,8 @@ fun MePage() {
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
                     shape = MaterialTheme.shapes.medium,
-                    colors = meowmosCardColors(),
-                    border = meowmosCardBorder(),
+                    colors = kubusCardColors(),
+                    border = kubusCardBorder(),
                 ) {
                     Column(Modifier.fillMaxWidth()) {
                         ListItem(
@@ -333,8 +333,8 @@ private fun AccountIdentityCard(
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, top = 4.dp),
         shape = MaterialTheme.shapes.medium,
-        colors = meowmosCardColors(),
-        border = meowmosCardBorder(),
+        colors = kubusCardColors(),
+        border = kubusCardBorder(),
         onClick = onClick,
     ) {
         Row(
@@ -344,8 +344,8 @@ private fun AccountIdentityCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
-                color = MeowmosTheme.colors.wayfindingContainer,
-                contentColor = MeowmosTheme.colors.onWayfindingContainer,
+                color = KubusTheme.colors.wayfindingContainer,
+                contentColor = KubusTheme.colors.onWayfindingContainer,
                 shape = CircleShape,
                 modifier = Modifier.size(48.dp),
             ) {
@@ -400,7 +400,7 @@ private fun AccountIdentityCard(
 
 @Composable
 private fun HeatmapLegend() {
-    val extended = MeowmosTheme.colors
+    val extended = KubusTheme.colors
     val steps = listOf(
         extended.heatmapEmpty,
         extended.heatmapLevel1,

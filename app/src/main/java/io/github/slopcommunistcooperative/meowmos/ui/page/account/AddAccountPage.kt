@@ -36,8 +36,8 @@ import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.ext.popBackStackIfLifecycleIsResumed
 import io.github.slopcommunistcooperative.meowmos.ext.string
 import io.github.slopcommunistcooperative.meowmos.ui.component.MemosIcon
-import io.github.slopcommunistcooperative.meowmos.ui.component.meowmosCardBorder
-import io.github.slopcommunistcooperative.meowmos.ui.component.meowmosCardColors
+import io.github.slopcommunistcooperative.meowmos.ui.component.kubusCardBorder
+import io.github.slopcommunistcooperative.meowmos.ui.component.kubusCardColors
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
 
@@ -104,8 +104,8 @@ fun AddAccountPage(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.medium,
-                        colors = meowmosCardColors(),
-                        border = meowmosCardBorder(),
+                        colors = kubusCardColors(),
+                        border = kubusCardBorder(),
                         onClick = {
                             coroutineScope.launch {
                                 userStateViewModel.addLocalAccount()
@@ -133,8 +133,8 @@ fun AddAccountPage(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.medium,
-                    colors = meowmosCardColors(),
-                    border = meowmosCardBorder(),
+                    colors = kubusCardColors(),
+                    border = kubusCardBorder(),
                     onClick = { navController.navigate(RouteName.LOGIN) },
                 ) {
                     ListItem(

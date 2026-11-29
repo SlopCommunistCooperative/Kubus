@@ -13,7 +13,7 @@ import io.github.slopcommunistcooperative.meowmos.data.local.LocalBackupAttachme
 import io.github.slopcommunistcooperative.meowmos.data.local.LocalBackupData
 import io.github.slopcommunistcooperative.meowmos.data.local.LocalBackupManifest
 import io.github.slopcommunistcooperative.meowmos.data.local.LocalBackupMemo
-import io.github.slopcommunistcooperative.meowmos.data.local.MeowmosDatabase
+import io.github.slopcommunistcooperative.meowmos.data.local.KubusDatabase
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.ResourceEntity
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
@@ -33,7 +33,7 @@ import java.util.zip.ZipOutputStream
 class LocalBackupServiceTest {
     private lateinit var directory: File
     private lateinit var context: Context
-    private lateinit var database: MeowmosDatabase
+    private lateinit var database: KubusDatabase
     private lateinit var storage: FileStorage
     private lateinit var service: LocalBackupService
     // Room stores timestamps at millisecond precision.
@@ -46,7 +46,7 @@ class LocalBackupServiceTest {
             override fun getFilesDir() = File(directory, "files").apply { mkdirs() }
             override fun getCacheDir() = File(directory, "cache").apply { mkdirs() }
         }
-        database = Room.inMemoryDatabaseBuilder(context, MeowmosDatabase::class.java).build()
+        database = Room.inMemoryDatabaseBuilder(context, KubusDatabase::class.java).build()
         storage = FileStorage(context)
         service = LocalBackupService(context, database, storage)
     }

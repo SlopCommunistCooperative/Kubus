@@ -13,7 +13,7 @@ import io.github.slopcommunistcooperative.meowmos.util.AppLanguage
 import timber.log.Timber
 
 @HiltAndroidApp
-class MeowmosApp: Application() {
+class KubusApp: Application() {
     companion object {
         @SuppressLint("StaticFieldLeak")
         lateinit var CONTEXT: Context

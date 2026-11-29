@@ -3,7 +3,7 @@ package io.github.slopcommunistcooperative.meowmos.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import io.github.slopcommunistcooperative.meowmos.data.local.MeowmosDatabase
+import io.github.slopcommunistcooperative.meowmos.data.local.KubusDatabase
 import io.github.slopcommunistcooperative.meowmos.data.service.AccountService
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.stateIn
 @HiltViewModel
 class ResourceListViewModel @Inject constructor(
     accountService: AccountService,
-    database: MeowmosDatabase,
+    database: KubusDatabase,
 ) : ViewModel() {
     @OptIn(ExperimentalCoroutinesApi::class)
     val resources = accountService.currentAccount

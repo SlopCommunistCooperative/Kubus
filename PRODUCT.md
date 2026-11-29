@@ -8,7 +8,7 @@ android
 
 ## Users
 
-Meowmos primarily serves families and small groups that use a self-hosted Memos instance to keep shared notes and discuss them. Personal note-taking, including on-device use without a server, is a secondary use case.
+Kubus primarily serves families and small groups that use a self-hosted Memos instance to keep shared notes and discuss them. Personal note-taking, including on-device use without a server, is a secondary use case.
 
 ## Product Purpose
 
@@ -16,7 +16,7 @@ Members can put a note in the right shared space, find it later, and continue th
 
 ## Positioning
 
-Meowmos is an independent Android client for Memos. It aims to cover the core workflows of the Memos web app using native Android interactions rather than copying its layout. Users choose their own Memos server or keep their personal notes on the device.
+Kubus is an independent Android client for Memos. It aims to cover the core workflows of the Memos web app using native Android interactions rather than copying its layout. Users choose their own Memos server or keep their personal notes on the device.
 
 ## Operating Context
 
@@ -25,12 +25,12 @@ Users write Markdown notes, add images or files, and organize notes with tags an
 ## Capabilities and Constraints
 
 - Notes can be written offline and synchronized when the connection returns. Posting comments requires a connection. Local accounts do not require a server and do not expose server collaboration features.
-- Spaces require server support. Space and audience are distinct choices. Meowmos remembers the last space for new notes and the last explicitly selected comment audience separately for each account. The remembered comment audience does not automatically widen the parent note's audience.
-- Keep local-only use and server-version differences explicit. [README.md](README.md) lists the supported Memos versions. Meowmos does not collect user data.
+- Spaces require server support. Space and audience are distinct choices. Kubus remembers the last space for new notes and the last explicitly selected comment audience separately for each account. The remembered comment audience does not automatically widen the parent note's audience.
+- Keep local-only use and server-version differences explicit. [README.md](README.md) lists the supported Memos versions. Kubus does not collect user data.
 
 ## Brand Commitments
 
-The app is named Meowmos. It is an independent fork of Moe Memos Android and is not affiliated with the Memos server project.
+Kubus is an independent fork of Moe Memos Android and is not affiliated with the Memos server project.
 
 ## Evidence on Hand
 

@@ -150,7 +150,7 @@ fun AccountPage(
                     }
                 },
                 onExportLocalAccount = {
-                    val filename = "Meowmos-Export-${exportTimestamp(Instant.now())}.zip"
+                    val filename = "Kubus-Export-${exportTimestamp(Instant.now())}.zip"
                     exportLauncher.launch(filename)
                 },
                 onImportLocalAccount = {

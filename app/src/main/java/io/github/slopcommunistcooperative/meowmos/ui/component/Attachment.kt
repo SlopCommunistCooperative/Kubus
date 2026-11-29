@@ -28,7 +28,7 @@ import com.skydoves.sandwich.ApiResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import io.github.slopcommunistcooperative.meowmos.MeowmosFileProvider
+import io.github.slopcommunistcooperative.meowmos.KubusFileProvider
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.ResourceEntity
 import io.github.slopcommunistcooperative.meowmos.data.model.ResourceRepresentable
@@ -76,7 +76,7 @@ fun Attachment(
                     Toast.makeText(context, R.string.failed_to_open_attachment.string, Toast.LENGTH_SHORT).show()
                     return@launch
                 }
-                val fileUri = MeowmosFileProvider.getFileUri(context, localFile)
+                val fileUri = KubusFileProvider.getFileUri(context, localFile)
                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                     type = resolveMimeType(resource, localFile)
                     putExtra(Intent.EXTRA_STREAM, fileUri)

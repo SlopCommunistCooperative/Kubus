@@ -1,7 +1,7 @@
 Google Material Symbols, Sharp (wght 400, GRAD 0, opsz 24).
 Source: https://github.com/google/material-design-icons/tree/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/symbols/android
 
-Meowmos removes upstream theme tint, sets monochrome fill, marks directional symbols for RTL mirroring, and adds containers to launcher shortcut icons.
+Kubus removes upstream theme tint, sets monochrome fill, marks directional symbols for RTL mirroring, and adds containers to launcher shortcut icons.
 
 
                                  Apache License

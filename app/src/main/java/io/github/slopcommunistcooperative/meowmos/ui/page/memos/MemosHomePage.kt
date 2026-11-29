@@ -38,7 +38,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.component.ActionIconButton
 import io.github.slopcommunistcooperative.meowmos.ui.component.SyncStatusBadge
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavController
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
-import io.github.slopcommunistcooperative.meowmos.ui.theme.MeowmosTheme
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
 import io.github.slopcommunistcooperative.meowmos.viewmodel.ManualSyncResult
@@ -138,8 +138,8 @@ private fun MemosHomePageContent(
                     onClick = { rootNavController.navigate(RouteName.INPUT) },
                     expanded = expandedFab,
                     shape = MaterialTheme.shapes.large,
-                    containerColor = MeowmosTheme.colors.wayfindingContainer,
-                    contentColor = MeowmosTheme.colors.onWayfindingContainer,
+                    containerColor = KubusTheme.colors.wayfindingContainer,
+                    contentColor = KubusTheme.colors.onWayfindingContainer,
                     elevation = FloatingActionButtonDefaults.elevation(
                         defaultElevation = 2.dp,
                         pressedElevation = 4.dp,

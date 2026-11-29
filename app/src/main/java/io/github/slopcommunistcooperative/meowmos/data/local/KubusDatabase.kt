@@ -16,7 +16,7 @@ import io.github.slopcommunistcooperative.meowmos.data.local.entity.ResourceEnti
     version = 3
 )
 @TypeConverters(Converters::class)
-abstract class MeowmosDatabase : RoomDatabase() {
+abstract class KubusDatabase : RoomDatabase() {
     abstract fun memoDao(): MemoDao
 
     companion object {
@@ -35,13 +35,13 @@ abstract class MeowmosDatabase : RoomDatabase() {
         }
 
         @Volatile
-        private var INSTANCE: MeowmosDatabase? = null
+        private var INSTANCE: KubusDatabase? = null
 
-        fun getDatabase(context: Context): MeowmosDatabase {
+        fun getDatabase(context: Context): KubusDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
-                    MeowmosDatabase::class.java,
+                    KubusDatabase::class.java,
                     "meowmos_database_localfirst"
                 ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
                 INSTANCE = instance

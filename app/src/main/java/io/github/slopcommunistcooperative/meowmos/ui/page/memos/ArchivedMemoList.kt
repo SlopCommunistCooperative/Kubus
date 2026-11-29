@@ -14,7 +14,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import io.github.slopcommunistcooperative.meowmos.ui.util.edgeToEdgeContentPadding
 import io.github.slopcommunistcooperative.meowmos.R
-import io.github.slopcommunistcooperative.meowmos.ui.component.MeowmosEmptyState
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusEmptyState
 import io.github.slopcommunistcooperative.meowmos.ui.component.ArchivedMemoCard
 import io.github.slopcommunistcooperative.meowmos.viewmodel.ArchivedMemoListViewModel
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalArchivedMemos
@@ -33,7 +33,7 @@ fun ArchivedMemoList(
         ) {
             if (viewModel.memos.isEmpty()) {
                 item(key = "empty") {
-                    MeowmosEmptyState(
+                    KubusEmptyState(
                         icon = ImageVector.vectorResource(R.drawable.symbol_inventory_2),
                         title = stringResource(R.string.no_archived_memos),
                     )

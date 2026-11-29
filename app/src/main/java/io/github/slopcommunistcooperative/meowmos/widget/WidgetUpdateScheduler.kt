@@ -33,7 +33,7 @@ object WidgetUpdateScheduler {
     fun cancelWidgetUpdatesIfNoWidgets(context: Context) {
         CoroutineScope(Dispatchers.IO).launch {
             val manager = GlanceAppWidgetManager(context)
-            val hasMemosWidget = manager.getGlanceIds(MeowmosGlanceWidget::class.java).isNotEmpty()
+            val hasMemosWidget = manager.getGlanceIds(KubusGlanceWidget::class.java).isNotEmpty()
             val hasMemoryWidget = manager.getGlanceIds(MemoryGlanceWidget::class.java).isNotEmpty()
 
             if (!hasMemosWidget && !hasMemoryWidget) {
@@ -44,16 +44,16 @@ object WidgetUpdateScheduler {
 
     suspend fun updateAllWidgets(context: Context) {
         val manager = GlanceAppWidgetManager(context)
-        val memosWidgetIds = manager.getGlanceIds(MeowmosGlanceWidget::class.java)
+        val memosWidgetIds = manager.getGlanceIds(KubusGlanceWidget::class.java)
         val memoryWidgetIds = manager.getGlanceIds(MemoryGlanceWidget::class.java)
 
         memosWidgetIds.forEach { glanceId ->
             // update() alone only redraws a widget whose session is still running; its memo list
             // reloads when refreshKey changes, so bump it like the widget's refresh button does
             updateAppWidgetState(context, glanceId) { prefs ->
-                prefs[MeowmosWidgetKeys.refreshKey] = (prefs[MeowmosWidgetKeys.refreshKey] ?: 0L) + 1
+                prefs[KubusWidgetKeys.refreshKey] = (prefs[KubusWidgetKeys.refreshKey] ?: 0L) + 1
             }
-            MeowmosGlanceWidget().update(context, glanceId)
+            KubusGlanceWidget().update(context, glanceId)
         }
         memoryWidgetIds.forEach { glanceId ->
             MemoryGlanceWidget().update(context, glanceId)

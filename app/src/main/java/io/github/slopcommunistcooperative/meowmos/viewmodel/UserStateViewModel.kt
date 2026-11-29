@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.api.MemosV0User
 import io.github.slopcommunistcooperative.meowmos.data.api.MemosV1User
-import io.github.slopcommunistcooperative.meowmos.data.constant.MeowmosException
+import io.github.slopcommunistcooperative.meowmos.data.constant.KubusException
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.data.model.LocalAccount
 import io.github.slopcommunistcooperative.meowmos.data.model.MemosAccount
@@ -94,16 +94,16 @@ class UserStateViewModel @Inject constructor(
             val accountCase = when (compatibility) {
                 is AccountService.LoginCompatibility.Supported -> compatibility.accountCase
                 is AccountService.LoginCompatibility.Unsupported -> {
-                    return@withContext ApiResponse.exception(MeowmosException(compatibility.message))
+                    return@withContext ApiResponse.exception(KubusException(compatibility.message))
                 }
                 is AccountService.LoginCompatibility.RequiresConfirmation -> {
-                    return@withContext ApiResponse.exception(MeowmosException(compatibility.message))
+                    return@withContext ApiResponse.exception(KubusException(compatibility.message))
                 }
             }
             when (accountCase) {
                 UserData.AccountCase.MEMOS_V1 -> loginMemosV1WithAccessToken(host, accessToken, accountLabel)
                 UserData.AccountCase.MEMOS_V0 -> loginMemosV0WithAccessToken(host, accessToken, accountLabel)
-                else -> throw MeowmosException.invalidServer
+                else -> throw KubusException.invalidServer
             }
         } catch (e: Throwable) {
             ApiResponse.exception(e)
@@ -140,7 +140,7 @@ class UserStateViewModel @Inject constructor(
             }
             val user = resp.data.user
             if (user == null) {
-                return@withContext ApiResponse.exception(MeowmosException.notLogin)
+                return@withContext ApiResponse.exception(KubusException.notLogin)
             }
             accountService.addAccount(getAccount(host, accessToken, accountLabel, user))
             loadCurrentUser().mapSuccess {}

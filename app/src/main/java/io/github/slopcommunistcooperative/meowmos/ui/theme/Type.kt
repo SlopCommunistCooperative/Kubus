@@ -9,7 +9,7 @@ import androidx.compose.ui.unit.sp
 // Operate-mode Material 3 typography scale:
 // - System humanist sans (Roboto + system CJK) for instant legibility across scripts
 // - Tabular numerals ("tnum") on display, headline, and label tokens for clean counts, dates, and wayfinding badges
-val MeowmosTypography = Typography(
+val KubusTypography = Typography(
     displaySmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
@@ -110,4 +110,4 @@ val MeowmosTypography = Typography(
     ),
 )
 
-val Typography = MeowmosTypography
+val Typography = KubusTypography

@@ -135,7 +135,7 @@ jobs:
               echo "The release tag moved after the build." >&2
               exit 1
             fi
-            apk="meowmos-v${RELEASE_TAG#v}.apk"
+            apk="kubus-v${RELEASE_TAG#v}.apk"
             mv app-release.apk "$apk"
             if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
               gh release upload "$RELEASE_TAG" "$apk"
@@ -145,15 +145,15 @@ jobs:
               gh release create "$RELEASE_TAG" "$apk" "${args[@]}"
             fi
           else
-            mv app-release.apk meowmos-main.apk
+            mv app-release.apk kubus-main.apk
             notes="Signed pre-release from [\`${SOURCE_SHA:0:7}\`]($GITHUB_SERVER_URL/$GH_REPO/commit/$SOURCE_SHA)."
             if gh release view pre-release >/dev/null 2>&1; then
               gh api --method PATCH "repos/$GH_REPO/git/refs/tags/pre-release" \
                 -f sha="$SOURCE_SHA" -F force=true --silent
-              gh release upload pre-release meowmos-main.apk --clobber
+              gh release upload pre-release kubus-main.apk --clobber
               gh release edit pre-release --prerelease --latest=false --notes "$notes"
             else
-              gh release create pre-release meowmos-main.apk --target "$SOURCE_SHA" \
+              gh release create pre-release kubus-main.apk --target "$SOURCE_SHA" \
                 --title main --prerelease --latest=false --notes "$notes"
             fi
           fi

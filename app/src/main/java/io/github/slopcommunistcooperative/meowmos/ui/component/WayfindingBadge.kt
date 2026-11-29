@@ -23,7 +23,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.github.slopcommunistcooperative.meowmos.ui.theme.MeowmosTheme
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 
 enum class WayfindingTone {
     /** High-visibility signal yellow/ink pill reserved for pinned status & posting destination. */
@@ -48,8 +48,8 @@ fun WayfindingBadge(
     tone: WayfindingTone = WayfindingTone.Signal,
 ) {
     val (containerColor, contentColor) = when (tone) {
-        WayfindingTone.Signal -> MeowmosTheme.colors.wayfindingContainer to MeowmosTheme.colors.onWayfindingContainer
-        WayfindingTone.Beacon -> MeowmosTheme.colors.beaconContainer to MeowmosTheme.colors.onBeaconContainer
+        WayfindingTone.Signal -> KubusTheme.colors.wayfindingContainer to KubusTheme.colors.onWayfindingContainer
+        WayfindingTone.Beacon -> KubusTheme.colors.beaconContainer to KubusTheme.colors.onBeaconContainer
         WayfindingTone.Muted -> MaterialTheme.colorScheme.surfaceContainerHigh to MaterialTheme.colorScheme.onSurfaceVariant
         WayfindingTone.Alert -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
     }
@@ -104,7 +104,7 @@ fun WayfindingSectionHeader(
 }
 
 @Composable
-fun MeowmosEmptyState(
+fun KubusEmptyState(
     icon: ImageVector,
     title: String,
     subtitle: String? = null,
@@ -155,18 +155,18 @@ fun MeowmosEmptyState(
 }
 
 @Composable
-fun meowmosCardColors(
-    containerColor: Color = MeowmosTheme.colors.cardSurface,
+fun kubusCardColors(
+    containerColor: Color = KubusTheme.colors.cardSurface,
 ): CardColors = CardDefaults.cardColors(
     containerColor = containerColor,
     contentColor = MaterialTheme.colorScheme.onSurface,
 )
 
 @Composable
-fun meowmosCardBorder(pinned: Boolean = false): BorderStroke = BorderStroke(
+fun kubusCardBorder(pinned: Boolean = false): BorderStroke = BorderStroke(
     width = if (pinned) 1.5.dp else 1.dp,
     color = if (pinned) {
-        MeowmosTheme.colors.pinnedBorder
+        KubusTheme.colors.pinnedBorder
     } else {
         MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
     },

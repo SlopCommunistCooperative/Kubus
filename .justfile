@@ -1,4 +1,4 @@
-# Justfile for Meowmos Android
+# Justfile for Kubus Android
 # https://github.com/casey/just
 
 # List available commands

@@ -3,13 +3,13 @@ package io.github.slopcommunistcooperative.meowmos.data.constant
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.ext.string
 
-class MeowmosException(string: String) : Exception(string) {
+class KubusException(string: String) : Exception(string) {
     companion object {
-        val notLogin = MeowmosException("NOT_LOGIN")
-        val invalidAccessToken = MeowmosException("INVALID_ACCESS_TOKEN")
-        val accessTokenInvalid = MeowmosException("ACCESS_TOKEN_INVALID")
-        val invalidParameter = MeowmosException("INVALID_PARAMETER")
-        val invalidServer = MeowmosException("INVALID_SERVER")
+        val notLogin = KubusException("NOT_LOGIN")
+        val invalidAccessToken = KubusException("INVALID_ACCESS_TOKEN")
+        val accessTokenInvalid = KubusException("ACCESS_TOKEN_INVALID")
+        val invalidParameter = KubusException("INVALID_PARAMETER")
+        val invalidServer = KubusException("INVALID_SERVER")
     }
 
     override fun getLocalizedMessage(): String? {

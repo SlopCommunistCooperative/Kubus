@@ -86,7 +86,7 @@ import kotlinx.coroutines.withContext
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.ext.string
 import io.github.slopcommunistcooperative.meowmos.ui.security.AppLockGate
-import io.github.slopcommunistcooperative.meowmos.ui.theme.MeowmosTheme
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import io.github.slopcommunistcooperative.meowmos.util.AppLanguage
 import io.github.slopcommunistcooperative.meowmos.viewmodel.UserStateViewModel
 import okhttp3.OkHttpClient
@@ -127,7 +127,7 @@ class MediaViewerActivity : FragmentActivity() {
         val caption = intent.getStringExtra(EXTRA_CAPTION).orEmpty()
 
         setContent {
-            MeowmosTheme(darkTheme = true, dynamicColor = false) {
+            KubusTheme(darkTheme = true, dynamicColor = false) {
                 AppLockGate {
                     MediaViewerScreen(
                         imageUrls = imageUrls,

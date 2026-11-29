@@ -93,7 +93,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.component.Attachment
 import io.github.slopcommunistcooperative.meowmos.ui.component.InputImage
 import io.github.slopcommunistcooperative.meowmos.ui.component.MemoLocationRow
 import io.github.slopcommunistcooperative.meowmos.viewmodel.MemoInputViewModel
-import io.github.slopcommunistcooperative.meowmos.ui.theme.MeowmosTheme
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -207,8 +207,8 @@ internal fun MemoSpacePicker(
             shapes = ButtonDefaults.shapes(),
             colors = if (hasSelectedSpace) {
                 ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MeowmosTheme.colors.wayfindingContainer,
-                    contentColor = MeowmosTheme.colors.onWayfindingContainer,
+                    containerColor = KubusTheme.colors.wayfindingContainer,
+                    contentColor = KubusTheme.colors.onWayfindingContainer,
                 )
             } else {
                 ButtonDefaults.filledTonalButtonColors(

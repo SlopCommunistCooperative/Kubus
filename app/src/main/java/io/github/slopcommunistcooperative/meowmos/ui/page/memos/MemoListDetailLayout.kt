@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import io.github.slopcommunistcooperative.meowmos.R
-import io.github.slopcommunistcooperative.meowmos.ui.component.MeowmosEmptyState
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusEmptyState
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
 
 @Composable
@@ -86,7 +86,7 @@ internal fun MemoListDetailLayout(
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                         ) {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                MeowmosEmptyState(
+                                KubusEmptyState(
                                     icon = ImageVector.vectorResource(R.drawable.symbol_sticky_note_2),
                                     title = stringResource(R.string.select_memo),
                                 )

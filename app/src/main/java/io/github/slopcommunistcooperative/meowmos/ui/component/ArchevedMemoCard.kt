@@ -38,8 +38,8 @@ fun ArchivedMemoCard(
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        colors = meowmosCardColors(),
-        border = meowmosCardBorder(),
+        colors = kubusCardColors(),
+        border = kubusCardBorder(),
     ) {
         Column {
             Row(

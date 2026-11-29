@@ -1,4 +1,4 @@
-# Surface Brief: Meowmos App Shell & Core Screens
+# Surface Brief: Kubus App Shell & Core Screens
 
 <!-- impeccable:surface-brief 1 -->
 

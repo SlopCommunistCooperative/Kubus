@@ -20,7 +20,7 @@ import io.github.slopcommunistcooperative.meowmos.data.local.LocalBackupAttachme
 import io.github.slopcommunistcooperative.meowmos.data.local.LocalBackupData
 import io.github.slopcommunistcooperative.meowmos.data.local.LocalBackupManifest
 import io.github.slopcommunistcooperative.meowmos.data.local.LocalBackupMemo
-import io.github.slopcommunistcooperative.meowmos.data.local.MeowmosDatabase
+import io.github.slopcommunistcooperative.meowmos.data.local.KubusDatabase
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.ResourceEntity
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
@@ -51,7 +51,7 @@ class PreparedLocalImport internal constructor(
 @Singleton
 class LocalBackupService @Inject constructor(
     @param:ApplicationContext private val context: Context,
-    private val database: MeowmosDatabase,
+    private val database: KubusDatabase,
     private val fileStorage: FileStorage,
 ) {
     private val accountKey = Account.Local().accountKey()

@@ -7,7 +7,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 
-object MeowmosSpacing {
+object KubusSpacing {
     val xs = 4.dp
     val sm = 8.dp
     val md = 12.dp
@@ -20,7 +20,7 @@ object MeowmosSpacing {
  * Terminal Yellow Wayfinding palette and Material You dynamic color stay coherent.
  */
 @Immutable
-data class MeowmosExtendedColors(
+data class KubusExtendedColors(
     /** High-contrast signal badge (Schiphol yellow/ink in static mode; primary accent in dynamic). */
     val wayfindingContainer: Color,
     val onWayfindingContainer: Color,
@@ -41,11 +41,11 @@ data class MeowmosExtendedColors(
     val heatmapLevel4: Color,
 )
 
-internal fun meowmosExtendedColorsFor(
+internal fun kubusExtendedColorsFor(
     colorScheme: ColorScheme,
     darkTheme: Boolean,
     isDynamic: Boolean,
-): MeowmosExtendedColors {
+): KubusExtendedColors {
     val wayfindingContainer = when {
         !isDynamic -> TerminalSignalYellow
         darkTheme -> colorScheme.primary
@@ -88,7 +88,7 @@ internal fun meowmosExtendedColorsFor(
         colorScheme.primaryContainer
     }
 
-    return MeowmosExtendedColors(
+    return KubusExtendedColors(
         wayfindingContainer = wayfindingContainer,
         onWayfindingContainer = onWayfindingContainer,
         beaconContainer = colorScheme.inverseSurface,
@@ -104,8 +104,8 @@ internal fun meowmosExtendedColorsFor(
     )
 }
 
-val LocalMeowmosColors = staticCompositionLocalOf {
-    meowmosExtendedColorsFor(
+val LocalKubusColors = staticCompositionLocalOf {
+    kubusExtendedColorsFor(
         colorScheme = LightColorScheme,
         darkTheme = false,
         isDynamic = false,

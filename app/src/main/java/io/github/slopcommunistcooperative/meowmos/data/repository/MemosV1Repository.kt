@@ -19,7 +19,7 @@ import io.github.slopcommunistcooperative.meowmos.data.api.MemosV1Resource
 import io.github.slopcommunistcooperative.meowmos.data.api.MemosV1State
 import io.github.slopcommunistcooperative.meowmos.data.api.MemosVisibility
 import io.github.slopcommunistcooperative.meowmos.data.api.UpdateMemoRequest
-import io.github.slopcommunistcooperative.meowmos.data.constant.MeowmosException
+import io.github.slopcommunistcooperative.meowmos.data.constant.KubusException
 import io.github.slopcommunistcooperative.meowmos.data.constant.MemosVersionSupport.MEMOS_CALVER_MIN_VERSION
 import io.github.slopcommunistcooperative.meowmos.data.constant.MemosVersionSupport.MEMOS_COMMENT_PARENT_MIN_VERSION
 import io.github.slopcommunistcooperative.meowmos.data.constant.MemosVersionSupport.MEMOS_V1_MAX_VERSION
@@ -334,7 +334,7 @@ class MemosV1Repository(
     override suspend fun getCurrentUser(): ApiResponse<User> {
         val resp = memosApi.getCurrentUser().mapSuccess {
             if (user == null) {
-                throw MeowmosException.notLogin
+                throw KubusException.notLogin
             }
             User(
                 user.name,

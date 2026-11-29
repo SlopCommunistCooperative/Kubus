@@ -50,8 +50,8 @@ import io.github.slopcommunistcooperative.meowmos.ext.settingsDataStore
 import io.github.slopcommunistcooperative.meowmos.ui.component.ActionIconButton
 import io.github.slopcommunistcooperative.meowmos.ui.component.WayfindingBadge
 import io.github.slopcommunistcooperative.meowmos.ui.component.WayfindingTone
-import io.github.slopcommunistcooperative.meowmos.ui.component.meowmosCardBorder
-import io.github.slopcommunistcooperative.meowmos.ui.component.meowmosCardColors
+import io.github.slopcommunistcooperative.meowmos.ui.component.kubusCardBorder
+import io.github.slopcommunistcooperative.meowmos.ui.component.kubusCardColors
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
 import io.github.slopcommunistcooperative.meowmos.util.archivedSearchResults
 import io.github.slopcommunistcooperative.meowmos.viewmodel.ArchivedMemoListViewModel
@@ -145,8 +145,8 @@ private fun SearchTagsPanel(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp),
         shape = MaterialTheme.shapes.medium,
-        colors = meowmosCardColors(),
-        border = meowmosCardBorder(),
+        colors = kubusCardColors(),
+        border = kubusCardBorder(),
     ) {
         Column(
             modifier = Modifier

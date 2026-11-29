@@ -33,7 +33,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.page.memos.ArchivedMemoPage
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.TagMemoPage
 import io.github.slopcommunistcooperative.meowmos.ui.page.resource.ResourceListPage
 import io.github.slopcommunistcooperative.meowmos.ui.page.settings.SettingsPage
-import io.github.slopcommunistcooperative.meowmos.ui.theme.MeowmosTheme
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import io.github.slopcommunistcooperative.meowmos.ui.util.rememberLocalNetworkPermissionRequest
 import io.github.slopcommunistcooperative.meowmos.util.usesLocalNetwork
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
@@ -64,7 +64,7 @@ fun Navigation(dynamicColor: Boolean) {
     var shareContent by remember { mutableStateOf<ShareContent?>(null) }
 
     CompositionLocalProvider(LocalRootNavController provides navController) {
-        MeowmosTheme(dynamicColor = dynamicColor) {
+        KubusTheme(dynamicColor = dynamicColor) {
             MemosNavHost(
                 navController = navController,
                 startDestination = RouteName.MEMOS,

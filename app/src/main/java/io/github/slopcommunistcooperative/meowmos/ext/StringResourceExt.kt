@@ -1,6 +1,6 @@
 package io.github.slopcommunistcooperative.meowmos.ext
 
-import io.github.slopcommunistcooperative.meowmos.MeowmosApp
+import io.github.slopcommunistcooperative.meowmos.KubusApp
 import io.github.slopcommunistcooperative.meowmos.util.AppLanguage
 
 /**
@@ -10,4 +10,4 @@ import io.github.slopcommunistcooperative.meowmos.util.AppLanguage
  * language switch takes effect without restarting the process.
  * @author Xeu<thankrain@qq.com>
  */
-val Int.string get() = AppLanguage.localized(MeowmosApp.CONTEXT).getString(this)
+val Int.string get() = AppLanguage.localized(KubusApp.CONTEXT).getString(this)

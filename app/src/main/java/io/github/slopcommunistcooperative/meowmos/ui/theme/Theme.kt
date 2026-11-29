@@ -119,15 +119,15 @@ internal val LightColorScheme = lightColorScheme(
     onTertiaryFixedVariant = md_theme_onTertiaryFixedVariant,
 )
 
-object MeowmosTheme {
-    val colors: MeowmosExtendedColors
+object KubusTheme {
+    val colors: KubusExtendedColors
         @Composable
         @ReadOnlyComposable
-        get() = LocalMeowmosColors.current
+        get() = LocalKubusColors.current
 }
 
 @Composable
-fun MeowmosTheme(
+fun KubusTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit,
@@ -141,7 +141,7 @@ fun MeowmosTheme(
         else -> LightColorScheme
     }
     val extendedColors = remember(colorScheme, darkTheme, dynamicColor) {
-        meowmosExtendedColorsFor(
+        kubusExtendedColorsFor(
             colorScheme = colorScheme,
             darkTheme = darkTheme,
             isDynamic = dynamicColor,
@@ -165,11 +165,11 @@ fun MeowmosTheme(
         }
     }
 
-    CompositionLocalProvider(LocalMeowmosColors provides extendedColors) {
+    CompositionLocalProvider(LocalKubusColors provides extendedColors) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
-            shapes = MeowmosShapes,
-            typography = MeowmosTypography,
+            shapes = KubusShapes,
+            typography = KubusTypography,
             content = content,
         )
     }

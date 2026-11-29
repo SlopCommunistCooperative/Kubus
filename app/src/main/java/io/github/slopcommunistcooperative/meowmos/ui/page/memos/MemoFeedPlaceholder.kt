@@ -28,8 +28,8 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.slopcommunistcooperative.meowmos.R
-import io.github.slopcommunistcooperative.meowmos.ui.component.meowmosCardBorder
-import io.github.slopcommunistcooperative.meowmos.ui.component.meowmosCardColors
+import io.github.slopcommunistcooperative.meowmos.ui.component.kubusCardBorder
+import io.github.slopcommunistcooperative.meowmos.ui.component.kubusCardColors
 
 @Composable
 internal fun MemoFeedPlaceholder() {
@@ -49,8 +49,8 @@ internal fun MemoFeedPlaceholder() {
             Card(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                 shape = MaterialTheme.shapes.medium,
-                colors = meowmosCardColors(),
-                border = meowmosCardBorder(),
+                colors = kubusCardColors(),
+                border = kubusCardBorder(),
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(16.dp).graphicsLayer { alpha = pulse },

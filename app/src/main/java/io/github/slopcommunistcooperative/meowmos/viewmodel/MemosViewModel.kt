@@ -31,7 +31,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.github.slopcommunistcooperative.meowmos.data.constant.MemosVersionSupport
-import io.github.slopcommunistcooperative.meowmos.data.constant.MeowmosException
+import io.github.slopcommunistcooperative.meowmos.data.constant.KubusException
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.ResourceEntity
 import io.github.slopcommunistcooperative.meowmos.data.model.DailyUsageStat
@@ -122,7 +122,7 @@ class MemosViewModel @Inject constructor(
         pageToken: String?,
     ): ApiResponse<Pair<List<Memo>, String?>> {
         val repository = commentRepository(accountKey)
-            ?: return ApiResponse.Failure.Exception(MeowmosException.notLogin)
+            ?: return ApiResponse.Failure.Exception(KubusException.notLogin)
         return repository.listComments(parent, pageSize, pageToken)
     }
 
@@ -134,7 +134,7 @@ class MemosViewModel @Inject constructor(
         space: String?,
     ): ApiResponse<Memo> = withContext(viewModelScope.coroutineContext) {
         val repository = commentRepository(accountKey)
-            ?: return@withContext ApiResponse.Failure.Exception(MeowmosException.notLogin)
+            ?: return@withContext ApiResponse.Failure.Exception(KubusException.notLogin)
         repository.createComment(parent, content, visibility, space).suspendOnSuccess {
             commentPreviews.invalidate(accountKey, parent)
             commentRevisions[accountKey to parent] = commentRevision(accountKey, parent) + 1
@@ -279,7 +279,7 @@ class MemosViewModel @Inject constructor(
     }
 
     private fun ApiResponse<Unit>.isAccessTokenInvalidFailure(): Boolean {
-        return this is ApiResponse.Failure.Exception && this.throwable == MeowmosException.accessTokenInvalid
+        return this is ApiResponse.Failure.Exception && this.throwable == KubusException.accessTokenInvalid
     }
 
     suspend fun updateMemoPinned(memoIdentifier: String, pinned: Boolean) = withContext(viewModelScope.coroutineContext) {

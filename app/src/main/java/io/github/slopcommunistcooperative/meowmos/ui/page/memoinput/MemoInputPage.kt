@@ -38,7 +38,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import io.github.slopcommunistcooperative.meowmos.MeowmosFileProvider
+import io.github.slopcommunistcooperative.meowmos.KubusFileProvider
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocation
@@ -298,7 +298,7 @@ fun MemoInputPage(
                 },
                 onTakePhoto = {
                     try {
-                        val uri = MeowmosFileProvider.getImageUri(navController.context)
+                        val uri = KubusFileProvider.getImageUri(navController.context)
                         photoImageUri = uri
                         takePhoto.launch(uri)
                     } catch (e: ActivityNotFoundException) {

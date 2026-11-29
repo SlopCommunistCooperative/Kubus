@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import io.github.slopcommunistcooperative.meowmos.R
-import io.github.slopcommunistcooperative.meowmos.data.constant.MeowmosException
+import io.github.slopcommunistcooperative.meowmos.data.constant.KubusException
 import io.github.slopcommunistcooperative.meowmos.data.local.FileStorage
 import io.github.slopcommunistcooperative.meowmos.data.local.dao.MemoDao
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
@@ -595,7 +595,7 @@ class SyncingRepository(
             }
             is ApiResponse.Failure.Error -> {
                 if (remoteUser.statusCode == StatusCode.Forbidden || remoteUser.statusCode == StatusCode.Unauthorized) {
-                    ApiResponse.Failure.Exception(MeowmosException.accessTokenInvalid)
+                    ApiResponse.Failure.Exception(KubusException.accessTokenInvalid)
                 } else {
                     remoteUser.mapFailureToUnit()
                 }

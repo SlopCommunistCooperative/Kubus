@@ -66,7 +66,7 @@ import io.github.slopcommunistcooperative.meowmos.util.hasCustomTag
 import timber.log.Timber
 import java.time.Instant
 
-class MeowmosGlanceWidget : GlanceAppWidget() {
+class KubusGlanceWidget : GlanceAppWidget() {
 
     override val stateDefinition = PreferencesGlanceStateDefinition
 
@@ -103,10 +103,10 @@ class MeowmosGlanceWidget : GlanceAppWidget() {
         var isLoading by remember { mutableStateOf(true) }
         var error by remember { mutableStateOf<String?>(null) }
 
-        val filterTag = prefs[MeowmosWidgetKeys.filterTag]
-        val pinnedOnly = prefs[MeowmosWidgetKeys.pinnedOnly] ?: false
-        val maxItems = prefs[MeowmosWidgetKeys.maxItems] ?: 10
-        val refreshKey = prefs[MeowmosWidgetKeys.refreshKey] ?: 0L
+        val filterTag = prefs[KubusWidgetKeys.filterTag]
+        val pinnedOnly = prefs[KubusWidgetKeys.pinnedOnly] ?: false
+        val maxItems = prefs[KubusWidgetKeys.maxItems] ?: 10
+        val refreshKey = prefs[KubusWidgetKeys.refreshKey] ?: 0L
 
         LaunchedEffect(filterTag, pinnedOnly, maxItems, refreshKey) {
             withContext(Dispatchers.IO) {
@@ -130,7 +130,7 @@ class MeowmosGlanceWidget : GlanceAppWidget() {
                     }
                 } catch (e: Exception) {
                     error = e.message ?: context.getString(R.string.error_unknown)
-                    Timber.tag("MeowmosWidget").e(e, "Exception in widget")
+                    Timber.tag("KubusWidget").e(e, "Exception in widget")
                 } finally {
                     isLoading = false
                 }
@@ -352,14 +352,14 @@ class RefreshAction : ActionCallback {
         parameters: ActionParameters
     ) {
         updateAppWidgetState(context, glanceId) { prefs ->
-            val current = prefs[MeowmosWidgetKeys.refreshKey] ?: 0L
-            prefs[MeowmosWidgetKeys.refreshKey] = current + 1
+            val current = prefs[KubusWidgetKeys.refreshKey] ?: 0L
+            prefs[KubusWidgetKeys.refreshKey] = current + 1
         }
-        MeowmosGlanceWidget().update(context, glanceId)
+        KubusGlanceWidget().update(context, glanceId)
     }
 }
 
-object MeowmosWidgetKeys {
+object KubusWidgetKeys {
     val filterTag = stringPreferencesKey("filter_tag")
     val pinnedOnly = booleanPreferencesKey("pinned_only")
     val maxItems = intPreferencesKey("max_items")

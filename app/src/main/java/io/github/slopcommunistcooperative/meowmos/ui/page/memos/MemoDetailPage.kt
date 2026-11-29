@@ -54,7 +54,7 @@ import io.github.slopcommunistcooperative.meowmos.ext.string
 import io.github.slopcommunistcooperative.meowmos.ext.titleResource
 import io.github.slopcommunistcooperative.meowmos.ui.component.MemoContent
 import io.github.slopcommunistcooperative.meowmos.ui.component.MemosCardActionButton
-import io.github.slopcommunistcooperative.meowmos.ui.component.MeowmosEmptyState
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusEmptyState
 import io.github.slopcommunistcooperative.meowmos.ui.component.WayfindingBadge
 import io.github.slopcommunistcooperative.meowmos.ui.component.WayfindingTone
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
@@ -131,7 +131,7 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                     .padding(innerPadding),
                 contentAlignment = Alignment.Center,
             ) {
-                MeowmosEmptyState(
+                KubusEmptyState(
                     icon = ImageVector.vectorResource(R.drawable.symbol_sticky_note_2),
                     title = R.string.memo_not_found.string,
                 )

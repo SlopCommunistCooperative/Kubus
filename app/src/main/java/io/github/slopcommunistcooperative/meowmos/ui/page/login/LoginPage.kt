@@ -63,7 +63,7 @@ import io.github.slopcommunistcooperative.meowmos.ext.suspendOnErrorMessage
 import io.github.slopcommunistcooperative.meowmos.ui.component.Markdown
 import io.github.slopcommunistcooperative.meowmos.ui.util.rememberLocalNetworkPermissionRequest
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
-import io.github.slopcommunistcooperative.meowmos.ui.theme.MeowmosTheme
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LoginCompatibility
 
@@ -211,8 +211,8 @@ fun LoginPage(
                 floatingActionButton = {
                     ExtendedFloatingActionButton(
                         onClick = { login() },
-                        containerColor = MeowmosTheme.colors.wayfindingContainer,
-                        contentColor = MeowmosTheme.colors.onWayfindingContainer,
+                        containerColor = KubusTheme.colors.wayfindingContainer,
+                        contentColor = KubusTheme.colors.onWayfindingContainer,
                         elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation(),
                         text = { Text(R.string.add_account.string) },
                         icon = {

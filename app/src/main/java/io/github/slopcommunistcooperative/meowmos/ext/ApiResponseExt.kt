@@ -7,7 +7,7 @@ import com.skydoves.sandwich.retrofit.errorBody
 import com.skydoves.sandwich.retrofit.serialization.deserializeErrorBody
 import com.skydoves.sandwich.retrofit.statusCode
 import kotlinx.serialization.json.Json
-import io.github.slopcommunistcooperative.meowmos.data.constant.MeowmosException
+import io.github.slopcommunistcooperative.meowmos.data.constant.KubusException
 import io.github.slopcommunistcooperative.meowmos.data.model.ErrorMessage
 import timber.log.Timber
 
@@ -42,7 +42,7 @@ suspend inline fun <T> ApiResponse<T>.suspendOnErrorMessage(crossinline block: s
 
 suspend inline fun <T> ApiResponse<T>.suspendOnNotLogin(crossinline block: suspend ApiResponse.Failure<Nothing>.() -> Unit): ApiResponse<T> {
     if (this is ApiResponse.Failure.Exception) {
-        if (this.throwable == MeowmosException.notLogin) {
+        if (this.throwable == KubusException.notLogin) {
             block(this)
         }
     }

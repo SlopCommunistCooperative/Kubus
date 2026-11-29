@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Meowmos" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.Kubus" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/windowBackground</item>
     </style>
 
-    <style name="Theme.Meowmos.MediaViewer" parent="Theme.Meowmos">
+    <style name="Theme.Kubus.MediaViewer" parent="Theme.Kubus">
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowActionBar">false</item>
         <item name="android:windowFullscreen">true</item>
         <item name="android:windowDisablePreview">true</item>
         <item name="android:windowIsTranslucent">false</item>
-        <item name="android:windowAnimationStyle">@style/Animation.Meowmos.MediaViewer</item>
+        <item name="android:windowAnimationStyle">@style/Animation.Kubus.MediaViewer</item>
     </style>
 
-    <style name="Animation.Meowmos.MediaViewer" parent="@android:style/Animation.Activity">
+    <style name="Animation.Kubus.MediaViewer" parent="@android:style/Animation.Activity">
         <item name="android:activityOpenEnterAnimation">@null</item>
         <item name="android:activityOpenExitAnimation">@null</item>
         <item name="android:activityCloseEnterAnimation">@null</item>

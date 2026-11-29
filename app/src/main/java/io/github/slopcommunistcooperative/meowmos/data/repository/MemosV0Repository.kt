@@ -16,7 +16,7 @@ import io.github.slopcommunistcooperative.meowmos.data.api.MemosV0Resource
 import io.github.slopcommunistcooperative.meowmos.data.api.MemosV0UpdateMemoOrganizerInput
 import io.github.slopcommunistcooperative.meowmos.data.api.MemosV0UpdateTagInput
 import io.github.slopcommunistcooperative.meowmos.data.api.MemosVisibility
-import io.github.slopcommunistcooperative.meowmos.data.constant.MeowmosException
+import io.github.slopcommunistcooperative.meowmos.data.constant.KubusException
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.data.model.Memo
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocation
@@ -86,7 +86,7 @@ class MemosV0Repository (
         pageSize: Int,
         pageToken: String?,
     ): ApiResponse<Pair<List<Memo>, String?>> {
-        val id = parent.toLongOrNull() ?: return ApiResponse.exception(MeowmosException.invalidParameter)
+        val id = parent.toLongOrNull() ?: return ApiResponse.exception(KubusException.invalidParameter)
         val response = memosApi.listComments(id)
         if (response !is ApiResponse.Success) return response.mapSuccess { emptyList<Memo>() to null }
 
@@ -115,16 +115,16 @@ class MemosV0Repository (
         visibility: MemoVisibility,
         space: String?,
     ): ApiResponse<Memo> {
-        val id = parent.toLongOrNull() ?: return ApiResponse.exception(MeowmosException.invalidParameter)
+        val id = parent.toLongOrNull() ?: return ApiResponse.exception(KubusException.invalidParameter)
         if (space != null || visibility == MemoVisibility.SPACE) {
-            return ApiResponse.exception(MeowmosException.invalidParameter)
+            return ApiResponse.exception(KubusException.invalidParameter)
         }
         val readableParent = memosApi.getCommentParent(id)
         if (readableParent !is ApiResponse.Success) {
             return readableParent.mapSuccess { convertComment(memo) }
         }
         if (readableParent.data.memo.rowStatus == MemosRowStatus.ARCHIVED) {
-            return ApiResponse.exception(MeowmosException.invalidParameter)
+            return ApiResponse.exception(KubusException.invalidParameter)
         }
         return memosApi.createComment(id, content, MemosVisibility.fromMemoVisibility(visibility).name)
             .mapSuccess { convertComment(memo) }
@@ -179,7 +179,7 @@ class MemosV0Repository (
         space: String?,
     ): ApiResponse<Memo> {
         var touched = false
-        var result: ApiResponse<Memo> = ApiResponse.exception(MeowmosException.invalidParameter)
+        var result: ApiResponse<Memo> = ApiResponse.exception(KubusException.invalidParameter)
         pinned?.let {
             touched = true
             result = memosApi.updateMemoOrganizer(remoteId.toLong(), MemosV0UpdateMemoOrganizerInput(pinned = it)).mapSuccess {
@@ -212,7 +212,7 @@ class MemosV0Repository (
         tags?.forEach { tag ->
             memosApi.updateTag(MemosV0UpdateTagInput(tag))
         }
-        return if (touched) result else ApiResponse.exception(MeowmosException.invalidParameter)
+        return if (touched) result else ApiResponse.exception(KubusException.invalidParameter)
     }
 
     override suspend fun deleteMemo(remoteId: String): ApiResponse<Unit> {

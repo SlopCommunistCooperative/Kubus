@@ -11,12 +11,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import io.github.slopcommunistcooperative.meowmos.data.model.DailyUsageStat
-import io.github.slopcommunistcooperative.meowmos.ui.theme.MeowmosTheme
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import java.time.LocalDate
 
 @Composable
 fun HeatmapStat(day: DailyUsageStat) {
-    val extended = MeowmosTheme.colors
+    val extended = KubusTheme.colors
     val color = when (day.count) {
         0 -> extended.heatmapEmpty
         1 -> extended.heatmapLevel1

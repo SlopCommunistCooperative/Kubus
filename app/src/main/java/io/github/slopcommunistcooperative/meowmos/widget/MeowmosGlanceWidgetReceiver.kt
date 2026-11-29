@@ -7,7 +7,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 
 class MeowmosGlanceWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = MeowmosGlanceWidget()
+    override val glanceAppWidget: GlanceAppWidget = KubusGlanceWidget()
 
     override fun onEnabled(context: Context) {
         super.onEnabled(context)

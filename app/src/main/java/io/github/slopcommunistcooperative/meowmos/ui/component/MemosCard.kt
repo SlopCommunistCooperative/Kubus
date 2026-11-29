@@ -94,8 +94,8 @@ fun MemosCard(
     Card(
         modifier = cardModifier,
         shape = MaterialTheme.shapes.medium,
-        colors = meowmosCardColors(),
-        border = meowmosCardBorder(pinned = memo.pinned),
+        colors = kubusCardColors(),
+        border = kubusCardBorder(pinned = memo.pinned),
     ) {
         Column {
             Row(

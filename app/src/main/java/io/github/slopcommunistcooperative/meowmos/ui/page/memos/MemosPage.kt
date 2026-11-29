@@ -49,10 +49,10 @@ import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavController
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
-import io.github.slopcommunistcooperative.meowmos.ui.theme.MeowmosTheme
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
 
-internal enum class MeowmosDestination(
+internal enum class KubusDestination(
     val route: String,
     @param:StringRes val labelRes: Int,
     @param:DrawableRes val selectedIcon: Int,
@@ -96,9 +96,9 @@ fun MemosPage() {
 
     val destinations = remember(hasExplore) {
         if (hasExplore) {
-            MeowmosDestination.entries
+            KubusDestination.entries
         } else {
-            MeowmosDestination.entries.filterNot { it == MeowmosDestination.EXPLORE }
+            KubusDestination.entries.filterNot { it == KubusDestination.EXPLORE }
         }
     }
 
@@ -151,9 +151,9 @@ internal fun NavHostController.navigateToMemoTab(route: String) {
 @Composable
 internal fun MemosNavigationScaffold(
     useRail: Boolean,
-    destinations: List<MeowmosDestination>,
+    destinations: List<KubusDestination>,
     selectedRoute: String,
-    onSelectDestination: (MeowmosDestination) -> Unit,
+    onSelectDestination: (KubusDestination) -> Unit,
     onCompose: () -> Unit,
     content: @Composable (useRail: Boolean) -> Unit,
 ) {
@@ -161,8 +161,8 @@ internal fun MemosNavigationScaffold(
     val movableBody = remember {
         movableContentOf<Boolean> { rail -> currentContent.value(rail) }
     }
-    val wayfindingContainer = MeowmosTheme.colors.wayfindingContainer
-    val onWayfindingContainer = MeowmosTheme.colors.onWayfindingContainer
+    val wayfindingContainer = KubusTheme.colors.wayfindingContainer
+    val onWayfindingContainer = KubusTheme.colors.onWayfindingContainer
 
     if (useRail) {
         Row(Modifier.fillMaxSize()) {

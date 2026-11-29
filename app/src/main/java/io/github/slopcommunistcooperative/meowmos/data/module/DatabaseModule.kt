@@ -7,7 +7,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.github.slopcommunistcooperative.meowmos.data.local.FileStorage
-import io.github.slopcommunistcooperative.meowmos.data.local.MeowmosDatabase
+import io.github.slopcommunistcooperative.meowmos.data.local.KubusDatabase
 import io.github.slopcommunistcooperative.meowmos.data.local.dao.MemoDao
 import io.github.slopcommunistcooperative.meowmos.data.repository.LocalDatabaseRepository
 import javax.inject.Singleton
@@ -18,13 +18,13 @@ object DatabaseModule {
     
     @Singleton
     @Provides
-    fun provideDatabase(@ApplicationContext context: Context): MeowmosDatabase {
-        return MeowmosDatabase.getDatabase(context)
+    fun provideDatabase(@ApplicationContext context: Context): KubusDatabase {
+        return KubusDatabase.getDatabase(context)
     }
     
     @Singleton
     @Provides
-    fun provideMemoDao(database: MeowmosDatabase) = database.memoDao()
+    fun provideMemoDao(database: KubusDatabase) = database.memoDao()
 
     @Singleton
     @Provides

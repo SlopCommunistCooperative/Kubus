@@ -46,7 +46,7 @@ import io.github.slopcommunistcooperative.meowmos.data.model.Settings
 import io.github.slopcommunistcooperative.meowmos.ext.settingsDataStore
 import io.github.slopcommunistcooperative.meowmos.ext.string
 import io.github.slopcommunistcooperative.meowmos.ui.component.ArchivedMemoCard
-import io.github.slopcommunistcooperative.meowmos.ui.component.MeowmosEmptyState
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusEmptyState
 import io.github.slopcommunistcooperative.meowmos.ui.component.WayfindingSectionHeader
 import io.github.slopcommunistcooperative.meowmos.ui.component.MemosCard
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavController
@@ -169,7 +169,7 @@ fun MemosList(
                 item(key = "loading") { MemoFeedPlaceholder() }
             } else if (filteredMemos.isEmpty() && archivedResults.isEmpty()) {
                 item(key = "empty") {
-                    MeowmosEmptyState(
+                    KubusEmptyState(
                         icon = ImageVector.vectorResource(R.drawable.symbol_sticky_note_2),
                         title = stringResource(R.string.no_memos),
                     )
