@@ -1,82 +1,112 @@
 package io.github.slopcommunistcooperative.meowmos.ui.page.memos
 
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.fastForEach
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavController
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
 import io.github.slopcommunistcooperative.meowmos.ui.page.resource.ResourceListPage
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
+
+private val TabSpring = spring(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = 550f,
+    visibilityThreshold = 0.01f,
+)
+private val TabFadeIn = fadeIn(TabSpring)
+private val TabFadeOut = fadeOut(TabSpring)
 
 @Composable
 fun MemosNavigation(
     navController: NavHostController,
+    selectedRoute: String,
     showHomeComposeFab: Boolean = true,
 ) {
     val rootNavController = LocalRootNavController.current
-    val userStateViewModel = LocalUserState.current
-    val currentAccount by userStateViewModel.currentAccount.collectAsStateWithLifecycle()
-    val hasExplore = currentAccount !is Account.Local
 
-    val enterFade = tween<Float>(220, easing = TabEnterEasing)
-    val exitFade = tween<Float>(110)
-    NavHost(
-        navController = navController,
-        startDestination = RouteName.MEMOS,
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface),
-        enterTransition = { fadeIn(animationSpec = enterFade) },
-        exitTransition = { fadeOut(animationSpec = exitFade) },
-        popEnterTransition = { fadeIn(animationSpec = enterFade) },
-        popExitTransition = { fadeOut(animationSpec = exitFade) },
-    ) {
-        composable(RouteName.MEMOS) {
-            MemosHomePage(
-                showComposeFab = showHomeComposeFab,
-                onExplore = if (hasExplore) ({
-                    navController.navigate(RouteName.EXPLORE) { launchSingleTop = true }
-                }) else null,
-            )
-        }
-
-        composable(RouteName.EXPLORE) {
-            if (hasExplore) {
-                ExplorePage()
-            } else {
-                LaunchedEffect(Unit) {
-                    navController.navigate(RouteName.MEMOS) {
-                        popUpTo(RouteName.EXPLORE) { inclusive = true }
-                        launchSingleTop = true
-                    }
-                }
-            }
-        }
-
-        composable(RouteName.RESOURCE) {
-            ResourceListPage(
+    MemoTabNavHost(navController, selectedRoute) { destination ->
+        when (destination) {
+            KubusDestination.MEMOS -> MemosHomePage(showComposeFab = showHomeComposeFab)
+            KubusDestination.RESOURCES -> ResourceListPage(
                 navController = rootNavController,
                 showBackButton = false,
             )
-        }
-
-        composable(RouteName.ME) {
-            MePage()
+            KubusDestination.ME -> MePage()
         }
     }
 }
 
-private val TabEnterEasing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+@Composable
+internal fun MemoTabNavHost(
+    navController: NavHostController,
+    selectedRoute: String,
+    content: @Composable (KubusDestination) -> Unit,
+) {
+    val target = KubusDestination.entries.indexOfFirst { it.route == selectedRoute }.coerceAtLeast(0).toFloat()
+    // Keep one spring in tab coordinates so a new tap inherits position and velocity.
+    val position = animateFloatAsState(
+        targetValue = target,
+        animationSpec = TabSpring,
+        label = "Memo tab position",
+    )
+    val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
+    val activeRoute = rememberUpdatedState(selectedRoute)
+    val motionScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]
+    val activeContent = rememberUpdatedState(content)
+    val surface = MaterialTheme.colorScheme.surface
+    Box(Modifier.fillMaxSize().background(surface).clipToBounds()) {
+        NavHost(
+            navController = navController,
+            startDestination = RouteName.MEMOS,
+            modifier = Modifier.fillMaxSize(),
+            enterTransition = { if (motionScale?.scaleFactor == 0f) EnterTransition.None else TabFadeIn },
+            exitTransition = { if (motionScale?.scaleFactor == 0f) ExitTransition.None else TabFadeOut },
+        ) {
+            KubusDestination.entries.forEach { destination ->
+                composable(destination.route) {
+                    val interaction = if (activeRoute.value == destination.route) Modifier else Modifier
+                        .clearAndSetSemantics { }
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    awaitPointerEvent(PointerEventPass.Initial).changes.fastForEach { it.consume() }
+                                }
+                            }
+                        }
+                    Box(Modifier.fillMaxSize().background(surface)) {
+                        Box(interaction.fillMaxSize().graphicsLayer {
+                            translationX = if (motionScale?.scaleFactor == 0f) 0f
+                            else (destination.ordinal - position.value) * 12.dp.toPx() * direction
+                        }) {
+                            activeContent.value(destination)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

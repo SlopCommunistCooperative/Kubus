@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -78,7 +79,8 @@ internal enum class KubusDestination(
 fun MemosPage() {
     val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
     val useRail = windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
-    val memosNavController = rememberNavController()
+    // Don't restore a tab back stack saved with the removed Explore destination.
+    val memosNavController = key("memos-tabs-v2") { rememberNavController() }
     val rootNavController = LocalRootNavController.current
     val navBackStackEntry by memosNavController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
@@ -90,25 +92,21 @@ fun MemosPage() {
         useRail = useRail,
         destinations = KubusDestination.entries,
         selectedRoute = selectedRoute,
-        onSelectDestination = { destination ->
-            if (destination.route == RouteName.MEMOS && currentDestination?.route == RouteName.EXPLORE) {
-                memosNavController.popBackStack()
-            } else if (destination.route != currentDestination?.route) {
-                memosNavController.navigateToMemoTab(destination.route)
-            }
-        },
+        onSelectDestination = { memosNavController.navigateToMemoTab(it.route) },
         onCompose = {
             rootNavController.navigate(RouteName.INPUT)
         },
     ) { inRailLayout ->
         MemosNavigation(
             navController = memosNavController,
+            selectedRoute = selectedRoute,
             showHomeComposeFab = !inRailLayout,
         )
     }
 }
 
 internal fun NavHostController.navigateToMemoTab(route: String) {
+    if (currentDestination?.route == route) return
     navigate(route) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true

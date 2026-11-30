@@ -5,6 +5,12 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -13,10 +19,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
 import androidx.navigation.compose.rememberNavController
 import io.github.slopcommunistcooperative.meowmos.MainActivity
 import io.github.slopcommunistcooperative.meowmos.data.model.ShareContent
@@ -25,6 +36,8 @@ import io.github.slopcommunistcooperative.meowmos.ext.string
 import io.github.slopcommunistcooperative.meowmos.ui.page.account.AccountPage
 import io.github.slopcommunistcooperative.meowmos.ui.page.account.AddAccountPage
 import io.github.slopcommunistcooperative.meowmos.ui.page.login.LoginPage
+import io.github.slopcommunistcooperative.meowmos.ui.component.LocalPreparedMemoDetail
+import io.github.slopcommunistcooperative.meowmos.ui.component.PreparedMemoDetail
 import io.github.slopcommunistcooperative.meowmos.ui.page.memoinput.MemoInputPage
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.MemoDetailPage
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.MemosPage
@@ -34,10 +47,22 @@ import io.github.slopcommunistcooperative.meowmos.ui.page.memos.TagMemoPage
 import io.github.slopcommunistcooperative.meowmos.ui.page.resource.ResourceListPage
 import io.github.slopcommunistcooperative.meowmos.ui.page.settings.SettingsPage
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
+import io.github.slopcommunistcooperative.meowmos.ui.util.ContainerSceneExit
+import io.github.slopcommunistcooperative.meowmos.ui.util.ContainerTransformNavHost
+import io.github.slopcommunistcooperative.meowmos.ui.util.LocalContainerTransformScene
+import io.github.slopcommunistcooperative.meowmos.ui.util.ProvideContainerTransform
 import io.github.slopcommunistcooperative.meowmos.ui.util.rememberLocalNetworkPermissionRequest
 import io.github.slopcommunistcooperative.meowmos.util.usesLocalNetwork
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
+
+private const val MemoDetailDestination = "${RouteName.MEMO_DETAIL}?memoId={memoId}&fromCard={fromCard}"
+
+private fun NavBackStackEntry.isMemoOpenedFromCard() =
+    destination.route == MemoDetailDestination && arguments?.getBoolean("fromCard") == true
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isMemoContainerTransform() =
+    initialState.destination.route == RouteName.MEMOS && targetState.isMemoOpenedFromCard()
 
 @Composable
 fun Navigation(dynamicColor: Boolean) {
@@ -67,18 +92,31 @@ fun Navigation(dynamicColor: Boolean) {
         }
     }
     var shareContent by remember { mutableStateOf<ShareContent?>(null) }
+    val memoPreparation = remember { mutableStateOf<PreparedMemoDetail?>(null) }
 
     CompositionLocalProvider(
         LocalRootNavController provides navController,
+        LocalPreparedMemoDetail provides memoPreparation,
         io.github.slopcommunistcooperative.meowmos.ui.component.LocalKubusDiscussionActivity provides discussion,
     ) {
         KubusTheme(dynamicColor = dynamicColor) {
-            MemosNavHost(
+            ContainerTransformNavHost(
                 navController = navController,
                 startDestination = RouteName.MEMOS,
-            ) {
-                composable(RouteName.MEMOS) {
-                    KubusTheme { MemosPage() }
+                modifier = Modifier.fillMaxSize().clipToBounds()
+                    .background(MaterialTheme.colorScheme.surface),
+                crossfadeOnBack = { initialState.destination.route == MemoDetailDestination },
+            ) { shared ->
+                composable(
+                    RouteName.MEMOS,
+                    exitTransition = { ContainerSceneExit.takeIf { isMemoContainerTransform() } },
+                ) {
+                    ProvideContainerTransform(shared, this) {
+                        val departure = LocalContainerTransformScene.current?.departure() ?: Modifier
+                        Box(Modifier.fillMaxSize().then(departure)) {
+                            KubusTheme { MemosPage() }
+                        }
+                    }
                 }
 
                 composable(RouteName.SETTINGS) {
@@ -130,11 +168,17 @@ fun Navigation(dynamicColor: Boolean) {
                     KubusTheme { TagMemoPage(tag = tag, navController = navController) }
                 }
 
-                composable("${RouteName.MEMO_DETAIL}?memoId={memoId}") { entry ->
+                composable(
+                    MemoDetailDestination,
+                    arguments = listOf(navArgument("fromCard") { type = NavType.BoolType; defaultValue = false }),
+                    enterTransition = { EnterTransition.None.takeIf { isMemoContainerTransform() } },
+                ) { entry ->
                     val memoId = entry.arguments?.getString("memoId")
                     if (memoId != null) {
-                        KubusTheme {
-                            MemoDetailPage(navController = navController, memoIdentifier = Uri.decode(memoId))
+                        ProvideContainerTransform(shared, this, enabled = entry.isMemoOpenedFromCard()) {
+                            KubusTheme {
+                                MemoDetailPage(navController = navController, memoIdentifier = Uri.decode(memoId))
+                            }
                         }
                     }
                 }

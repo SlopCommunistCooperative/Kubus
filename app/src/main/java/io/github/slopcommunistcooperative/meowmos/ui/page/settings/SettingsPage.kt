@@ -1,15 +1,11 @@
 package io.github.slopcommunistcooperative.meowmos.ui.page.settings
 
 import android.app.Activity
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -38,7 +34,6 @@ import androidx.navigation.NavHostController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import io.github.slopcommunistcooperative.meowmos.R
-import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoEditGesture
 import io.github.slopcommunistcooperative.meowmos.data.model.Settings
 import io.github.slopcommunistcooperative.meowmos.data.model.UserSettings
@@ -49,12 +44,12 @@ import io.github.slopcommunistcooperative.meowmos.ext.settingsDataStore
 import io.github.slopcommunistcooperative.meowmos.ext.string
 import io.github.slopcommunistcooperative.meowmos.ui.component.MemosIcon
 import io.github.slopcommunistcooperative.meowmos.ui.component.WayfindingSectionHeader
-import io.github.slopcommunistcooperative.meowmos.ui.component.kubusCardColors
 import io.github.slopcommunistcooperative.meowmos.ui.util.edgeToEdgeContentPadding
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
 import io.github.slopcommunistcooperative.meowmos.ui.security.AppLockAuthenticator
 import io.github.slopcommunistcooperative.meowmos.ui.security.AppLockSession
 import io.github.slopcommunistcooperative.meowmos.ui.security.findFragmentActivity
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
 import io.github.slopcommunistcooperative.meowmos.util.AppLanguage
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
 import io.github.slopcommunistcooperative.meowmos.widget.WidgetUpdater
@@ -201,65 +196,26 @@ fun SettingsPage(
         ) {
             item {
                 WayfindingSectionHeader(title = R.string.accounts.string)
-                SettingsGroupCard {
-                    accounts.forEachIndexed { index, account ->
-                        if (index > 0) SettingsGroupDivider()
-                        when (account) {
-                            is Account.MemosV0 -> SettingItem(
-                                icon = MemosIcon,
-                                text = account.info.displayTitle(),
-                                subtitle = account.info.host,
-                                trailingIcon = {
-                                    if (currentAccount?.accountKey() == account.accountKey()) {
-                                        Icon(
-                                            ImageVector.vectorResource(R.drawable.symbol_check),
-                                            contentDescription = R.string.account_selected.string,
-                                            modifier = Modifier.padding(start = 16.dp),
-                                            tint = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
-                                },
-                            ) {
-                                navController.navigate("${RouteName.ACCOUNT}?accountKey=${account.accountKey()}")
-                            }
-
-                            is Account.MemosV1 -> SettingItem(
-                                icon = MemosIcon,
-                                text = account.info.displayTitle(),
-                                subtitle = account.info.host,
-                                trailingIcon = {
-                                    if (currentAccount?.accountKey() == account.accountKey()) {
-                                        Icon(
-                                            ImageVector.vectorResource(R.drawable.symbol_check),
-                                            contentDescription = R.string.account_selected.string,
-                                            modifier = Modifier.padding(start = 16.dp),
-                                            tint = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
-                                },
-                            ) {
-                                navController.navigate("${RouteName.ACCOUNT}?accountKey=${account.accountKey()}")
-                            }
-
-                            is Account.Local -> SettingItem(
-                                icon = ImageVector.vectorResource(R.drawable.symbol_home),
-                                text = R.string.local_account.string,
-                                trailingIcon = {
-                                    if (currentAccount?.accountKey() == account.accountKey()) {
-                                        Icon(
-                                            ImageVector.vectorResource(R.drawable.symbol_check),
-                                            contentDescription = R.string.account_selected.string,
-                                            modifier = Modifier.padding(start = 16.dp),
-                                            tint = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
-                                },
-                            ) {
-                                navController.navigate("${RouteName.ACCOUNT}?accountKey=${account.accountKey()}")
-                            }
+                SettingsGroup(Modifier.padding(horizontal = KubusSpacing.PageInset)) {
+                    accounts.forEach { account ->
+                        val info = account.getAccountInfo()
+                        SettingItem(
+                            icon = if (info != null) MemosIcon else ImageVector.vectorResource(R.drawable.symbol_home),
+                            text = info?.displayTitle() ?: R.string.local_account.string,
+                            subtitle = info?.host,
+                            trailingIcon = if (currentAccount?.accountKey() == account.accountKey()) {
+                                {
+                                    Icon(
+                                        ImageVector.vectorResource(R.drawable.symbol_check),
+                                        contentDescription = R.string.account_selected.string,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            } else null,
+                        ) {
+                            navController.navigate("${RouteName.ACCOUNT}?accountKey=${account.accountKey()}")
                         }
                     }
-                    if (accounts.isNotEmpty()) SettingsGroupDivider()
                     SettingItem(icon = ImageVector.vectorResource(R.drawable.symbol_person_add), text = R.string.add_account.string) {
                         navController.navigate(RouteName.ADD_ACCOUNT)
                     }
@@ -271,7 +227,7 @@ fun SettingsPage(
                     title = R.string.preferences.string,
                     modifier = Modifier.padding(top = 12.dp),
                 )
-                SettingsGroupCard {
+                SettingsGroup(Modifier.padding(horizontal = KubusSpacing.PageInset)) {
                     SettingSwitchItem(
                         icon = ImageVector.vectorResource(R.drawable.symbol_palette),
                         text = R.string.dynamic_color.string,
@@ -283,36 +239,21 @@ fun SettingsPage(
                             }
                         },
                     )
-                    SettingsGroupDivider()
                     SettingItem(
                         icon = ImageVector.vectorResource(R.drawable.symbol_language),
                         text = R.string.language.string,
-                        trailingIcon = {
-                            Text(
-                                text = AppLanguage.options.firstOrNull { it.tag == selectedLanguage }?.displayName
-                                    ?: R.string.language_system_default.string,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                        },
+                        subtitle = AppLanguage.options.firstOrNull { it.tag == selectedLanguage }?.displayName
+                            ?: R.string.language_system_default.string,
                     ) {
                         showLanguageDialog = true
                     }
-                    SettingsGroupDivider()
                     SettingItem(
                         icon = ImageVector.vectorResource(R.drawable.symbol_edit),
                         text = R.string.edit_gesture.string,
-                        trailingIcon = {
-                            Text(
-                                text = currentEditGesture.titleResource.string,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                        },
+                        subtitle = currentEditGesture.titleResource.string,
                     ) {
                         showEditGestureDialog = true
                     }
-                    SettingsGroupDivider()
                     SettingSwitchItem(
                         icon = ImageVector.vectorResource(R.drawable.symbol_save),
                         text = R.string.autosave.string,
@@ -320,7 +261,6 @@ fun SettingsPage(
                         checked = autosaveEnabled,
                         onCheckedChange = ::setAutosaveEnabled,
                     )
-                    SettingsGroupDivider()
                     SettingSwitchItem(
                         icon = ImageVector.vectorResource(R.drawable.symbol_archive),
                         text = R.string.search_include_archived.string,
@@ -336,7 +276,7 @@ fun SettingsPage(
                     title = R.string.security.string,
                     modifier = Modifier.padding(top = 12.dp),
                 )
-                SettingsGroupCard {
+                SettingsGroup(Modifier.padding(horizontal = KubusSpacing.PageInset)) {
                     val appLockToggleEnabled = appLockSupported || settings.appLockEnabled
                     SettingSwitchItem(
                         icon = ImageVector.vectorResource(R.drawable.symbol_lock),
@@ -350,7 +290,6 @@ fun SettingsPage(
                         enabled = appLockToggleEnabled,
                         onCheckedChange = ::setAppLockEnabled,
                     )
-                    SettingsGroupDivider()
                     SettingItem(
                         icon = ImageVector.vectorResource(R.drawable.symbol_lock),
                         text = R.string.client_certificate.string,
@@ -363,7 +302,6 @@ fun SettingsPage(
                         chooseClientCertificate()
                     }
                     if (hasClientCertificate) {
-                        SettingsGroupDivider()
                         SettingItem(
                             icon = ImageVector.vectorResource(R.drawable.symbol_lock),
                             text = R.string.remove_client_certificate.string,
@@ -380,19 +318,16 @@ fun SettingsPage(
                     title = R.string.about.string,
                     modifier = Modifier.padding(top = 12.dp),
                 )
-                SettingsGroupCard {
+                SettingsGroup(Modifier.padding(horizontal = KubusSpacing.PageInset)) {
                     SettingItem(icon = ImageVector.vectorResource(R.drawable.symbol_web), text = R.string.website.string) {
                         uriHandler.openUri("https://github.com/SlopCommunistCooperative/Kubus")
                     }
-                    SettingsGroupDivider()
                     SettingItem(icon = ImageVector.vectorResource(R.drawable.symbol_lock), text = R.string.privacy_policy.string) {
                         uriHandler.openUri("https://memos.moe/privacy")
                     }
-                    SettingsGroupDivider()
                     SettingItem(icon = ImageVector.vectorResource(R.drawable.symbol_code), text = R.string.acknowledgements.string) {
                         uriHandler.openUri("https://memos.moe/android-acknowledgements")
                     }
-                    SettingsGroupDivider()
                     SettingItem(
                         icon = ImageVector.vectorResource(R.drawable.symbol_bug_report),
                         text = R.string.report_an_issue.string,
@@ -520,31 +455,6 @@ fun SettingsPage(
     }
 }
 
-
-@Composable
-private fun SettingsGroupCard(
-    content: @Composable () -> Unit,
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        shape = MaterialTheme.shapes.medium,
-        colors = kubusCardColors(),
-    ) {
-        Column(Modifier.fillMaxWidth()) {
-            content()
-        }
-    }
-}
-
-@Composable
-private fun SettingsGroupDivider() {
-    HorizontalDivider(
-        modifier = Modifier.padding(horizontal = 16.dp),
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-    )
-}
 @Composable
 private fun LanguageChoiceRow(
     text: String,

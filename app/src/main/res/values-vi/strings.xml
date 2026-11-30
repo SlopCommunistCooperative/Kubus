@@ -79,7 +79,6 @@
     <string name="memo_visibility_protected">Hiển thị với thành viên cục bộ</string>
     <string name="memo_visibility_private">Chỉ hiển thị với bạn</string>
     <string name="memo_visibility_space">Hiển thị với thành viên không gian</string>
-    <string name="explore">Khám phá</string>
     <string name="view_more">Xem thêm</string>
     <string name="accounts">Tài khoản</string>
     <string name="account_detail">Chi tiết tài khoản</string>
@@ -157,7 +156,6 @@
     <string name="more_options">Tùy chọn khác</string>
     <string name="clear_search">Xóa nội dung tìm kiếm</string>
     <string name="retry">Thử lại</string>
-    <string name="failed_to_load_memos">Không thể tải ghi nhớ</string>
     <string name="select_memo">Chọn một ghi nhớ để đọc</string>
     <string name="memo_location">Vị trí</string>
     <string name="location_name">Tên địa điểm</string>

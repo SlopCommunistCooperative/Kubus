@@ -19,15 +19,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -35,8 +32,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,15 +60,17 @@ import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.data.model.User
 import io.github.slopcommunistcooperative.meowmos.data.model.displayTitle
 import io.github.slopcommunistcooperative.meowmos.ui.component.Heatmap
-import io.github.slopcommunistcooperative.meowmos.ui.component.KubusMark
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusPageTopBar
 import io.github.slopcommunistcooperative.meowmos.ui.component.LocalKubusDiscussionActivity
 import io.github.slopcommunistcooperative.meowmos.ui.component.Stats
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavController
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
+import io.github.slopcommunistcooperative.meowmos.ui.page.settings.SettingItem
+import io.github.slopcommunistcooperative.meowmos.ui.page.settings.SettingsGroup
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusPillShape
-import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusMono
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import io.github.slopcommunistcooperative.meowmos.ui.util.edgeToEdgeContentPadding
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
@@ -132,37 +129,27 @@ fun MePage() {
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        KubusMark()
-                        Text(stringResource(R.string.nav_me), style = MaterialTheme.typography.headlineMedium)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
-            )
-        },
+        topBar = { KubusPageTopBar(title = R.string.nav_me) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         LazyColumn(
-            Modifier.fillMaxSize().consumeWindowInsets(padding).padding(horizontal = 16.dp),
-            contentPadding = edgeToEdgeContentPadding(padding, 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxSize().consumeWindowInsets(padding).padding(horizontal = KubusSpacing.PageInset),
+            contentPadding = edgeToEdgeContentPadding(padding, KubusSpacing.Lg),
+            verticalArrangement = Arrangement.spacedBy(KubusSpacing.Lg),
         ) {
             item(key = "profile") {
                 Column(
-                    Modifier.fillParentMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    Modifier.fillParentMaxHeight().padding(top = KubusSpacing.Sm),
+                    verticalArrangement = Arrangement.spacedBy(KubusSpacing.Lg),
                 ) {
                     ProfilePanel {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(KubusSpacing.Md), verticalAlignment = Alignment.CenterVertically) {
                             ProfileIdentity(account, user, openAccount)
                         }
                     }
                     if (remote != null) ProfilePanel {
                         Row(
-                            Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(KubusSpacing.Sm),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
@@ -177,14 +164,14 @@ fun MePage() {
                             ) {
                                 Text(
                                     stringResource(if (connected) R.string.kubus_connected else R.string.kubus_not_connected).uppercase(Locale.ROOT),
-                                    Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    Modifier.padding(horizontal = KubusSpacing.Sm, vertical = KubusSpacing.Xs),
                                     style = MaterialTheme.typography.labelSmall,
                                 )
                             }
                         }
-                        Column(Modifier.fillMaxWidth().background(scheme.surfaceContainerLow).padding(12.dp)) {
+                        Column(Modifier.fillMaxWidth().background(scheme.surfaceContainerLow).padding(KubusSpacing.Md)) {
                             Text(
-                                remote.host, style = MaterialTheme.typography.titleMedium.copy(fontFamily = KubusMono),
+                                remote.host, style = MaterialTheme.typography.titleMedium,
                                 maxLines = 2, overflow = TextOverflow.Ellipsis,
                             )
                             if (lastMemoSync != null) Text(
@@ -201,7 +188,7 @@ fun MePage() {
                             )
                             status.errorMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(KubusSpacing.Sm)) {
                             Button(
                                 onClick = { sync() },
                                 enabled = !syncing && !status.syncing,
@@ -210,7 +197,7 @@ fun MePage() {
                                 colors = ButtonDefaults.buttonColors(containerColor = KubusCobalt, contentColor = Color.White),
                             ) {
                                 Icon(ImageVector.vectorResource(R.drawable.symbol_sync), null, Modifier.size(16.dp))
-                                Text(stringResource(if (syncing || status.syncing) R.string.loading else R.string.sync_status_sync_now), Modifier.padding(start = 4.dp))
+                                Text(stringResource(if (syncing || status.syncing) R.string.loading else R.string.sync_status_sync_now), Modifier.padding(start = KubusSpacing.Xs))
                             }
                             FilledTonalButton(
                                 onClick = { action = ProfileDialog.Switch },
@@ -219,27 +206,22 @@ fun MePage() {
                                 colors = ButtonDefaults.filledTonalButtonColors(containerColor = scheme.surfaceContainerLow, contentColor = scheme.onSurface),
                             ) {
                                 Icon(ImageVector.vectorResource(R.drawable.symbol_swap_horiz), null, Modifier.size(16.dp))
-                                Text(stringResource(R.string.kubus_switch_server), Modifier.padding(start = 4.dp))
+                                Text(stringResource(R.string.kubus_switch_server), Modifier.padding(start = KubusSpacing.Xs))
                             }
                         }
                     }
-                    Surface(
-                        Modifier.fillMaxWidth(), shape = KubusCardShape,
-                        color = scheme.surfaceContainerLowest,
-                    ) {
-                        Column(Modifier.padding(vertical = 4.dp)) {
-                            ProfileAction(R.string.settings, R.drawable.symbol_settings, stringResource(R.string.kubus_settings_description)) {
-                                nav.navigate(RouteName.SETTINGS)
-                            }
-                            ProfileAction(R.string.kubus_account_management, R.drawable.symbol_account_circle, stringResource(R.string.kubus_account_description), openAccount)
-                            if (remote == null) {
-                                ProfileAction(R.string.kubus_switch_server, R.drawable.symbol_swap_horiz) { action = ProfileDialog.Switch }
-                            } else {
-                                ProfileAction(
-                                    R.string.kubus_family_members, R.drawable.symbol_group,
-                                    family.take(3).joinToString(", ") { it.name }.ifBlank { stringResource(R.string.kubus_no_family_activity) },
-                                ) { action = ProfileDialog.Family }
-                            }
+                    SettingsGroup {
+                        ProfileAction(R.string.settings, R.drawable.symbol_settings, stringResource(R.string.kubus_settings_description)) {
+                            nav.navigate(RouteName.SETTINGS)
+                        }
+                        ProfileAction(R.string.kubus_account_management, R.drawable.symbol_account_circle, stringResource(R.string.kubus_account_description), openAccount)
+                        if (remote == null) {
+                            ProfileAction(R.string.kubus_switch_server, R.drawable.symbol_swap_horiz) { action = ProfileDialog.Switch }
+                        } else {
+                            ProfileAction(
+                                R.string.kubus_family_members, R.drawable.symbol_group,
+                                family.take(3).joinToString(", ") { it.name }.ifBlank { stringResource(R.string.kubus_no_family_activity) },
+                            ) { action = ProfileDialog.Family }
                         }
                     }
                     if (remote != null) FilledTonalButton(
@@ -249,12 +231,12 @@ fun MePage() {
                         colors = ButtonDefaults.filledTonalButtonColors(containerColor = scheme.surfaceContainerLowest, contentColor = scheme.onSurface),
                     ) {
                         Icon(ImageVector.vectorResource(R.drawable.symbol_logout), null, Modifier.size(18.dp))
-                        Text(stringResource(R.string.sign_out), Modifier.padding(start = 8.dp))
+                        Text(stringResource(R.string.sign_out), Modifier.padding(start = KubusSpacing.Sm))
                     }
                 }
             }
             item(key = "archive") {
-                ProfilePanel(Modifier.padding(top = 16.dp)) {
+                SettingsGroup(Modifier.padding(top = KubusSpacing.Sm)) {
                     ProfileAction(R.string.archived, R.drawable.symbol_inventory_2) { nav.navigate(RouteName.ARCHIVED) }
                 }
             }
@@ -394,7 +376,7 @@ private fun androidx.compose.foundation.layout.RowScope.ProfileIdentity(account:
             }
         }
     }
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(KubusSpacing.Xs)) {
         Text(title, style = MaterialTheme.typography.headlineSmall)
         val handle = remote?.remoteIdentifier?.takeIf { it.startsWith("users/") }
             ?.substringAfter("users/")?.takeIf { it.isNotBlank() && !it.all(Char::isDigit) }
@@ -410,37 +392,24 @@ private fun androidx.compose.foundation.layout.RowScope.ProfileIdentity(account:
 }
 
 @Composable
-private fun ProfilePanel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+private fun ProfilePanel(content: @Composable () -> Unit) {
     Surface(
-        modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         shape = KubusCardShape,
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
+        Column(Modifier.padding(KubusSpacing.Lg), verticalArrangement = Arrangement.spacedBy(KubusSpacing.Md)) { content() }
     }
 }
 
 @Composable
 private fun ProfileAction(label: Int, @DrawableRes icon: Int, supporting: String? = null, onClick: () -> Unit) {
-    Surface(
+    SettingItem(
+        icon = ImageVector.vectorResource(icon),
+        text = stringResource(label),
+        subtitle = supporting,
         onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-    ) {
-        ListItem(
-            leadingContent = {
-                Box(
-                    Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceContainerLow, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(ImageVector.vectorResource(icon), contentDescription = null, modifier = Modifier.size(20.dp))
-                }
-            },
-            supportingContent = supporting?.let { { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) } },
-            trailingContent = { Icon(ImageVector.vectorResource(R.drawable.symbol_keyboard_arrow_right), contentDescription = null) },
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        ) { Text(stringResource(label), style = MaterialTheme.typography.titleMedium) }
-    }
+    )
 }
 
 @Composable

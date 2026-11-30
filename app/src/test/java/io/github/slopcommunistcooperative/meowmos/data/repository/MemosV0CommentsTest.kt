@@ -72,7 +72,7 @@ class MemosV0CommentsTest {
         assertEquals(listOf("GET"), wire.requests.map { it.method })
     }
 
-    @Test fun v021KeepsRepliesOutOfNoteFeedsWithoutEndingPaginationEarly() = runTest {
+    @Test fun v021KeepsRepliesOutOfTheMemoFeed() = runTest {
         val posts = """[
             {"id":12,"createdTs":1,"updatedTs":1,"creatorId":1,"content":"parent","pinned":false,
               "relationList":[{"memoId":35,"relatedMemoId":12,"type":"COMMENT"}]},
@@ -81,15 +81,11 @@ class MemosV0CommentsTest {
         ]"""
         val wire = Wire { request ->
             when (request.url.encodedPath) {
-                "/notes/api/v1/memo", "/notes/api/v1/memo/all" -> 200 to posts
+                "/notes/api/v1/memo" -> 200 to posts
                 else -> 404 to "{}"
             }
         }
         assertEquals(listOf("parent"), wire.repository.listMemos().getOrThrow().map { it.content })
-        val (memos, next) = wire.repository.listWorkspaceMemos(2, null).getOrThrow()
-        assertEquals("parent", memos.single().content)
-        assertEquals(wire.repository.accountKey, memos.single().accountKey)
-        assertEquals("2", next)
     }
 
     private class Wire(respond: (Request) -> Pair<Int, String>) {

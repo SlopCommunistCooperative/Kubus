@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import android.os.Bundle
 import android.widget.VideoView
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.animation.core.Animatable
@@ -95,7 +94,6 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
 import kotlin.math.abs
-import kotlin.math.max
 import kotlin.math.min
 
 @AndroidEntryPoint
@@ -114,13 +112,12 @@ class MediaViewerActivity : FragmentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
         super.onCreate(savedInstanceState)
         hideStatusBar()
 
         val imageUrls = intent.getStringArrayExtra(EXTRA_IMAGE_URLS)?.toList().orEmpty()
         if (imageUrls.isEmpty()) {
-            finishWithoutAnimation()
+            finish()
             return
         }
         val initialIndex = intent.getIntExtra(EXTRA_INITIAL_INDEX, 0).coerceIn(imageUrls.indices)
@@ -134,7 +131,7 @@ class MediaViewerActivity : FragmentActivity() {
                         initialIndex = initialIndex,
                         caption = caption,
                         okHttpClient = userStateViewModel.okHttpClient,
-                        onClose = { finishWithoutAnimation() }
+                        onClose = ::finish
                     )
                 }
             }
@@ -153,21 +150,12 @@ class MediaViewerActivity : FragmentActivity() {
         }
     }
 
-    override fun finish() {
-        super.finish()
-        overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
-    }
-
     private fun hideStatusBar() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
             hide(WindowInsetsCompat.Type.statusBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
-    }
-
-    private fun finishWithoutAnimation() {
-        finish()
     }
 
 }
@@ -200,33 +188,11 @@ private fun MediaViewerScreen(
     var pagerScrollEnabled by remember { mutableStateOf(true) }
     var backgroundAlpha by remember { mutableFloatStateOf(1f) }
     var overlayAlpha by remember { mutableFloatStateOf(1f) }
-    var closing by remember { mutableStateOf(false) }
-    val entryProgress = remember { Animatable(0f) }
     val animatedOverlayAlpha by animateFloatAsState(
         targetValue = overlayAlpha,
         animationSpec = tween(150, easing = FastOutSlowInEasing),
         label = "Media viewer overlay alpha"
     )
-    val scope = rememberCoroutineScope()
-
-    fun closeWithAnimation() {
-        if (closing) {
-            return
-        }
-        closing = true
-        scope.launch {
-            entryProgress.animateTo(0f, animationSpec = tween(160, easing = FastOutSlowInEasing))
-            onClose()
-        }
-    }
-
-    BackHandler(enabled = !closing) {
-        closeWithAnimation()
-    }
-
-    LaunchedEffect(Unit) {
-        entryProgress.animateTo(1f, animationSpec = tween(240, easing = FastOutSlowInEasing))
-    }
 
     LaunchedEffect(pagerState.currentPage) {
         pagerScrollEnabled = true
@@ -237,25 +203,18 @@ private fun MediaViewerScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = backgroundAlpha * entryProgress.value))
+            .background(Color.Black.copy(alpha = backgroundAlpha))
     ) {
         HorizontalPager(
             state = pagerState,
             userScrollEnabled = pagerScrollEnabled,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    alpha = entryProgress.value
-                    val entryScale = 0.985f + 0.015f * entryProgress.value
-                    scaleX = entryScale
-                    scaleY = entryScale
-                }
+            modifier = Modifier.fillMaxSize()
         ) { page ->
             MediaViewerPage(
                 imageUrl = imageUrls[page],
                 imageLoader = imageLoader,
                 isCurrentPage = page == pagerState.currentPage,
-                onClose = ::closeWithAnimation,
+                onClose = onClose,
                 onBackgroundAlphaChange = { alpha ->
                     if (page == pagerState.currentPage) {
                         backgroundAlpha = alpha
@@ -289,7 +248,7 @@ private fun MediaViewerScreen(
                         )
                     )
                     .navigationBarsPadding()
-                    .graphicsLayer { alpha = entryProgress.value * animatedOverlayAlpha }
+                    .graphicsLayer { alpha = animatedOverlayAlpha }
                     .padding(start = 20.dp, top = 48.dp, end = 20.dp, bottom = 20.dp)
             ) {
                 Text(
@@ -305,11 +264,11 @@ private fun MediaViewerScreen(
         }
 
         IconButton(
-            onClick = ::closeWithAnimation,
+            onClick = onClose,
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPadding()
-                .graphicsLayer { alpha = entryProgress.value * animatedOverlayAlpha }
+                .graphicsLayer { alpha = animatedOverlayAlpha }
                 .padding(12.dp)
         ) {
             Icon(
@@ -741,10 +700,7 @@ private fun Modifier.mediaGestureInput(
             }
             GestureMode.Dismiss -> {
                 if (state.shouldDismiss(dismissVelocityY)) {
-                    animationScope.launch {
-                        state.animateDismissOut(dismissVelocityY)
-                        onDismiss()
-                    }
+                    onDismiss()
                 } else {
                     animationScope.launch {
                         state.animateDismissBack()
@@ -817,14 +773,6 @@ private class MediaGestureState {
         return 1f - progress * (1f - MinDismissScale)
     }
 
-    private fun dismissDirection(releaseVelocityY: Float): Float {
-        return when {
-            abs(releaseVelocityY) >= DismissVelocityThresholdPxPerSecond / 2f -> if (releaseVelocityY > 0f) 1f else -1f
-            dismissOffsetY >= 0f -> 1f
-            else -> -1f
-        }
-    }
-
     private fun hasDismissVelocity(releaseVelocityY: Float): Boolean {
         if (abs(releaseVelocityY) < DismissVelocityThresholdPxPerSecond) {
             return false
@@ -847,16 +795,6 @@ private class MediaGestureState {
     suspend fun animateDismissBack() {
         val animatable = Animatable(dismissOffsetY)
         animatable.animateTo(0f, animationSpec = tween(200, easing = FastOutSlowInEasing)) {
-            dismissOffsetY = value
-        }
-    }
-
-    suspend fun animateDismissOut(releaseVelocityY: Float) {
-        val direction = dismissDirection(releaseVelocityY)
-        val height = containerSize.height.takeIf { it > 0 }?.toFloat() ?: DefaultDismissOutTargetPx
-        val targetOffset = direction * max(height * DismissOutTargetRatio, DefaultDismissOutTargetPx)
-        val animatable = Animatable(dismissOffsetY)
-        animatable.animateTo(targetOffset, animationSpec = tween(130, easing = FastOutSlowInEasing)) {
             dismissOffsetY = value
         }
     }
@@ -932,8 +870,6 @@ private class MediaGestureState {
         const val DismissThresholdRatio = 0.22f
         const val DefaultDismissThresholdPx = 180f
         const val DismissVelocityThresholdPxPerSecond = 1_400f
-        const val DismissOutTargetRatio = 0.48f
-        const val DefaultDismissOutTargetPx = 420f
         const val MinDismissScale = 0.94f
     }
 }

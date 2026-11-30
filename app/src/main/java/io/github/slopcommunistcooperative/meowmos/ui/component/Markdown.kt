@@ -13,6 +13,7 @@ import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
@@ -52,7 +53,6 @@ import com.mikepenz.markdown.model.markdownAnnotatorConfig
 import com.mikepenz.markdown.model.markdownPadding
 import com.mikepenz.markdown.model.rememberMarkdownState
 import com.mikepenz.markdown.utils.EntityConverter
-import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusMono
 import io.github.slopcommunistcooperative.meowmos.util.findCustomTagMatches
 import io.github.slopcommunistcooperative.meowmos.util.getCustomTagName
 import io.github.slopcommunistcooperative.meowmos.util.hasAncestorOfType
@@ -65,6 +65,8 @@ import org.intellij.markdown.flavours.gfm.GFMTokenTypes
 import org.intellij.markdown.ast.findChildOfType
 import org.intellij.markdown.ast.getTextInNode
 import com.mikepenz.markdown.m3.Markdown as M3Markdown
+import com.mikepenz.markdown.model.State as MarkdownRenderState
+import com.mikepenz.markdown.model.parseMarkdown as parseRenderedMarkdown
 
 private val QuoteNodes = setOf(MarkdownElementTypes.BLOCK_QUOTE)
 
@@ -77,6 +79,7 @@ fun Markdown(
     checkboxChange: ((checked: Boolean, startOffset: Int, endOffset: Int) -> Unit)? = null,
     selectable: Boolean = false,
     compact: Boolean = false,
+    preparedState: MarkdownRenderState? = null,
     onTagClick: ((tag: String) -> Unit)? = null,
 ) {
     fun withOptionalTextAlign(style: TextStyle): TextStyle {
@@ -93,14 +96,13 @@ fun Markdown(
     val h4TextStyle = withOptionalTextAlign(MaterialTheme.typography.titleLarge)
     val h5TextStyle = withOptionalTextAlign(MaterialTheme.typography.titleMedium)
     val h6TextStyle = withOptionalTextAlign(MaterialTheme.typography.titleSmall)
-    val monoTextStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = KubusMono)
+    val codeTextStyle = MaterialTheme.typography.bodyMedium
     val quoteLineStyle = bodyTextStyle.copy(color = Color.Transparent, fontStyle = FontStyle.Italic)
     val defaultBulletList = remember { markdownComponents().unorderedList }
     val uriHandler = LocalUriHandler.current
     val tagLinkStyle = TextLinkStyles(
         style = SpanStyle(
             color = MaterialTheme.colorScheme.primary,
-            fontFamily = KubusMono,
             textDecoration = TextDecoration.Underline,
         )
     )
@@ -127,14 +129,16 @@ fun Markdown(
             }
         }
     }
-    val markdownState = rememberMarkdownState(
-        content = text,
-        retainState = true
-    )
+    val markdownState = preparedState ?: if (compact) {
+        // Bounded feed previews must have a body on their first frame after a scope switch.
+        remember(text) { parseRenderedMarkdown(text) }
+    } else {
+        rememberMarkdownState(content = text, retainState = true).state.collectAsState().value
+    }
 
     val markdownContent: @Composable () -> Unit = {
         M3Markdown(
-            markdownState = markdownState,
+            state = markdownState,
             modifier = modifier,
             imageTransformer = imageTransformer,
             colors = markdownColor(
@@ -157,8 +161,8 @@ fun Markdown(
                 h5 = h5TextStyle,
                 h6 = h6TextStyle,
                 text = bodyTextStyle,
-                code = monoTextStyle.copy(color = scheme.tertiary),
-                inlineCode = monoTextStyle,
+                code = codeTextStyle.copy(color = scheme.tertiary),
+                inlineCode = codeTextStyle,
                 quote = bodyTextStyle.copy(fontStyle = FontStyle.Italic),
                 paragraph = bodyTextStyle,
                 ordered = bodyTextStyle,

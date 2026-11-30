@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
@@ -39,7 +37,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,7 +52,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -89,9 +85,11 @@ import io.github.slopcommunistcooperative.meowmos.ui.component.KubusFilterChip
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSegment
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSegmentTrack
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSegments
+import io.github.slopcommunistcooperative.meowmos.ui.component.memoPinIcon
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusPillShape
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavController
 import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
@@ -329,11 +327,10 @@ fun MemoInputPage(
     val noFamilySpace = stringResource(R.string.kubus_no_family_space)
     val scheme = MaterialTheme.colorScheme
     val config = LocalConfiguration.current
-    val ime = WindowInsets.ime
-    val density = LocalDensity.current
-    val typing by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
     val stackHeader = config.screenWidthDp < 354 || config.fontScale > 1.3f
-    val taskCount = pluralStringResource(R.plurals.kubus_task_count, metadata.tasks, metadata.tasks)
+    val taskCount = if (metadata.tasks > 0) {
+        pluralStringResource(R.plurals.kubus_task_count, metadata.tasks, metadata.tasks)
+    } else null
     val modeSelector: @Composable () -> Unit = {
         KubusSegments(
             labels = listOf(stringResource(R.string.kubus_write), stringResource(R.string.kubus_preview)),
@@ -384,10 +381,9 @@ fun MemoInputPage(
                     showLocation = initialized && (currentAccount is Account.Local || currentAccount is Account.MemosV1),
                     onLocationClick = { showLocationDialog = true },
                     onFormat = { text = applyMarkdownFormatToText(text, it) },
-                    compact = typing,
                 )
                 Row(
-                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = if (typing) 8.dp else 16.dp),
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -400,7 +396,7 @@ fun MemoInputPage(
                             contentColor = if (pinned) Color.White else scheme.onSurface,
                         ),
                     ) {
-                        Icon(ImageVector.vectorResource(R.drawable.symbol_push_pin), null, Modifier.size(16.dp))
+                        Icon(ImageVector.vectorResource(memoPinIcon(pinned)), null, Modifier.size(16.dp))
                         Text(stringResource(if (pinned) R.string.unpin else R.string.pin), Modifier.padding(start = 4.dp))
                     }
                     Button(
@@ -429,18 +425,16 @@ fun MemoInputPage(
         }
     ) { innerPadding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
-            val collapseMetadata = typing && maxHeight < 460.dp
-            val scrollEditor = maxHeight < if (collapseMetadata) 180.dp else 360.dp
-            val scrollState = rememberScrollState()
+            val editorHeight = maxOf(maxHeight, 256.dp)
             Column(
-                if (scrollEditor) Modifier.fillMaxSize().verticalScroll(scrollState) else Modifier.fillMaxSize(),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).height(editorHeight),
             ) {
                 if (stackHeader) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
                         modeSelector()
                     }
                 }
-                if (!collapseMetadata && initialized && currentAccount != null && currentAccount !is Account.Local) {
+                if (initialized && currentAccount != null && currentAccount !is Account.Local) {
                     val personal = {
                         selectSpace(null)
                         currentVisibility = MemoVisibility.PRIVATE
@@ -469,8 +463,9 @@ fun MemoInputPage(
                     }
                 }
                 MemoInputEditor(
-                    modifier = (if (scrollEditor) Modifier.height(340.dp) else Modifier.weight(1f))
-                        .padding(horizontal = 16.dp, vertical = if (collapseMetadata) 4.dp else 12.dp)
+                    modifier = Modifier.weight(1f)
+                        .padding(horizontal = KubusSpacing.PageInset)
+                        .padding(top = KubusSpacing.Sm, bottom = KubusSpacing.PageInset)
                         .clip(KubusCardShape).background(scheme.surfaceContainerLowest),
                     text = text,
                     onTextChange = { updated ->
@@ -501,11 +496,15 @@ fun MemoInputPage(
                     previewContent = text.text.takeIf { preview },
                     host = userStateViewModel.host,
                     taskCount = taskCount,
-                    compact = collapseMetadata,
+                    accessoryMaxHeight = maxOf(88.dp, editorHeight / 4),
                     tags = {
                         if (tags.isNotEmpty() && !preview) LazyRow(
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = if (collapseMetadata) 4.dp else 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(
+                                start = KubusSpacing.Lg,
+                                top = KubusSpacing.Sm,
+                                end = KubusSpacing.Lg,
+                            ),
+                            horizontalArrangement = Arrangement.spacedBy(KubusSpacing.Sm),
                         ) {
                             items(tags, key = { it }) { tag ->
                                 val selected = tag in metadata.tags

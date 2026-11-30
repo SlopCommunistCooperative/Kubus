@@ -93,8 +93,6 @@ dependencies {
     implementation "androidx.lifecycle:lifecycle-process:${rootProject.ext.lifecycle_version}"
     implementation "androidx.activity:activity-compose:${rootProject.ext.activity_compose_version}"
     implementation "androidx.navigation:navigation-compose:${rootProject.ext.nav_version}"
-    implementation "androidx.paging:paging-runtime-ktx:${rootProject.ext.paging_version}"
-    implementation "androidx.paging:paging-compose:${rootProject.ext.paging_version}"
     implementation "androidx.room:room-runtime:${rootProject.ext.room_version}"
     implementation "androidx.room:room-ktx:${rootProject.ext.room_version}"
     ksp "androidx.room:room-compiler:${rootProject.ext.room_version}"

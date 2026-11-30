@@ -2,15 +2,11 @@ package io.github.slopcommunistcooperative.meowmos.ui.component
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
@@ -24,7 +20,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.unit.dp
 import io.github.slopcommunistcooperative.meowmos.R
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusInsetItemShape
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
 
 internal class MemoMenuAction(
     @param:StringRes val label: Int,
@@ -35,6 +35,7 @@ internal class MemoMenuAction(
 @Composable
 internal fun MemoOverflowMenu(
     onDelete: () -> Unit,
+    onArchive: (() -> Unit)? = null,
     actions: () -> List<MemoMenuAction>,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -42,54 +43,63 @@ internal fun MemoOverflowMenu(
         ActionIconButton(label = stringResource(R.string.more_options), onClick = { expanded = true }) {
             Icon(ImageVector.vectorResource(R.drawable.symbol_more_vert), contentDescription = null)
         }
-        DropdownMenuPopup(expanded = expanded, onDismissRequest = { expanded = false }) {
-            val entries = actions()
-            val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(MenuDefaults.GroupSpacing),
-            ) {
-                DropdownMenuGroup(
-                    shapes = MenuDefaults.groupShape(0, 2),
-                    modifier = Modifier.fillMaxWidth(),
-                    containerColor = containerColor,
-                ) {
-                    entries.forEachIndexed { index, action ->
-                        DropdownMenuItem(
-                            onClick = {
-                                expanded = false
-                                action.onClick()
-                            },
-                            text = { Text(stringResource(action.label)) },
-                            shape = MenuDefaults.itemShape(index, entries.size).shape,
-                            leadingIcon = {
-                                Icon(ImageVector.vectorResource(action.icon), contentDescription = null)
-                            },
-                        )
-                    }
-                }
-                DropdownMenuGroup(
-                    shapes = MenuDefaults.groupShape(1, 2),
-                    modifier = Modifier.fillMaxWidth(),
-                    containerColor = containerColor,
-                ) {
-                    DropdownMenuItem(
-                        onClick = {
-                            expanded = false
-                            onDelete()
-                        },
-                        text = { Text(stringResource(R.string.delete)) },
-                        shape = MenuDefaults.standaloneItemShape,
-                        leadingIcon = {
-                            Icon(ImageVector.vectorResource(R.drawable.symbol_delete), contentDescription = null)
-                        },
-                        colors = MenuDefaults.itemColors(
-                            textColor = MaterialTheme.colorScheme.error,
-                            leadingIconColor = MaterialTheme.colorScheme.error,
-                        ),
-                    )
-                }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            shape = KubusCardShape,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shadowElevation = 0.dp,
+        ) {
+            val itemPadding = Modifier.padding(horizontal = KubusSpacing.Xs)
+            val labelPadding = Modifier.padding(start = KubusSpacing.Sm)
+            actions().forEach { action ->
+                DropdownMenuItem(
+                    onClick = {
+                        expanded = false
+                        action.onClick()
+                    },
+                    text = { Text(stringResource(action.label), modifier = labelPadding) },
+                    shape = KubusInsetItemShape,
+                    modifier = itemPadding,
+                    leadingIcon = {
+                        Icon(ImageVector.vectorResource(action.icon), contentDescription = null)
+                    },
+                )
             }
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f),
+            )
+            if (onArchive != null) {
+                DropdownMenuItem(
+                    onClick = {
+                        expanded = false
+                        onArchive()
+                    },
+                    text = { Text(stringResource(R.string.archive), modifier = labelPadding) },
+                    shape = KubusInsetItemShape,
+                    modifier = itemPadding,
+                    leadingIcon = {
+                        Icon(ImageVector.vectorResource(R.drawable.symbol_archive), contentDescription = null)
+                    },
+                )
+            }
+            DropdownMenuItem(
+                onClick = {
+                    expanded = false
+                    onDelete()
+                },
+                text = { Text(stringResource(R.string.delete), modifier = labelPadding) },
+                shape = KubusInsetItemShape,
+                modifier = itemPadding,
+                leadingIcon = {
+                    Icon(ImageVector.vectorResource(R.drawable.symbol_delete), contentDescription = null)
+                },
+                colors = MenuDefaults.itemColors(
+                    textColor = MaterialTheme.colorScheme.error,
+                    leadingIconColor = MaterialTheme.colorScheme.error,
+                ),
+            )
         }
     }
 }

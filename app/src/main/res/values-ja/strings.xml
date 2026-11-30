@@ -67,7 +67,6 @@
     <string name="memo_visibility_public">ゲストに表示</string>
     <string name="memo_visibility_protected">ローカルメンバーに表示</string>
     <string name="memo_visibility_private">あなただけに表示</string>
-    <string name="explore">共有メモ</string>
     <string name="view_more">もっと見る</string>
     <string name="accounts">アカウント</string>
     <string name="preferences">設定</string>
@@ -127,7 +126,6 @@
     <string name="more_options">その他のオプション</string>
     <string name="clear_search">検索をクリア</string>
     <string name="retry">再試行</string>
-    <string name="failed_to_load_memos">メモを読み込めませんでした</string>
     <string name="select_memo">読むメモを選択してください</string>
     <string name="memo_location">位置情報</string>
     <string name="location_name">場所の名前</string>

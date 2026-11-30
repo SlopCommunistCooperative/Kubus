@@ -76,7 +76,6 @@
     <string name="memo_visibility_public">Für Gäste sichtbar</string>
     <string name="memo_visibility_protected">Für Mitglieder sichtbar</string>
     <string name="memo_visibility_private">Nur für dich wichtig</string>
-    <string name="explore">Erkunden</string>
     <string name="view_more">Mehr anzeigen</string>
     <string name="accounts">Konten</string>
     <string name="preferences">Einstellungen</string>
@@ -133,7 +132,6 @@
     <string name="more_options">Weitere Optionen</string>
     <string name="clear_search">Suche löschen</string>
     <string name="retry">Erneut versuchen</string>
-    <string name="failed_to_load_memos">Memos konnten nicht geladen werden</string>
     <string name="select_memo">Wähle ein Memo zum Lesen aus.</string>
     <string name="memo_location">Standort</string>
     <string name="location_name">Ortsname</string>

@@ -68,7 +68,6 @@
     <string name="memo_visibility_public">访客可见</string>
     <string name="memo_visibility_protected">本地用户可见</string>
     <string name="memo_visibility_private">仅自己可见</string>
-    <string name="explore">探索</string>
     <string name="view_more">查看更多</string>
     <string name="accounts">账户</string>
     <string name="preferences">偏好设置</string>
@@ -140,7 +139,6 @@
     <string name="more_options">更多选项</string>
     <string name="clear_search">清除搜索</string>
     <string name="retry">重试</string>
-    <string name="failed_to_load_memos">无法加载笔记</string>
     <string name="select_memo">选择一条笔记阅读</string>
     <string name="memo_location">位置</string>
     <string name="location_name">地点名称</string>
@@ -178,7 +176,6 @@
     <string name="memo_comment_view_all">查看全部评论</string>
     <string name="memo_comment_load_failed">无法加载评论。</string>
     <string name="memo_comment_post_failed">无法发布评论，请重试。</string>
-    <string name="memo_comment_hide">收起评论</string>
     <string name="memo_no_space">不归入空间</string>
     <string name="memo_select_space">选择发布空间</string>
     <string name="memo_space_unavailable">上次选择的空间已不可用。这条笔记仅自己可见。</string>

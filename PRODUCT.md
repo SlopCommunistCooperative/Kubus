@@ -20,7 +20,7 @@ Kubus is an independent Android client for Memos. It aims to cover the core work
 
 ## Operating Context
 
-Users write Markdown notes, add images or files, and organize notes with tags and pinning. They can find notes through search, read comments below a note, and preview comments or reply from Home and Explore. Android's share sheet and home-screen widget provide entry points for personal capture.
+Users write Markdown notes, add images or files, and organize notes with tags and pinning. They can find notes through search, read comments below a note, and preview comments or reply from the memo feed. Android's share sheet and home-screen widget provide entry points for personal capture.
 
 ## Capabilities and Constraints
 

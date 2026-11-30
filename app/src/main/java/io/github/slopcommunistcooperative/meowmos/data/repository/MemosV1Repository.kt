@@ -93,7 +93,7 @@ class MemosV1Repository(
         )
     }
 
-    private fun convertMemo(memo: MemosV1Memo, creator: User? = null, accountKey: String? = null): Memo {
+    private fun convertMemo(memo: MemosV1Memo, creator: User? = null): Memo {
         return Memo(
             remoteId = memo.name,
             content = memo.content ?: "",
@@ -107,7 +107,6 @@ class MemosV1Repository(
             updatedAt = memo.updateTime,
             location = memo.location,
             space = memo.space?.ifEmpty { null },
-            accountKey = accountKey,
         )
     }
 
@@ -170,16 +169,6 @@ class MemosV1Repository(
         return listCurrentUserMemos(MemosV1State.ARCHIVED)
     }
 
-    override suspend fun listWorkspaceMemos(
-        pageSize: Int,
-        pageToken: String?
-    ): ApiResponse<Pair<List<Memo>, String?>> {
-        return convertMemoPage(
-            memosApi.listMemos(pageSize, pageToken, filter = "visibility in [\"PUBLIC\", \"PROTECTED\"]"),
-            topLevelOnly = true,
-        )
-    }
-
     internal override suspend fun listComments(
         parent: String,
         pageSize: Int,
@@ -225,14 +214,11 @@ class MemosV1Repository(
 
     private suspend fun convertMemoPage(
         response: ApiResponse<ListMemosResponse>,
-        topLevelOnly: Boolean = false,
     ): ApiResponse<Pair<List<Memo>, String?>> {
         if (response !is ApiResponse.Success) {
             return response.mapSuccess { emptyList<Memo>() to null }
         }
-        val memos = response.data.memos.let { page ->
-            if (topLevelOnly) page.filter { it.parent.isNullOrEmpty() } else page
-        }
+        val memos = response.data.memos
         val creators = memos.mapNotNullTo(mutableSetOf()) { it.creator?.ifEmpty { null } }
         val users = if (creators.isEmpty()) emptyMap() else coroutineScope {
             creators.map { creator ->
@@ -243,9 +229,8 @@ class MemosV1Repository(
             )
         }
 
-        val memoAccountKey = if (topLevelOnly) accountKey else null
         return response.mapSuccess {
-            memos.map { convertMemo(it, it.creator?.let(users::get), memoAccountKey) } to nextPageToken?.ifEmpty { null }
+            memos.map { convertMemo(it, it.creator?.let(users::get)) } to nextPageToken?.ifEmpty { null }
         }
     }
 

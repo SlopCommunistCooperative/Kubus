@@ -28,8 +28,6 @@ import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 enum class WayfindingTone {
     /** Cobalt wayfinding marker for pinned status and destinations. */
     Signal,
-    /** Inverted charcoal/ivory for authors and key status markers. */
-    Beacon,
     /** Quiet tonal chip for secondary metadata. */
     Muted,
     /** Error/offline alert badge. */
@@ -38,7 +36,7 @@ enum class WayfindingTone {
 
 /**
  * Compact architectural badge borrowed from airport terminal wayfinding signage.
- * Gives immediate scannability for destination space, pinned notes, author handles, and sync state.
+ * Gives immediate scannability for tags and status markers.
  */
 @Composable
 fun WayfindingBadge(
@@ -49,7 +47,6 @@ fun WayfindingBadge(
 ) {
     val (containerColor, contentColor) = when (tone) {
         WayfindingTone.Signal -> KubusCobalt to Color.White
-        WayfindingTone.Beacon -> KubusTheme.colors.beaconContainer to KubusTheme.colors.onBeaconContainer
         WayfindingTone.Muted -> MaterialTheme.colorScheme.surfaceContainerHigh to MaterialTheme.colorScheme.onSurfaceVariant
         WayfindingTone.Alert -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
     }

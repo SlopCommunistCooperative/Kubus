@@ -15,7 +15,9 @@ internal fun KubusSquircle(radius: Dp): CornerBasedShape = CornerSize(radius).le
     SquircleShape(it, it, it, it)
 }
 
-internal val KubusCardShape = KubusSquircle(20.dp)
+private val KubusCardRadius = 20.dp
+internal val KubusCardShape = KubusSquircle(KubusCardRadius)
+internal val KubusInsetItemShape = KubusSquircle(KubusCardRadius - KubusSpacing.Sm)
 internal val KubusPillShape = KubusSquircle(100.dp)
 
 private class SquircleShape(

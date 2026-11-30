@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.ext.string
-import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusMono
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
 import java.time.LocalDate
@@ -72,7 +71,7 @@ private fun StatColumn(
     ) {
         Text(
             text = value,
-            style = MaterialTheme.typography.displaySmall.copy(fontFamily = KubusMono),
+            style = MaterialTheme.typography.displaySmall,
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(

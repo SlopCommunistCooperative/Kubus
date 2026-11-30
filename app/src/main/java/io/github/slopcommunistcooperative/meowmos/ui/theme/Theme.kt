@@ -13,9 +13,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import java.util.Locale
 
 object KubusTheme {
     val colors: KubusExtendedColors
@@ -63,7 +65,7 @@ fun KubusTheme(
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
             shapes = KubusShapes,
-            typography = KubusTypography,
+            typography = kubusTypography(LocalConfiguration.current.locales[0] ?: Locale.ROOT),
             content = content,
         )
     }

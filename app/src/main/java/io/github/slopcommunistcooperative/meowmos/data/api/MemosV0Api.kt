@@ -107,15 +107,6 @@ interface MemosV0Api {
 
     @GET("api/v1/status")
     suspend fun status(): ApiResponse<MemosV0Status>
-
-    @GET("api/v1/memo/all")
-    suspend fun listAllMemo(
-        @Query("pinned") pinned: Boolean? = null,
-        @Query("tag") tag: String? = null,
-        @Query("visibility") visibility: MemosVisibility? = null,
-        @Query("limit") limit: Int? = null,
-        @Query("offset") offset: Int? = null
-    ): ApiResponse<List<MemosV0Memo>>
 }
 
 @Serializable

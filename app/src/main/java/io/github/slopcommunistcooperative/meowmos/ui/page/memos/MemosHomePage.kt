@@ -5,11 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
@@ -27,8 +25,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -50,9 +46,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.ext.string
-import io.github.slopcommunistcooperative.meowmos.ui.component.KubusIconButton
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusFilterChip
-import io.github.slopcommunistcooperative.meowmos.ui.component.KubusMark
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusIconButton
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusPageFilterRail
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusPageTopBar
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSegments
 import io.github.slopcommunistcooperative.meowmos.ui.component.LocalKubusDiscussionActivity
 import io.github.slopcommunistcooperative.meowmos.ui.component.isFamilyMemo
@@ -61,6 +58,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavCon
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusPillShape
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
@@ -71,12 +69,10 @@ import kotlinx.coroutines.launch
 @Composable
 fun MemosHomePage(
     showComposeFab: Boolean = true,
-    onExplore: (() -> Unit)? = null,
 ) {
     MemoBrowser { onMemoClick ->
         MemosHomePageContent(
             showComposeFab = showComposeFab,
-            onExplore = onExplore,
             onMemoClick = onMemoClick,
         )
     }
@@ -86,7 +82,6 @@ fun MemosHomePage(
 @Composable
 private fun MemosHomePageContent(
     showComposeFab: Boolean,
-    onExplore: (() -> Unit)?,
     onMemoClick: (String) -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -99,7 +94,7 @@ private fun MemosHomePageContent(
     val initialLoadComplete by memosViewModel.initialLoadComplete.collectAsStateWithLifecycle()
     val waitingForFirstMemos = !initialLoadComplete ||
         (currentAccount != null && currentAccount !is Account.Local &&
-            (memosViewModel.initialSyncCompletedFor != currentAccount?.accountKey() || syncStatus.syncing))
+            memosViewModel.initialSyncCompletedFor != currentAccount?.accountKey())
 
     val expandedFab by remember {
         derivedStateOf {
@@ -157,16 +152,11 @@ private fun MemosHomePageContent(
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             Column {
-                TopAppBar(
-                    title = {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            KubusMark()
-                            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
-                        }
-                    },
+                KubusPageTopBar(
+                    title = R.string.app_name,
                     actions = {
                         val scheme = MaterialTheme.colorScheme
-                        Row(Modifier.padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (shownPeople.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(KubusSpacing.Xs)) {
                             shownPeople.forEachIndexed { index, person ->
                                 val (tile, ink) = when (index) {
                                     0 -> scheme.tertiary to scheme.onTertiary
@@ -192,15 +182,10 @@ private fun MemosHomePageContent(
                         }
                         KubusIconButton(
                             onClick = { rootNavController.navigate(RouteName.SEARCH) },
-                            modifier = Modifier.padding(end = 12.dp),
                         ) {
                             Icon(ImageVector.vectorResource(R.drawable.symbol_search), contentDescription = stringResource(R.string.search))
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
-                    ),
                 )
                 if (remoteAccount) {
                     KubusSegments(
@@ -209,26 +194,25 @@ private fun MemosHomePageContent(
                         onSelect = { index ->
                             family = index == 0
                             selectedTag = null
-                            scope.launch { listState.scrollToItem(0) }
+                            listState.requestScrollToItem(0)
                         },
-                        modifier = Modifier.padding(horizontal = 16.dp).padding(top = 8.dp),
+                        modifier = Modifier.padding(horizontal = KubusSpacing.PageInset).padding(top = KubusSpacing.Sm),
                     )
                 }
-                LazyRow(
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    item {
-                        KubusFilterChip(stringResource(R.string.all_tags), activeTag == null, {
-                            selectedTag = null
-                            scope.launch { listState.scrollToItem(0) }
-                        })
-                    }
-                    items(tags, key = { it }) { tag ->
-                        KubusFilterChip("#$tag", activeTag == tag, {
-                            selectedTag = tag
-                            scope.launch { listState.scrollToItem(0) }
-                        })
+                if (tags.isNotEmpty()) {
+                    KubusPageFilterRail {
+                        item {
+                            KubusFilterChip(stringResource(R.string.all_tags), activeTag == null, {
+                                selectedTag = null
+                                scope.launch { listState.scrollToItem(0) }
+                            })
+                        }
+                        items(tags, key = { it }) { tag ->
+                            KubusFilterChip("#$tag", activeTag == tag, {
+                                selectedTag = tag
+                                scope.launch { listState.scrollToItem(0) }
+                            })
+                        }
                     }
                 }
             }
@@ -265,7 +249,7 @@ private fun MemosHomePageContent(
                 contentPadding = innerPadding,
                 tag = activeTag,
                 familyScope = if (remoteAccount) familyScope else null,
-                additionalBottomPadding = if (showComposeFab) MemoListFabAvoidancePadding else 20.dp,
+                additionalBottomPadding = if (showComposeFab) MemoListFabAvoidancePadding else KubusSpacing.Lg,
                 onRefresh = { requestManualSync(SyncSource.Feed) },
                 refreshEnabled = remoteAccount && !syncInProgress,
                 showComments = true,
@@ -275,11 +259,6 @@ private fun MemosHomePageContent(
                         launchSingleTop = true
                         restoreState = true
                     }
-                },
-                endContent = onExplore?.let { explore ->
-                    { TextButton(onClick = explore, modifier = Modifier.padding(horizontal = 16.dp)) {
-                        Text(stringResource(R.string.explore))
-                    } }
                 },
             )
         },

@@ -32,6 +32,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.component.KubusIconButton
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusMemoTimestamp
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusPinnedLabel
 import io.github.slopcommunistcooperative.meowmos.ui.component.isFamilyMemo
+import io.github.slopcommunistcooperative.meowmos.ui.component.memoPinIcon
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusPillShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
@@ -52,6 +53,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -67,10 +71,13 @@ import io.github.slopcommunistcooperative.meowmos.ext.popBackStackIfLifecycleIsR
 import io.github.slopcommunistcooperative.meowmos.ext.string
 import io.github.slopcommunistcooperative.meowmos.ext.titleResource
 import io.github.slopcommunistcooperative.meowmos.ui.component.MemoContent
+import io.github.slopcommunistcooperative.meowmos.ui.component.MemoCardTransformKey
 import io.github.slopcommunistcooperative.meowmos.ui.component.MemosCardActionButton
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusEmptyState
 import java.util.Locale
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavController
+import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerChromeOpacity
+import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerTransform
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
 
@@ -113,14 +120,19 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val spaceLabel = memosViewModel.spaceTitle(memo?.space)
     val scheme = MaterialTheme.colorScheme
+    val container = memo?.let { rememberContainerTransform(MemoCardTransformKey(it.accountKey, it.identifier)) }
+    val chromeOpacity = rememberContainerChromeOpacity()
+    val chrome = if (chromeOpacity == null) Modifier else Modifier.graphicsLayer { alpha = chromeOpacity.value }
 
     Scaffold(
         modifier = Modifier
+            .drawBehind { drawRect(scheme.surface, alpha = chromeOpacity?.value ?: 1f) }
             .imePadding()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
+                modifier = chrome,
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(Modifier.size(12.dp).background(scheme.tertiary))
@@ -138,7 +150,7 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                             scope.launch { memosViewModel.updateMemoPinned(it.identifier, !it.pinned) }
                         }) {
                             Icon(
-                                ImageVector.vectorResource(R.drawable.symbol_push_pin),
+                                ImageVector.vectorResource(memoPinIcon(it.pinned)),
                                 contentDescription = stringResource(if (it.pinned) R.string.unpin else R.string.pin),
                                 tint = if (it.pinned) KubusCobalt else scheme.onSurface,
                             )
@@ -158,7 +170,7 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
         },
         bottomBar = {
             if (canReply) {
-                Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest) {
+                Surface(modifier = chrome, color = MaterialTheme.colorScheme.surfaceContainerLowest) {
                     Row(
                         modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -216,7 +228,8 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                 .verticalScroll(rememberScrollState())
         ) {
             Surface(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                    .then(container?.bounds(KubusCardShape) ?: Modifier),
                 shape = KubusCardShape,
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
             ) {
@@ -292,6 +305,7 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                 memo, memo.accountKey, memo.space,
                 showNewReply = replying,
                 onCloseNewReply = { replying = false },
+                modifier = chrome,
             )
 
             Spacer(modifier = Modifier.height(innerPadding.calculateBottomPadding()))

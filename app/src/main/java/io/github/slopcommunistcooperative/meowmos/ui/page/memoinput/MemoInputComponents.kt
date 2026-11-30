@@ -80,6 +80,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
@@ -99,6 +100,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSegment
 import io.github.slopcommunistcooperative.meowmos.ui.component.InputImage
 import io.github.slopcommunistcooperative.meowmos.ui.component.MemoLocationRow
 import io.github.slopcommunistcooperative.meowmos.ui.component.Markdown
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
 import io.github.slopcommunistcooperative.meowmos.viewmodel.MemoInputViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -365,13 +367,12 @@ internal fun MemoInputBottomBar(
     onFormat: (MarkdownFormat) -> Unit,
     showLocation: Boolean = false,
     onLocationClick: () -> Unit = {},
-    compact: Boolean = false,
 ) {
     val scrollState = rememberScrollState()
 
     Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(scrollState)
-            .padding(horizontal = 16.dp, vertical = if (compact) 4.dp else 8.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -458,8 +459,8 @@ internal fun MemoInputEditor(
     onTitleChange: (String) -> Unit,
     previewContent: String?,
     host: String,
-    taskCount: String,
-    compact: Boolean = false,
+    taskCount: String?,
+    accessoryMaxHeight: Dp,
     tags: @Composable () -> Unit = {},
 ) {
     val imageResources = remember(uploadResources) {
@@ -497,8 +498,8 @@ internal fun MemoInputEditor(
                     }
                 }
             )
+            .padding(bottom = KubusSpacing.Lg)
     ) {
-        if (!compact) MemoTaskBadge(taskCount, Modifier.align(Alignment.End).padding(top = 16.dp, end = 16.dp))
         TextField(
             modifier = Modifier.fillMaxWidth(),
             value = title,
@@ -506,7 +507,7 @@ internal fun MemoInputEditor(
             placeholder = { Text(stringResource(R.string.kubus_memo_title), style = MaterialTheme.typography.headlineSmall) },
             singleLine = true,
             enabled = previewContent == null,
-            trailingIcon = if (compact) {
+            trailingIcon = if (taskCount != null) {
                 { MemoTaskBadge(taskCount, Modifier.padding(end = 12.dp)) }
             } else null,
             textStyle = MaterialTheme.typography.headlineSmall,
@@ -541,39 +542,44 @@ internal fun MemoInputEditor(
                         visualTransformation = VisualTransformation.None,
                         interactionSource = interaction,
                         placeholder = { Text(R.string.any_thoughts.string, style = inputStyle) },
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = if (compact) 4.dp else 8.dp),
+                        contentPadding = PaddingValues(horizontal = KubusSpacing.Lg, vertical = KubusSpacing.Xs),
                         container = {},
                     )
                 },
             )
         } else {
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)) {
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(
+                    start = KubusSpacing.Lg,
+                    top = KubusSpacing.Lg,
+                    end = KubusSpacing.Lg,
+                    bottom = KubusSpacing.Xs,
+                ),
+            ) {
                 Markdown(previewContent, imageBaseUrl = host)
             }
         }
 
         if (location != null || uploadResources.isNotEmpty()) {
             Column(
-                if (compact) Modifier.heightIn(max = 88.dp).verticalScroll(rememberScrollState()) else Modifier,
+                Modifier.heightIn(max = accessoryMaxHeight).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(KubusSpacing.Sm),
             ) {
                 location?.let {
-                    MemoLocationRow(it, Modifier.padding(horizontal = 20.dp), onClick = onLocationClick)
+                    MemoLocationRow(it, Modifier.padding(horizontal = KubusSpacing.Lg), onClick = onLocationClick)
                 }
                 if (imageResources.isNotEmpty()) LazyRow(
-                    modifier = Modifier.height(80.dp).padding(
-                        start = 15.dp,
-                        end = 15.dp,
-                        bottom = if (attachmentResources.isEmpty()) 15.dp else 8.dp,
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.height(72.dp),
+                    contentPadding = PaddingValues(horizontal = KubusSpacing.Lg),
+                    horizontalArrangement = Arrangement.spacedBy(KubusSpacing.Sm),
                 ) {
                     items(imageResources, key = { it.identifier }) { resource ->
                         InputImage(resource = resource, inputViewModel = inputViewModel)
                     }
                 }
                 if (attachmentResources.isNotEmpty()) LazyRow(
-                    modifier = Modifier.padding(horizontal = 15.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(horizontal = KubusSpacing.Lg),
+                    horizontalArrangement = Arrangement.spacedBy(KubusSpacing.Sm),
                 ) {
                     items(attachmentResources, key = { it.identifier }) { resource ->
                         Attachment(

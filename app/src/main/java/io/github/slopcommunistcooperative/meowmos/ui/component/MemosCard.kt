@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.text.format.DateUtils
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -43,6 +43,7 @@ import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoEditGesture
+import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
 import io.github.slopcommunistcooperative.meowmos.ext.icon
 import io.github.slopcommunistcooperative.meowmos.ext.navigateToMemoEditor
 import io.github.slopcommunistcooperative.meowmos.ext.string
@@ -50,28 +51,35 @@ import io.github.slopcommunistcooperative.meowmos.ext.titleResource
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavController
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
+import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerTransform
 import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
 import java.util.Locale
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
 
+internal data class MemoCardTransformKey(val accountKey: String, val identifier: String)
+
 @Composable
 fun MemosCard(
     memo: MemoEntity,
     onClick: (MemoEntity) -> Unit,
+    modifier: Modifier = Modifier,
     editGesture: MemoEditGesture = MemoEditGesture.NONE,
     previewMode: Boolean = false,
     showSyncStatus: Boolean = false,
     onTagClick: ((String) -> Unit)? = null,
-    footer: (@Composable (String) -> Unit)? = null,
+    footer: (@Composable () -> Unit)? = null,
 ) {
     val memosViewModel = LocalMemos.current
     val rootNavController = LocalRootNavController.current
     val scope = rememberCoroutineScope()
 
-    val cardModifier = Modifier
-        .padding(horizontal = 16.dp, vertical = 8.dp)
+    val container = rememberContainerTransform(MemoCardTransformKey(memo.accountKey, memo.identifier))
+    val cardModifier = modifier
+        .padding(horizontal = KubusSpacing.PageInset, vertical = KubusSpacing.Sm)
         .fillMaxWidth()
+        .then(container?.bounds(KubusCardShape) ?: Modifier)
         .clip(KubusCardShape)
         .combinedClickable(
             onClick = {
@@ -98,10 +106,13 @@ fun MemosCard(
         )
 
     val tags = remember(memo.content) { extractCustomTags(memo.content).take(2).toSet() }
-    val author = LocalUserState.current.currentUser?.name?.takeIf { showSyncStatus && it.isNotBlank() }
+    val user = LocalUserState.current.currentUser
+    val author = user?.name?.takeIf { showSyncStatus && it.isNotBlank() }
     val summary = remember(author, tags) {
         (listOfNotNull(author) + tags.map { "#$it" }).joinToString(" · ")
     }
+    val showPendingSync = showSyncStatus && memo.needsSync
+    val showVisibility = memo.space == null && memo.visibility != (user?.defaultVisibility ?: MemoVisibility.PRIVATE)
     val timestamp = DateUtils.getRelativeTimeSpanString(
         memo.date.toEpochMilli(), System.currentTimeMillis(), DateUtils.SECOND_IN_MILLIS,
         DateUtils.FORMAT_ABBREV_RELATIVE,
@@ -112,18 +123,14 @@ fun MemosCard(
         shape = KubusCardShape,
         colors = kubusCardColors(MaterialTheme.colorScheme.surfaceContainerLowest),
     ) {
-        Column {
-            Row(
-                modifier = Modifier
-                    .padding(start = 16.dp, end = 4.dp, top = 6.dp)
-                    .fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
+        Column(Modifier.padding(top = KubusSpacing.Lg)) {
+            if (memo.pinned || summary.isNotEmpty() || showPendingSync || showVisibility) {
                 FlowRow(
-                    modifier = Modifier.weight(1f).align(Alignment.CenterVertically).padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(
+                        start = KubusSpacing.Lg, end = KubusSpacing.Lg, bottom = KubusSpacing.Sm,
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(KubusSpacing.Sm),
+                    verticalArrangement = Arrangement.spacedBy(KubusSpacing.Xs),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (memo.pinned) KubusPinnedLabel()
@@ -134,7 +141,7 @@ fun MemosCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (showSyncStatus && memo.needsSync) {
+                    if (showPendingSync) {
                         Icon(
                             ImageVector.vectorResource(R.drawable.symbol_cloud_off),
                             contentDescription = R.string.memo_sync_pending.string,
@@ -142,7 +149,7 @@ fun MemosCard(
                             tint = MaterialTheme.colorScheme.error,
                         )
                     }
-                    if (memo.space == null && LocalUserState.current.currentUser?.defaultVisibility != memo.visibility) {
+                    if (showVisibility) {
                         Icon(
                             memo.visibility.icon,
                             contentDescription = stringResource(memo.visibility.titleResource),
@@ -151,7 +158,6 @@ fun MemosCard(
                         )
                     }
                 }
-                MemosCardActionButton(memo)
             }
             MemoContent(
                 memo,
@@ -176,16 +182,26 @@ fun MemosCard(
                 onViewMore = {
                     onClick(memo)
                 },
-                onTagClick = onTagClick
+                onTagClick = onTagClick,
             )
-            if (footer == null) {
-                KubusMemoTimestamp(timestamp, Modifier.padding(start = 16.dp, bottom = 16.dp))
-            } else {
-                footer(timestamp)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(
+                    start = KubusSpacing.Lg, end = KubusSpacing.Xs, bottom = KubusSpacing.Xs,
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(KubusSpacing.Xs),
+            ) {
+                KubusMemoTimestamp(timestamp, Modifier.weight(1f))
+                footer?.invoke()
+                MemosCardActionButton(memo)
             }
         }
     }
 }
+
+@DrawableRes
+internal fun memoPinIcon(pinned: Boolean): Int =
+    if (pinned) R.drawable.symbol_keep_off else R.drawable.symbol_push_pin
 
 @Composable
 internal fun KubusPinnedLabel() {
@@ -218,13 +234,16 @@ fun MemosCardActionButton(
     var showDeleteDialog by remember { mutableStateOf(false) }
     val memoLabel = stringResource(R.string.memo)
 
-    MemoOverflowMenu(onDelete = { showDeleteDialog = true }) {
+    MemoOverflowMenu(
+        onDelete = { showDeleteDialog = true },
+        onArchive = { scope.launch { memosViewModel.archiveMemo(memo.identifier) } },
+    ) {
         buildList {
             if (includeEditActions) {
                 add(
                     MemoMenuAction(
                         if (memo.pinned) R.string.unpin else R.string.pin,
-                        if (memo.pinned) R.drawable.symbol_pin_drop else R.drawable.symbol_push_pin,
+                        memoPinIcon(memo.pinned),
                     ) {
                         scope.launch { memosViewModel.updateMemoPinned(memo.identifier, !memo.pinned) }
                     }
@@ -257,9 +276,6 @@ fun MemosCardActionButton(
                     }
                 })
             }
-            add(MemoMenuAction(R.string.archive, R.drawable.symbol_archive) {
-                scope.launch { memosViewModel.archiveMemo(memo.identifier) }
-            })
         }
     }
 

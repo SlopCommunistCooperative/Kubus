@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.vectorResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,6 +52,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.component.WayfindingSection
 import io.github.slopcommunistcooperative.meowmos.ui.component.MemosCard
 import io.github.slopcommunistcooperative.meowmos.ui.component.isFamilyMemo
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavController
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
 import io.github.slopcommunistcooperative.meowmos.ui.util.edgeToEdgeContentPadding
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
 import io.github.slopcommunistcooperative.meowmos.util.hasCustomTag
@@ -76,7 +78,6 @@ fun MemosList(
     showInitialPlaceholder: Boolean = false,
     refreshEnabled: Boolean = true,
     familyScope: Boolean? = null,
-    endContent: (@Composable () -> Unit)? = null,
     headerContent: (LazyListScope.() -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -123,6 +124,11 @@ fun MemosList(
         contentPadding,
         additionalBottomPadding
     )
+    val loading = showInitialPlaceholder && filteredMemos.isEmpty() &&
+        (accountKey == null || viewModel.memos.none { it.accountKey == accountKey })
+    val arrival = key(accountKey) {
+        rememberMemoFeedReveal(loading, filteredMemos.isNotEmpty())
+    }
 
     PullToRefreshBox(
         isRefreshing = isRefreshing,
@@ -168,13 +174,14 @@ fun MemosList(
             contentPadding = listContentPadding
         ) {
             headerContent?.invoke(this)
-            if (showInitialPlaceholder && filteredMemos.isEmpty()) {
+            if (loading) {
                 item(key = "loading") { MemoFeedPlaceholder() }
             } else if (filteredMemos.isEmpty() && archivedResults.isEmpty()) {
                 item(key = "empty") {
                     KubusEmptyState(
                         icon = ImageVector.vectorResource(R.drawable.symbol_sticky_note_2),
                         title = stringResource(R.string.no_memos),
+                        modifier = Modifier.padding(top = KubusSpacing.Sm),
                     )
                 }
             }
@@ -189,16 +196,16 @@ fun MemosList(
                 MemosCard(
                     memo = memo,
                     onClick = { openMemo() },
+                    modifier = Modifier.memoArrival(arrival),
                     editGesture = editGesture ?: MemoEditGesture.NONE,
                     previewMode = true,
                     showSyncStatus = currentAccount !is Account.Local,
                     onTagClick = onTagClick,
                     footer = if (showComments && currentAccount !is Account.Local && memo.remoteId != null) {
-                        { timestamp -> MemoComments(memo, memo.accountKey, memo.space, onViewAll = openMemo, timestamp = timestamp) }
+                        { MemoComments(memo, memo.accountKey, memo.space, onViewAll = openMemo, previewModifier = Modifier) }
                     } else null,
                 )
             }
-            if (endContent != null) item(key = "memos-secondary-action") { endContent() }
             if (archivedResults.isNotEmpty()) {
                 item(key = "archived-header") {
                     WayfindingSectionHeader(
@@ -209,6 +216,15 @@ fun MemosList(
                     ArchivedMemoCard(memo)
                 }
             }
+        }
+        if (arrival != null) {
+            MemoFeedPlaceholder(
+                modifier = Modifier.padding(top = listContentPadding.calculateTopPadding())
+                    .memoPlaceholderExit(arrival) {
+                        lazyListState.firstVisibleItemIndex == 0 && lazyListState.firstVisibleItemScrollOffset == 0
+                    },
+                announceLoading = false,
+            )
         }
     }
 

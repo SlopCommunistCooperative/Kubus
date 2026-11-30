@@ -1,91 +1,107 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-26T21:05:00+08:00",
-  "title": "Design System: Kubus",
-  "seededFrom": {
-    "world": "wayfinding-cartography-signage-terminal-yellow-wayfinding",
-    "seed": "seed:153c8f71b89770ea"
-  },
+  "generatedAt": "2026-11-29T15:44:09Z",
+  "title": "Kubus Design System",
   "extensions": {
     "colorMeta": {
-      "signal-yellow": {
-        "role": "accent",
-        "displayName": "Schiphol Signal Yellow",
-        "canonical": "#f4cc00",
-        "tonalRamp": ["#493b00", "#5e4c00", "#d9b400", "#f4cc00", "#ffe15a"]
+      "electric-cobalt": {
+        "role": "primary",
+        "displayName": "Electric Cobalt",
+        "tonalRamp": ["#001A66", "#0035BD", "#0047FF", "#95A6FD", "#D6E0FF"]
       },
-      "plaster-surface": {
-        "role": "neutral",
-        "displayName": "Terminal Plaster",
-        "canonical": "#f5f5f0",
-        "tonalRamp": ["#111210", "#181916", "#1f211c", "#e8e8df", "#f5f5f0", "#ffffff"]
-      },
-      "arrival-teal-light": {
+      "neon-lime": {
         "role": "tertiary",
-        "displayName": "Arrival Teal",
-        "canonical": "#005d52",
-        "tonalRamp": ["#00201c", "#004f45", "#005d52", "#7fd5c7", "#c4efe7"]
+        "displayName": "Neon Chartreuse"
+      },
+      "light-surface": {
+        "role": "neutral",
+        "displayName": "Light Architectural Grey",
+        "tonalRamp": ["#C8C8C8", "#D6D6D6", "#E2E2E2", "#EAEAEA", "#F2F2F2", "#FFFFFF"]
+      },
+      "dark-surface": {
+        "role": "neutral",
+        "displayName": "Dark Architectural Grey",
+        "tonalRamp": ["#0A0A0A", "#121212", "#1A1A1A", "#222222", "#2C2C2C", "#363636"]
       }
     },
     "typographyMeta": {
-      "display-small": { "displayName": "Display Small (Tabular)", "purpose": "MePage 3-column metrics counters." },
-      "title-large": { "displayName": "Title Large", "purpose": "TopAppBar screen titles." },
-      "body-large": { "displayName": "Body Large", "purpose": "Primary Markdown memo body." },
-      "label-small": { "displayName": "Label Small (Tabular)", "purpose": "Wayfinding badges, heatmap weekday axes, and counts." }
+      "display-lg-mobile": { "displayName": "Compact Display", "purpose": "Display text on the mobile layout." },
+      "headline-md": { "displayName": "Memo Headline", "purpose": "Memo and section headlines." },
+      "body-md": { "displayName": "Memo Body", "purpose": "Reading memo prose and Markdown content." },
+      "label-sm": { "displayName": "Compact Monospace Label", "purpose": "Compact tags, counts and tabular timestamps." },
+      "mono-md": { "displayName": "Markdown Monospace", "purpose": "Markdown source and code blocks." }
     },
-    "shadows": [
-      { "name": "tonal-outline", "value": "0 0 0 1px #c9cac0", "purpose": "Structural separation for cards over the plaster ground." },
-      { "name": "fab-rest", "value": "0 2px 6px rgba(20,21,19,0.16)", "purpose": "Compact-width Extended FAB resting elevation." }
-    ],
     "motion": [
-      { "name": "m3-expressive-motion", "value": "Material 3 1.5.0 MaterialExpressiveTheme motion tokens", "purpose": "Spring-based spatial and effects transitions." },
-      { "name": "tab-fade", "value": "220ms enter / 110ms exit", "purpose": "Fade tab content without moving the navigation bar or rail." },
-      { "name": "memo-loading-pulse", "value": "900ms each direction", "purpose": "Pulse the placeholder lines while the empty feed loads." }
-    ],
-    "breakpoints": [
-      { "name": "compact", "value": "< 600dp (ShortNavigationBar)" },
-      { "name": "medium", "value": ">= 600dp (NavigationRail)" },
-      { "name": "expanded-two-pane", "value": ">= 840dp (List-Detail two-pane)" }
+      { "name": "state-change", "value": "120ms ease-out 0ms", "purpose": "Button presses and tab switches." },
+      { "name": "surface-enter", "value": "240ms cubic-bezier(0.2, 0, 0, 1) 0ms", "purpose": "FAB expansions and sheet entries." },
+      { "name": "surface-exit", "value": "160ms cubic-bezier(0.3, 0, 1, 1) 0ms", "purpose": "Surface exits." }
     ]
   },
   "components": [
     {
-      "name": "Wayfinding Signal Badge",
-      "kind": "chip",
-      "refersTo": "wayfinding-badge-signal",
-      "description": "High-contrast 4dp-radius badge for pinned notes, active space destination, and tag header.",
-      "html": "<span class=\"ds-badge\">PINNED</span>",
-      "css": ".ds-badge { background:#f4cc00; color:#181500; font:600 11px/14px Roboto,sans-serif; padding:3px 7px; border-radius:4px; letter-spacing:0.45px; display:inline-flex; align-items:center; }"
+      "name": "New Memo FAB",
+      "kind": "button",
+      "refersTo": "compose-fab",
+      "description": "Chartreuse extended compose control.",
+      "html": "<button type=\"button\" class=\"ds-compose\"><svg aria-hidden=\"true\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.04a1 1 0 0 0 0-1.41l-2.5-2.5a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.99-1.67z\"/></svg>New Memo</button>",
+      "css": ".ds-compose{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:12px 24px;border:0;border-radius:20px;corner-shape:squircle;background:#B8FD4B;color:#141414;font:700 14px/18px 'Sarasa Mono',monospace;letter-spacing:.25px;cursor:pointer}.ds-compose:hover{opacity:.9}.ds-compose:focus-visible{outline:2px solid #0047FF;outline-offset:2px}.ds-compose:active{transform:scale(.95)}"
     },
     {
-      "name": "Memo Card",
+      "name": "Space Switcher",
+      "kind": "nav",
+      "refersTo": "space-tab-selected",
+      "description": "Concentric neutral and Cobalt space selector.",
+      "html": "<div class=\"ds-spaces\" role=\"group\" aria-label=\"Memo spaces\"><button type=\"button\" aria-pressed=\"true\">Family Space</button><button type=\"button\" aria-pressed=\"false\">Personal</button></div>",
+      "css": ".ds-spaces{display:inline-flex;gap:4px;padding:8px;border-radius:20px;corner-shape:squircle;background:#E2E2E2}.ds-spaces button{border:0;border-radius:12px;corner-shape:squircle;background:transparent;color:#525252;min-height:48px;padding:8px 16px;font:700 14px/18px 'Sarasa Mono',monospace;letter-spacing:.25px}.ds-spaces button[aria-pressed=true]{background:#0047FF;color:#FFFFFF}.ds-spaces button[aria-pressed=false]:hover{background:#D6D6D6;color:#141414}.ds-spaces button:focus-visible{outline:2px solid #0047FF;outline-offset:2px}"
+    },
+    {
+      "name": "Selected Filter Chip",
+      "kind": "chip",
+      "refersTo": "filter-chip-selected",
+      "description": "Chartreuse selection in the board filter rail.",
+      "html": "<button type=\"button\" class=\"ds-filter\" aria-pressed=\"true\"><span>All Tags</span></button>",
+      "css": ".ds-filter{padding:0;border:0;background:transparent;min-height:48px}.ds-filter span{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:9999px;background:#B8FD4B;color:#141414;font:600 12px/16px 'Sarasa Mono',monospace;letter-spacing:.5px}.ds-filter:hover span{opacity:.9}.ds-filter:focus-visible{outline:2px solid #0047FF;outline-offset:2px}"
+    },
+    {
+      "name": "Tappable Memo Card",
       "kind": "card",
-      "refersTo": "memo-card",
-      "description": "16dp-radius card resting on plaster ground with 1dp outline and wayfinding metadata bar.",
-      "html": "<article class=\"ds-card\"><div class=\"ds-meta\"><span>5m ago</span><span class=\"ds-badge\">Family</span></div><p>Pick up groceries before dinner.</p></article>",
-      "css": ".ds-card { background:#ffffff; color:#141513; border:1px solid #c9cac0; border-radius:16px; padding:16px; font:400 16px/24px Roboto,sans-serif; } .ds-meta { display:flex; gap:8px; align-items:center; font:600 13px/18px Roboto,sans-serif; color:#464840; margin-bottom:8px; } .ds-badge { background:#1d1e1a; color:#f3f3ec; font:600 11px/14px Roboto,sans-serif; padding:3px 7px; border-radius:4px; }"
+      "refersTo": "memo-card-interactive",
+      "description": "Rounded memo surface with a square Markdown preview.",
+      "html": "<button type=\"button\" class=\"ds-memo\"><strong>Weekly Pantry &amp; Espresso</strong><span>Whole bean roast — light/medium</span></button>",
+      "css": ".ds-memo{display:grid;gap:12px;padding:16px;border:0;border-radius:20px;corner-shape:squircle;background:#FFFFFF;color:#141414;text-align:start;font:400 14px/20px 'Sarasa Mono',monospace}.ds-memo strong{font:700 20px/26px 'Sarasa Mono',monospace;letter-spacing:-.2px}.ds-memo span{padding:12px;background:#F2F2F2}.ds-memo:hover{background:#E2E2E2}.ds-memo:focus-visible{outline:2px solid #0047FF;outline-offset:2px}"
+    },
+    {
+      "name": "Pinned Status Badge",
+      "kind": "custom",
+      "refersTo": "pinned-badge",
+      "description": "Square, non-interactive Cobalt memo status.",
+      "html": "<span class=\"ds-pinned\">PINNED</span>",
+      "css": ".ds-pinned{display:inline-block;padding:4px;background:#0047FF;color:#FFFFFF;font:600 12px/16px 'Sarasa Mono',monospace;letter-spacing:.5px}"
+    },
+    {
+      "name": "Unread Comment Action",
+      "kind": "button",
+      "refersTo": "unread-comment-action",
+      "description": "Rounded Chartreuse count when it opens the comments.",
+      "html": "<button type=\"button\" class=\"ds-unread\" aria-label=\"Open 2 new comments\"><span>2 new</span></button>",
+      "css": ".ds-unread{padding:0;border:0;background:transparent;min-height:48px}.ds-unread span{padding:4px 12px;border-radius:9999px;background:#B8FD4B;color:#141414;font:600 12px/16px 'Sarasa Mono',monospace;letter-spacing:.5px;font-variant-numeric:tabular-nums}.ds-unread:hover span{opacity:.9}.ds-unread:focus-visible{outline:2px solid #0047FF;outline-offset:2px}"
     }
   ],
   "narrative": {
-    "northStar": "Terminal Yellow Wayfinding on Material 3 Expressive",
-    "overview": "Kubus pairs Jetpack Compose Material 3 Expressive components with disciplined airport wayfinding contrast so family and group members instantly recognize note spaces, sync states, and destinations.",
+    "northStar": "Bauhaus Industrial",
+    "overview": "Kubus pairs the geometric rigor of Bauhaus poster grids with industrial neutrals and high-voltage accents. Memo cards, space filters and comment states should read at a glance without visual clutter.",
     "keyCharacteristics": [
-      "Adaptive 4-tab ShortNavigationBar (3 tabs for local accounts) and >=600dp NavigationRail",
-      "Signal Yellow reserved exclusively for active navigation, primary FAB, pinned markers, and space selection",
-      "All #tags searchable and browsable inside SearchPage",
-      "Theme-adaptive 5-step heatmap and tabular metrics inside MePage"
-    ],
-    "rules": [
-      { "name": "Signal Discipline", "body": "Reserve Signal Yellow for wayfinding signals only; never flood body surfaces.", "section": "colors" },
-      { "name": "Single Primary FAB", "body": "Render the compose FAB in the NavigationRail header on wide screens and in MemosHomePage on compact screens.", "section": "elevation" }
+      "Untinted neutral surfaces, Cobalt for structure and Chartreuse for action.",
+      "Sarasa Mono for interface and memo text, including metadata and code.",
+      "Rounded interactive controls and square informational elements."
     ],
     "dos": [
-      "Do keep Material You dynamic color active on Android 12+ with seamless static fallback.",
-      "Do preserve Spaces destination memory, autosave, comments preview/reply, and predictive Back."
+      "Do distinguish actions from status with shape, and convey state with more than color alone.",
+      "Do maintain at least 48 × 48 dp touch targets and verify text contrast in both themes."
     ],
     "donts": [
-      "Don't reintroduce a navigation drawer.",
-      "Don't hardcode hex colors inside UI composables."
+      "Don't use decorative borders, shadows or motion where tone, shape or color already communicates hierarchy.",
+      "Don't treat mockup navigation, sample data or prototype interactions as changes to Kubus product behavior."
     ]
   }
 }

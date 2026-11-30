@@ -246,22 +246,6 @@ class MemosV0Repository (
         return memosApi.deleteResource(remoteId.toLong())
     }
 
-    override suspend fun listWorkspaceMemos(
-        pageSize: Int,
-        pageToken: String?
-    ): ApiResponse<Pair<List<Memo>, String?>> {
-        return memosApi.listAllMemo(limit = pageSize, offset = pageToken?.toIntOrNull()).mapSuccess {
-            val memos = filterNot { it.isComment() }.map { convertMemo(it).copy(accountKey = accountKey) }
-            val currentOffset = pageToken?.toIntOrNull() ?: 0
-            val nextPageToken = if (size < pageSize) {
-                null
-            } else {
-                (currentOffset + pageSize).toString()
-            }
-            memos to nextPageToken
-        }
-    }
-
     override suspend fun getCurrentUser(): ApiResponse<User> {
         return memosApi.me().mapSuccess {
             toUser()

@@ -13,7 +13,6 @@ object RouteName {
     const val MEMO_DETAIL = "memo-detail"
     const val RESOURCE = "resource"
     const val SHARE = "share"
-    const val EXPLORE = "explore"
     const val ACCOUNT = "account"
     const val ME = "me"
 }

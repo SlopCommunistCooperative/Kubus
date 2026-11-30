@@ -67,7 +67,6 @@
     <string name="memo_visibility_public">Misafirlere görünür</string>
     <string name="memo_visibility_protected">Yerel üyelere görünür</string>
     <string name="memo_visibility_private">Sadece sizin için görünür</string>
-    <string name="explore">Keşfet</string>
     <string name="copy_link">Bağlantıyı kopyala</string>
     <string name="view_more">Daha fazla göster</string>
     <string name="accounts">Hesaplar</string>
@@ -125,7 +124,6 @@
     <string name="more_options">Diğer seçenekler</string>
     <string name="clear_search">Aramayı temizle</string>
     <string name="retry">Yeniden dene</string>
-    <string name="failed_to_load_memos">Notlar yüklenemedi</string>
     <string name="select_memo">Okumak için bir not seçin</string>
     <string name="memo_location">Konum</string>
     <string name="location_name">Yer adı</string>

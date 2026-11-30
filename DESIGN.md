@@ -1,213 +1,267 @@
 ---
-name: Kubus Design System
-description: Terminal Yellow Wayfinding built on Jetpack Compose Material 3 Expressive for shared family and group note-taking.
-world: "wayfinding-cartography-signage-terminal-yellow-wayfinding"
+name: "Kubus — Bauhaus Industrial M3 Expressive"
+description: "Kubus’s Android design system: geometric, neon-accented Material 3 Expressive for shared Markdown memos."
 colors:
-  signal-yellow: "#f4cc00"
-  signal-ink: "#181500"
-  primary-light: "#5e4c00"
-  primary-dark: "#f4cc00"
-  plaster-surface: "#f5f5f0"
-  card-surface-light: "#ffffff"
-  surface-container-light: "#e8e8df"
-  ink-light: "#141513"
-  ink-muted-light: "#464840"
-  outline-light: "#c9cac0"
-  charcoal-surface: "#111210"
-  card-surface-dark: "#181916"
-  surface-container-dark: "#1f211c"
-  ink-dark: "#eaeae2"
-  ink-muted-dark: "#c2c4b8"
-  outline-dark: "#3e4038"
-  arrival-teal-light: "#005d52"
-  arrival-teal-dark: "#7fd5c7"
-  error-light: "#ba1a1a"
-  error-dark: "#ffb4ab"
+  electric-cobalt: "#0047FF"
+  on-electric-cobalt: "#FFFFFF"
+  neon-lime: "#B8FD4B"
+  on-neon-lime: "#141414"
+  light-primary: "#0047FF"
+  light-on-primary: "#FFFFFF"
+  light-primary-container: "#D6E0FF"
+  light-on-primary-container: "#001A66"
+  light-secondary: "#141414"
+  light-on-secondary: "#FFFFFF"
+  light-secondary-container: "#E2E2E2"
+  light-on-secondary-container: "#141414"
+  light-tertiary: "#B8FD4B"
+  light-on-tertiary: "#141414"
+  light-tertiary-container: "#B8FD4B"
+  light-on-tertiary-container: "#141414"
+  light-error: "#BA1A1A"
+  light-on-error: "#FFFFFF"
+  light-error-container: "#FFDAD6"
+  light-on-error-container: "#410002"
+  light-background: "#EAEAEA"
+  light-on-background: "#141414"
+  light-surface: "#EAEAEA"
+  light-surface-dim: "#D6D6D6"
+  light-surface-bright: "#FFFFFF"
+  light-surface-container-lowest: "#FFFFFF"
+  light-surface-container-low: "#F2F2F2"
+  light-surface-container: "#E2E2E2"
+  light-surface-container-high: "#D6D6D6"
+  light-surface-container-highest: "#C8C8C8"
+  light-on-surface: "#141414"
+  light-surface-variant: "#E2E2E2"
+  light-on-surface-variant: "#525252"
+  light-outline: "#737373"
+  light-outline-variant: "#D4D4D4"
+  light-inverse-surface: "#141414"
+  light-inverse-on-surface: "#F2F2F2"
+  light-inverse-primary: "#95A6FD"
+  light-shadow: "#000000"
+  light-scrim: "#000000"
+  dark-primary: "#95A6FD"
+  dark-on-primary: "#001A66"
+  dark-primary-container: "#0035BD"
+  dark-on-primary-container: "#FFFFFF"
+  dark-secondary: "#E2E2E2"
+  dark-on-secondary: "#141414"
+  dark-secondary-container: "#2A2A2A"
+  dark-on-secondary-container: "#F2F2F2"
+  dark-tertiary: "#B8FD4B"
+  dark-on-tertiary: "#141414"
+  dark-tertiary-container: "#B8FD4B"
+  dark-on-tertiary-container: "#141414"
+  dark-error: "#FFB4AB"
+  dark-on-error: "#690005"
+  dark-error-container: "#93000A"
+  dark-on-error-container: "#FFDAD6"
+  dark-background: "#121212"
+  dark-on-background: "#F2F2F2"
+  dark-surface: "#121212"
+  dark-surface-dim: "#121212"
+  dark-surface-bright: "#2C2C2C"
+  dark-surface-container-lowest: "#0A0A0A"
+  dark-surface-container-low: "#1A1A1A"
+  dark-surface-container: "#222222"
+  dark-surface-container-high: "#2C2C2C"
+  dark-surface-container-highest: "#363636"
+  dark-on-surface: "#F2F2F2"
+  dark-surface-variant: "#2C2C2C"
+  dark-on-surface-variant: "#A3A3A3"
+  dark-outline: "#737373"
+  dark-outline-variant: "#3A3A3A"
+  dark-inverse-surface: "#F2F2F2"
+  dark-inverse-on-surface: "#141414"
+  dark-inverse-primary: "#0047FF"
+  dark-shadow: "#000000"
+  dark-scrim: "#000000"
 typography:
-  display-small:
-    fontFamily: "Roboto, sans-serif"
+  display-lg:
+    fontFamily: "Sarasa Mono"
+    fontSize: "40px"
+    fontWeight: 800
+    lineHeight: "44px"
+    letterSpacing: "-1px"
+  display-lg-mobile:
+    fontFamily: "Sarasa Mono"
+    fontSize: "30px"
+    fontWeight: 800
+    lineHeight: "34px"
+    letterSpacing: "-0.75px"
+  headline-lg:
+    fontFamily: "Sarasa Mono"
     fontSize: "34px"
     fontWeight: 700
-    lineHeight: 1.18
+    lineHeight: "40px"
     letterSpacing: "-0.5px"
-  headline-small:
-    fontFamily: "Roboto, sans-serif"
+  headline-lg-mobile:
+    fontFamily: "Sarasa Mono"
+    fontSize: "24px"
+    fontWeight: 700
+    lineHeight: "30px"
+    letterSpacing: "-0.25px"
+  headline-md:
+    fontFamily: "Sarasa Mono"
     fontSize: "20px"
-    fontWeight: 600
-    lineHeight: 1.3
-    letterSpacing: "0px"
-  title-large:
-    fontFamily: "Roboto, sans-serif"
-    fontSize: "20px"
-    fontWeight: 600
-    lineHeight: 1.3
-    letterSpacing: "0px"
-  title-medium:
-    fontFamily: "Roboto, sans-serif"
+    fontWeight: 700
+    lineHeight: "26px"
+    letterSpacing: "-0.2px"
+  title-md:
+    fontFamily: "Sarasa Mono"
     fontSize: "16px"
-    fontWeight: 600
-    lineHeight: 1.375
-    letterSpacing: "0.1px"
-  body-large:
-    fontFamily: "Roboto, sans-serif"
+    fontWeight: 700
+    lineHeight: "22px"
+    letterSpacing: "0px"
+  body-lg:
+    fontFamily: "Sarasa Mono"
     fontSize: "16px"
     fontWeight: 400
-    lineHeight: 1.5
-    letterSpacing: "0.15px"
-  body-medium:
-    fontFamily: "Roboto, sans-serif"
+    lineHeight: "24px"
+    letterSpacing: "0px"
+  body-md:
+    fontFamily: "Sarasa Mono"
     fontSize: "14px"
     fontWeight: 400
-    lineHeight: 1.43
-    letterSpacing: "0.15px"
-  label-large:
-    fontFamily: "Roboto, sans-serif"
+    lineHeight: "20px"
+    letterSpacing: "0px"
+  label-lg:
+    fontFamily: "Sarasa Mono"
+    fontSize: "14px"
+    fontWeight: 700
+    lineHeight: "18px"
+    letterSpacing: "0.25px"
+  label-sm:
+    fontFamily: "Sarasa Mono"
+    fontSize: "12px"
+    fontWeight: 600
+    lineHeight: "16px"
+    letterSpacing: "0.5px"
+  mono-md:
+    fontFamily: "Sarasa Mono"
     fontSize: "13px"
-    fontWeight: 600
-    lineHeight: 1.38
-    letterSpacing: "0.15px"
-  label-small:
-    fontFamily: "Roboto, sans-serif"
-    fontSize: "11px"
-    fontWeight: 600
-    lineHeight: 1.27
-    letterSpacing: "0.45px"
+    fontWeight: 500
+    lineHeight: "18px"
+    letterSpacing: "0px"
 rounded:
-  xs: "4px"
-  sm: "8px"
-  md: "16px"
+  none: "0px"
+  sm: "4px"
+  DEFAULT: "8px"
+  md: "12px"
   lg: "20px"
   xl: "28px"
+  full: "9999px"
 spacing:
-  xs: "4px"
-  sm: "8px"
-  md: "12px"
-  lg: "16px"
-  xl: "24px"
+  gutter-xs: "4px"
+  gutter-sm: "8px"
+  gutter-md: "12px"
+  gutter-lg: "16px"
+  gutter-xl: "24px"
+  section: "32px"
+  page-margin: "16px"
 components:
-  wayfinding-badge-signal:
-    backgroundColor: "{colors.signal-yellow}"
-    textColor: "{colors.signal-ink}"
-    typography: "{typography.label-small}"
-    rounded: "{rounded.xs}"
-    padding: "3px 7px"
-  wayfinding-badge-beacon:
-    backgroundColor: "{colors.ink-light}"
-    textColor: "{colors.plaster-surface}"
-    typography: "{typography.label-small}"
-    rounded: "{rounded.xs}"
-    padding: "3px 7px"
-  memo-card:
-    backgroundColor: "{colors.card-surface-light}"
-    textColor: "{colors.ink-light}"
-    typography: "{typography.body-large}"
-    rounded: "{rounded.md}"
-    padding: "16px"
-  fab-primary:
-    backgroundColor: "{colors.signal-yellow}"
-    textColor: "{colors.signal-ink}"
-    typography: "{typography.label-large}"
+  compose-fab:
+    backgroundColor: "{colors.neon-lime}"
+    textColor: "{colors.on-neon-lime}"
+    typography: "{typography.label-lg}"
     rounded: "{rounded.lg}"
-    padding: "16px"
-  bottom-nav:
-    backgroundColor: "{colors.surface-container-light}"
-    textColor: "{colors.ink-light}"
-    typography: "{typography.label-medium}"
-    height: "64px"
+    padding: "12px 24px"
+  space-tab-selected:
+    backgroundColor: "{colors.light-primary}"
+    textColor: "{colors.light-on-primary}"
+    typography: "{typography.label-lg}"
+    rounded: "{rounded.md}"
+    padding: "8px 16px"
+  filter-chip-selected:
+    backgroundColor: "{colors.neon-lime}"
+    textColor: "{colors.on-neon-lime}"
+    typography: "{typography.label-sm}"
+    rounded: "{rounded.full}"
+  memo-card-interactive:
+    backgroundColor: "{colors.light-surface-container-lowest}"
+    textColor: "{colors.light-on-surface}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.lg}"
+    padding: "{spacing.gutter-lg}"
+  pinned-badge:
+    backgroundColor: "{colors.light-primary}"
+    textColor: "{colors.light-on-primary}"
+    typography: "{typography.label-sm}"
+    rounded: "{rounded.none}"
+    padding: "{spacing.gutter-xs}"
+  unread-comment-action:
+    backgroundColor: "{colors.neon-lime}"
+    textColor: "{colors.on-neon-lime}"
+    typography: "{typography.label-sm}"
+    rounded: "{rounded.full}"
+    padding: "4px 12px"
 ---
 
-# Design System: Kubus
+# Kubus Design System
 
 ## Overview
 
-Kubus uses the Terminal Yellow Wayfinding palette and Jetpack Compose Material 3 Expressive (`1.5.0`). Memo cards show each note's space, author, pin, and sync status where applicable.
+**Creative North Star: "Bauhaus Industrial"**
 
-The navigation drawer is retired in favor of an adaptive Material 3 navigation shell: a compact `ShortNavigationBar` with 4 destinations (`Memos`, `Explore`, `Resources`, `Me`; 3 for local accounts where `Explore` is hidden) on phone widths, transitioning seamlessly into a persistent `NavigationRail` at medium and expanded widths (`>= 600dp`) alongside the two-pane `MemoListDetailLayout` (`>= 840dp`). All tags live directly inside `SearchPage` for immediate discovery and filtering.
+Kubus pairs the geometric rigor of Bauhaus poster grids with industrial neutrals and high-voltage accents. Memo cards, space filters and comment states should read at a glance without visual clutter.
+
+Imported from the Google Stitch export `kubus_design_system.md`. This is the design target, not a description of the current Android implementation. Where an exported screen differs from the system document, the system document takes precedence.
+
+**Key Characteristics:**
+- Untinted neutral surfaces, Cobalt for structure and Chartreuse for action.
+- Sarasa Mono for interface and memo text, including metadata and code.
+- Rounded interactive controls and square informational elements.
 
 ## Colors
 
-Kubus uses Material You colors by default. To use the Terminal Yellow Wayfinding palette, open Preferences in Settings and turn off **Material You colors**. Kubus still follows the system light or dark mode.
+- **Electric Cobalt** anchors primary navigation, the active space, pinned markers and structural focus. Use the active scheme's `primary` and `on-primary` together.
+- **Neon Chartreuse** highlights the New Memo action, active board filters and unread comments. It is `neon-lime` in the export and maps to `tertiary` in both schemes, with dark ink on top.
+- **Untinted neutrals** separate the canvas, memo cards and Markdown blocks. Match each scheme's surface roles with the corresponding ink roles; do not invert light colors to make dark mode.
 
-- **Signal Yellow (`#F4CC00`) + Signal Ink (`#181500`)**: Reserved strictly for wayfinding beacons—the active navigation indicator pill, primary compose FAB, pinned note badge, and active posting-space selector. Contrast exceeds 11:1.
-- **Tonal Plaster & Charcoal Surfaces**: Light mode pairs a warm plaster canvas (`#F5F5F0`) with crisp white cards (`#FFFFFF`) and `1dp` subtle borders (`#C9CAC0`). Dark mode flips to departure-hall charcoal (`#111210`) with elevated charcoal cards (`#181916`) and glowing signal beacons.
-- **Extended Semantic Tokens (`KubusTheme.colors`)**: `wayfindingContainer`, `beaconContainer`, `cardSurface`, `pinnedBorder`, and a 5-step `heatmapEmpty` / `heatmapLevel1..4` ramp derived from the active `ColorScheme` so light, dark, and Material You dynamic themes stay harmonious.
-
-Source of truth: `app/src/main/java/io/github/slopcommunistcooperative/meowmos/ui/theme/Color.kt`, `DesignTokens.kt`, and `Theme.kt`.
+The `light-` and `dark-` prefixes distinguish the two imported Material role sets. Stitch does not specify how these static schemes interact with Kubus's Material You preference.
 
 ## Typography
 
-Built on the Android system humanist sans-serif family (`FontFamily.SansSerif`, Roboto + system CJK) mapped cleanly to Material 3 roles in `Type.kt`:
+Use **Sarasa Mono** throughout the app. Use SC by default, TC for Traditional Chinese, and J for Japanese, following the app's effective locale. Android supplies missing glyphs, including emoji. Use the mobile variants for compact display and large headlines. Interpret type measurements as scalable `sp` in Android, not fixed pixels.
 
-- **Tabular numerals (`fontFeatureSettings = "tnum"`)** are enabled on `displaySmall`, `headline*`, and `label*` roles so timestamps, counts, and the 3-column metrics board on `MePage` align cleanly without jitter.
-- **Reading comfort**: `bodyLarge` (`16sp / 24sp`) governs memo Markdown prose; `titleLarge` (`20sp` SemiBold) anchors top app bars; `labelSmall` (`11sp` SemiBold) drives compact wayfinding badges.
-
-## Iconography
-
-App, widget, and shortcut controls use Google Material Symbols Sharp at weight 400, grade 0, and optical size 24. Use filled icons only for the selected top-level destination. Directional icons mirror in right-to-left layouts. Keep the Kubus launcher icon and Memos account mark unchanged.
+Font source: [Sarasa Gothic 1.0.44](https://github.com/be5invis/Sarasa-Gothic/releases/tag/v1.0.44), unhinted TTCs. The bundled Regular and Bold collections retain the SC, TC, and J faces (upstream indices 13, 14, and 16, repacked as 0, 1, and 2) and share their unchanged OpenType tables.
 
 ## Layout
 
-- **Grid & Rhythm**: Strict `4dp / 8dp` spacing scale (`KubusSpacing`: `4, 8, 12, 16, 24dp`). Memo cards use `16dp` horizontal screen inset and `6dp` vertical margin (`12dp` gap between cards).
-- **Adaptive Breakpoints**:
-  - `< 600dp` (Compact): `ShortNavigationBar` at bottom; `ExtendedFloatingActionButton` on `MemosHomePage` collapses on scroll.
-  - `>= 600dp` (Medium/Expanded): Persistent `NavigationRail` on start edge hosting the single compose `FloatingActionButton`; home page hides its duplicate FAB.
-  - `>= 840dp` (Available content width): `MemoListDetailLayout` opens side-by-side list and detail panes, preserving selection across breakpoint transitions via `movableContentOf`.
-- **Edge-to-Edge**: Transparent status and navigation bars; bottom bar consumes its own window insets so FABs and list footers never collide with system gesture bars.
+The mobile reference is 390 px wide, with a 4/8 px grid, 16 px page margins and 12–16 px card gutters. Align headers, filter rails and cards to the same grid. Translate spatial values to `dp`; the mock width is a reference, not a breakpoint. See the [app-shell brief](.impeccable/surfaces/app-shell.md) for adaptive Android behavior.
 
 ## Elevation & Depth
 
-Kubus relies on **tonal surface layering + crisp `1dp` structural outlines** rather than heavy drop shadows:
-
-- Page ground sits on `surface` (`#F5F5F0` light / `#111210` dark).
-- Memo cards and settings groups sit on `KubusTheme.colors.cardSurface` (`#FFFFFF` light / `#181916` dark) with `1dp` `outlineVariant` border (`1.5dp` `pinnedBorder` when pinned).
-- Navigation chrome (`ShortNavigationBar`, `NavigationRail`, scrolled `TopAppBar`) steps to `surfaceContainer` (`#E8E8DF` light / `#1F211C` dark) with a `1dp` divider.
+Separate the canvas (`surface`), cards (`surface-container-lowest`) and embedded Markdown blocks (`surface-container-low`) through neutral tonal steps. Use high-contrast color blocks for emphasis. Cards, chips, buttons and navigation bars do not need decorative outlines or drop shadows.
 
 ## Shapes
 
-Defined in `KubusShapes` (`Shape.kt`):
+Interactive controls, including buttons, tabs, filter chips, tappable cards and the compose FAB, use G2 squircle smoothing. Nest radii concentrically: inner radius = outer radius − padding, such as a 12 px track with 4 px padding around 8 px tabs. Informational badges, member initial tiles, Markdown blocks and read-only cards use square corners.
 
-- `extraSmall` (`4dp`): Activity heatmap cells and `WayfindingBadge` tags.
-- `small` (`8dp`): Tag filter chips, posting-space button, icon tiles.
-- `medium` (`16dp`): Memo cards, settings group cards, media grid tiles.
-- `large` (`20dp`): Extended FAB and dialogs.
-- `extraLarge` (`28dp`): Full-sheet overlays.
+## Motion & Micro-interaction
+
+Button presses and tab switches use `state-change`: 120 ms, `ease-out`. FAB expansions and sheet entries use `surface-enter`: 240 ms, `cubic-bezier(0.2, 0, 0, 1)`. Surface exits use `surface-exit`: 160 ms, `cubic-bezier(0.3, 0, 1, 1)`. All three have zero delay. No decorative looping or pulsing. Respect Android's reduced-motion setting.
+
+## Voice & Content Strategy
+
+- Write direct, practical, warm copy. Use sentence case for memo titles, board names and notifications; reserve uppercase monospace for compact labels such as `MD`, `PINNED` and `3 NEW`.
+- Name actions with verbs, such as “Reply” or “Pin to board.” Use tabular numerals for timestamps and counts.
 
 ## Components
 
-### Navigation (`MemosPage.kt`, `MemosNavigation.kt`)
-- On compact screens, `ShortNavigationBar` uses `wayfindingContainer` for the selected tab. Tab content fades in over 220 ms and out over 110 ms. The navigation bar stays in place, and each tab retains its saved UI state.
-- **Wide**: Material 3 `NavigationRail` with header FAB and vertical divider.
+- **Buttons:** Rounded interactive silhouettes. The extended New Memo FAB uses Chartreuse with dark ink and an edit icon; avoid making secondary actions compete with it.
+- **Tabs and navigation:** Cobalt marks the active destination or space. Use a neutral track for the space switcher and nest its selected tab with concentric corners.
+- **Chips:** Use Chartreuse for selected board filters and neutral fill for inactive ones. A filter chip selects a filter; a static metadata tag is square and does not behave like a control.
+- **Memo cards:** Tappable cards have rounded corners, a neutral fill and square status badges or Markdown blocks. Use square cards for read-only displays.
+- **Badges and comment actions:** Use square labels for informational pin, privacy and unread states. The feed mockup shows a distinct rounded Chartreuse control when an unread count also opens the comments.
 
-### Wayfinding Badges (`WayfindingBadge.kt`)
-- Compact `4dp`-radius architectural pills with four semantic tones: `Signal` (pinned, active tag header, tag count), `Beacon` (space destination, Explore `@author`), `Muted`, and `Alert` (unsynced count).
-
-### Memo Cards (`MemosCard.kt`, `ExploreMemoCard.kt`, `ArchevedMemoCard.kt`)
-- `16dp` rounded surface cards with tabular timestamp + wayfinding metadata row, Markdown content, attachments, and inline comment preview/reply bar.
-- If the feed is empty during initial loading, show three placeholder cards. Their lines pulse for 900 ms in each direction until the placeholders disappear. Cached notes stay visible during refresh.
-- Three-dot menus on memo cards, detail pages, and archived notes use Material 3 Expressive menu groups. Delete goes last in a separate group, uses the `error` color, and requires confirmation.
-- The Home title, search, and sync stay above the feed. The header uses the same background as the feed at every scroll position. Pull-to-refresh shows progress above the notes. If sync fails, the snackbar offers Retry. Server version warnings appear in dialogs.
-- Memo metadata wraps without moving the three-dot menu. The Reply action shows a text label and has less emphasis than the compose button.
-
-### Note and comment editors
-- The space picker sits next to Send. The formatting and attachment toolbar stays above the keyboard. The space, audience, and tag pickers use Material 3 Expressive menu groups.
-- Comments reuse the rounded editor field and Send button. The audience dropdown shows the selected audience's icon and label next to an arrow. Spacing separates the note from the comments. Comment threads use Material 3 Expressive list headers.
-
-### Search & All Tags (`SearchPage.kt`)
-- Material 3 `SearchBar` paired with a live-filtering `FlowRow` panel showing all account `#tags` as `AssistChip` controls with a signal count badge.
-
-### Me Hub (`MePage.kt`, `Stats.kt`, `HeatmapStat.kt`)
-- Houses the current account identity card, 3-column tabular metrics board, 5-step theme-adaptive activity heatmap with legend, and grouped links to `Archived` and `Settings`.
+Component treatments above use the Stitch system and its exported feed examples. The separate `components/` sticker sheets mentioned in the source were not included in the export. Impeccable previews are design references only.
 
 ## Do's and Don'ts
 
-### Do:
-- **Do** reserve `KubusTheme.colors.wayfindingContainer` (Signal Yellow) for wayfinding signals: active navigation state, primary FAB, pinned markers, and active posting space.
-- Use `KubusTheme.colors` and `MaterialTheme.colorScheme` for colors that change with the active palette.
-- **Do** keep one primary FAB per screen (`NavigationRail` header on wide screens, bottom-end `ExtendedFloatingActionButton` on compact screens).
-- **Do** maintain at least `48x48dp` interactive targets via `ActionIconButton` and standard Material 3 controls.
-
-### Don't:
-- **Don't** flood large card backgrounds or body copy with Signal Yellow.
-- **Don't** hardcode hex colors inside UI composables (such as heatmap tiles); always read from `KubusTheme.colors` or `MaterialTheme.colorScheme`.
-- **Don't** reintroduce a modal navigation drawer or split top-level navigation across two patterns.
-- **Don't** bypass Spaces destination memory, autosave, or predictive Back in the editor or list-detail browser.
+- **Do** distinguish actions from status with shape, and convey state with more than color alone.
+- **Do** maintain at least 48 × 48 dp touch targets and verify text contrast in both themes.
+- **Don't** use decorative borders, shadows or motion where tone, shape or color already communicates hierarchy.
+- **Don't** treat mockup navigation, sample data or prototype interactions as changes to Kubus product behavior.

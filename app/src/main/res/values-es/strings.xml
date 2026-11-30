@@ -78,7 +78,6 @@
     <string name="memo_visibility_protected">Visible para miembros locales</string>
     <string name="memo_visibility_private">Solo visible para ti</string>
     <string name="memo_visibility_space">Visible para miembros del espacio</string>
-    <string name="explore">Explorar</string>
     <string name="view_more">Ver más</string>
     <string name="accounts">Cuentas</string>
     <string name="account_detail">Detalles de la cuenta</string>
@@ -156,7 +155,6 @@
     <string name="more_options">Más opciones</string>
     <string name="clear_search">Borrar búsqueda</string>
     <string name="retry">Reintentar</string>
-    <string name="failed_to_load_memos">No se han podido cargar las notas</string>
     <string name="select_memo">Selecciona una nota para leerla</string>
     <string name="memo_location">Ubicación</string>
     <string name="location_name">Nombre del lugar</string>

@@ -89,11 +89,9 @@
     <string name="memo_comment_view_all">View all comments</string>
     <string name="memo_comment_load_failed">Could not load comments.</string>
     <string name="memo_comment_post_failed">Could not post your comment. Try again.</string>
-    <string name="memo_comment_hide">Hide comments</string>
     <string name="memo_no_space">No space</string>
     <string name="memo_select_space">Choose posting space</string>
     <string name="memo_space_unavailable">The last space is no longer available. This note is private.</string>
-    <string name="explore">Explore</string>
     <string name="view_more">View More</string>
     <string name="accounts">Accounts</string>
     <string name="account_detail">Account Detail</string>
@@ -173,7 +171,6 @@
     <string name="more_options">More options</string>
     <string name="clear_search">Clear search</string>
     <string name="retry">Retry</string>
-    <string name="failed_to_load_memos">Could not load memos</string>
     <string name="select_memo">Select a memo to read</string>
     <string name="memo_location">Location</string>
     <string name="location_name">Place name</string>

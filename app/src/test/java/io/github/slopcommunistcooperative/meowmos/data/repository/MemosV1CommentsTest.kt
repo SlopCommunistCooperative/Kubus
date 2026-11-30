@@ -143,8 +143,8 @@ class MemosV1CommentsTest {
         }
     }
 
-    @Test fun workspacePageStampsAccountAndExcludesComments() = runTest {
-        val wire = Wire("workspace-comment-account", "26.11.2") { request ->
+    @Test fun memoFeedExcludesComments() = runTest {
+        val wire = Wire("feed-excludes-comments", "26.11.2") { request ->
             if (request.url.encodedPath == "/notes/api/memos") {
                 200 to """{"memos":[{"name":"memos/note"},{"name":"memos/reply","parent":"memos/note"}]}"""
             } else {
@@ -152,9 +152,7 @@ class MemosV1CommentsTest {
             }
         }
 
-        val memo = wire.repository.listWorkspaceMemos(2, null).getOrThrow().first.single()
-        assertEquals("memos/note", memo.remoteId)
-        assertEquals(wire.repository.accountKey, memo.accountKey)
+        assertEquals(listOf("memos/note"), wire.repository.listMemos().getOrThrow().map { it.remoteId })
     }
 
     private fun body(request: Request) = Buffer().use { buffer ->

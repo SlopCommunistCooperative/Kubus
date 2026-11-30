@@ -68,7 +68,6 @@
     <string name="memo_visibility_public">Видимий для гостей</string>
     <string name="memo_visibility_protected">Видимий для локальних корстувачів</string>
     <string name="memo_visibility_private">Доступне тільки вам</string>
-    <string name="explore">Більше</string>
     <string name="view_more">Показати більше</string>
     <string name="accounts">Акаунти</string>
     <string name="preferences">Налаштування</string>
@@ -126,7 +125,6 @@
     <string name="more_options">Інші дії</string>
     <string name="clear_search">Очистити пошук</string>
     <string name="retry">Повторити</string>
-    <string name="failed_to_load_memos">Не вдалося завантажити нотатки</string>
     <string name="select_memo">Оберіть нотатку для читання</string>
     <string name="memo_location">Місцезнаходження</string>
     <string name="location_name">Назва місця</string>

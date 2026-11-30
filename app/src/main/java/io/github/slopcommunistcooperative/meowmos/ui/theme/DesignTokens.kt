@@ -5,12 +5,20 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.dp
+
+internal object KubusSpacing {
+    val Xs = 4.dp
+    val Sm = 8.dp
+    val Md = 12.dp
+    val Lg = 16.dp
+    val PageInset = Lg
+}
+
 @Immutable
 data class KubusExtendedColors(
     val wayfindingContainer: Color,
     val onWayfindingContainer: Color,
-    val beaconContainer: Color,
-    val onBeaconContainer: Color,
     val cardSurface: Color,
     val heatmapEmpty: Color,
     val heatmapLevel1: Color,
@@ -33,8 +41,6 @@ internal fun kubusExtendedColorsFor(
     return KubusExtendedColors(
         wayfindingContainer = colorScheme.tertiaryContainer,
         onWayfindingContainer = colorScheme.onTertiaryContainer,
-        beaconContainer = colorScheme.inverseSurface,
-        onBeaconContainer = colorScheme.inverseOnSurface,
         cardSurface = cardSurface,
         heatmapEmpty = heatmapEmpty,
         heatmapLevel1 = lerp(heatmapEmpty, heatmapPeak, 0.22f),

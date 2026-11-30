@@ -77,11 +77,9 @@
     <string name="memo_comment_view_all">查看全部留言</string>
     <string name="memo_comment_load_failed">無法載入留言。</string>
     <string name="memo_comment_post_failed">無法發佈留言，請重試。</string>
-    <string name="memo_comment_hide">收合留言</string>
     <string name="memo_no_space">不歸入空間</string>
     <string name="memo_select_space">選擇發布空間</string>
     <string name="memo_space_unavailable">上次選擇的空間已無法使用。這則筆記僅自己可見。</string>
-    <string name="explore">探索</string>
     <string name="view_more">查看更多</string>
     <string name="accounts">帳戶</string>
     <string name="preferences">偏好設定</string>
@@ -153,7 +151,6 @@
     <string name="more_options">更多選項</string>
     <string name="clear_search">清除搜尋</string>
     <string name="retry">重試</string>
-    <string name="failed_to_load_memos">無法載入筆記</string>
     <string name="select_memo">選擇一則筆記閱讀</string>
     <string name="memo_location">位置</string>
     <string name="location_name">地點名稱</string>

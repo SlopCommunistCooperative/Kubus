@@ -16,9 +16,13 @@ import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -27,11 +31,19 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusEmptyState
+import io.github.slopcommunistcooperative.meowmos.ui.component.LocalPreparedMemoDetail
+import io.github.slopcommunistcooperative.meowmos.ui.component.MemoCardTransformKey
+import io.github.slopcommunistcooperative.meowmos.ui.component.PreparedMemoDetail
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavController
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
+import io.github.slopcommunistcooperative.meowmos.ui.util.LocalContainerTransformScene
+import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
 
 private val MemoSplitWidth = 840.dp
@@ -45,15 +57,44 @@ internal fun MemoBrowser(listPane: @Composable ((String) -> Unit) -> Unit) {
     key(account?.accountKey()) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             if (maxWidth < MemoSplitWidth) {
+                val scene = LocalContainerTransformScene.current
+                val fromCard = scene != null
+                val preparation = LocalPreparedMemoDetail.current.takeIf { fromCard }
+                val model = LocalMemos.current
+                val scope = rememberCoroutineScope()
+                var opening by remember { mutableStateOf<Job?>(null) }
                 listPane { identifier ->
                     focus.clearFocus()
-                    rootNav.navigate("${RouteName.MEMO_DETAIL}?memoId=${Uri.encode(identifier)}") { launchSingleTop = true }
+                    opening?.cancel()
+                    val route = "${RouteName.MEMO_DETAIL}?memoId=${Uri.encode(identifier)}&fromCard=$fromCard"
+                    val memo = if (scene != null && preparation != null) {
+                        model.memos.firstOrNull { it.identifier == identifier && it.accountKey == account?.accountKey() }
+                    } else null
+                    if (scene == null || preparation == null || memo == null) {
+                        rootNav.navigate(route) { launchSingleTop = true }
+                    } else {
+                        val sourceEntry = rootNav.currentBackStackEntry
+                        opening = scope.launch {
+                            val prepared = preparation.value?.takeIf { it.source == memo.content }
+                                ?: withContext(Dispatchers.Default) { PreparedMemoDetail(memo.content) }
+                            if (rootNav.currentBackStackEntry !== sourceEntry) return@launch
+                            // Finish the feed fade before its nested host loses the visible entry.
+                            scene.openFrom(MemoCardTransformKey(memo.accountKey, memo.identifier)) {
+                                if (rootNav.currentBackStackEntry !== sourceEntry) return@openFrom false
+                                preparation.value = prepared
+                                rootNav.navigate(route) { launchSingleTop = true }
+                                true
+                            }
+                        }
+                    }
                 }
             } else {
-                MemoListDetailLayout(
-                    listPane = listPane,
-                    detailPane = { identifier, onBack -> MemoDetailContent(identifier, onBack) },
-                )
+                CompositionLocalProvider(LocalContainerTransformScene provides null) {
+                    MemoListDetailLayout(
+                        listPane = listPane,
+                        detailPane = { identifier, onBack -> MemoDetailContent(identifier, onBack) },
+                    )
+                }
             }
         }
     }

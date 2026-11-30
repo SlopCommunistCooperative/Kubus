@@ -3,20 +3,17 @@ package io.github.slopcommunistcooperative.meowmos.ui.page.resource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -24,15 +21,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -41,7 +35,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -55,11 +48,13 @@ import io.github.slopcommunistcooperative.meowmos.ui.component.Attachment
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusEmptyState
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusFilterChip
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusIconButton
-import io.github.slopcommunistcooperative.meowmos.ui.component.KubusMark
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusPageFilterRail
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusPageTopBar
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSegments
 import io.github.slopcommunistcooperative.meowmos.ui.component.MemoImage
 import io.github.slopcommunistcooperative.meowmos.ui.component.isFamilyMemo
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
 import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
@@ -74,7 +69,6 @@ private enum class GalleryFilter(val label: Int) {
 
 private val ResourceEntity.isImage get() = mimeType?.startsWith("image/") == true
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ResourceListPage(
     navController: NavHostController,
@@ -123,13 +117,8 @@ fun ResourceListPage(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        KubusMark()
-                        Text(stringResource(R.string.kubus_gallery), style = MaterialTheme.typography.headlineMedium)
-                    }
-                },
+            KubusPageTopBar(
+                title = R.string.kubus_gallery,
                 navigationIcon = {
                     if (showBackButton) {
                         ActionIconButton(
@@ -146,7 +135,6 @@ fun ResourceListPage(
                             searching = !searching
                             if (!searching) query = ""
                         },
-                        modifier = Modifier.padding(end = 12.dp),
                     ) {
                         Icon(
                             ImageVector.vectorResource(if (searching) R.drawable.symbol_close else R.drawable.symbol_search),
@@ -154,7 +142,6 @@ fun ResourceListPage(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
             )
         },
     ) { innerPadding ->
@@ -164,7 +151,7 @@ fun ResourceListPage(
                     value = query,
                     onValueChange = { query = it },
                     placeholder = { Text(stringResource(R.string.kubus_search_media)) },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = KubusSpacing.PageInset).padding(top = KubusSpacing.Sm),
                     singleLine = true,
                     shape = MaterialTheme.shapes.medium,
                     colors = TextFieldDefaults.colors(
@@ -183,13 +170,10 @@ fun ResourceListPage(
                         family = it == 0
                         selectedTag = null
                     },
-                    modifier = Modifier.padding(horizontal = 16.dp).padding(top = 8.dp),
+                    modifier = Modifier.padding(horizontal = KubusSpacing.PageInset).padding(top = KubusSpacing.Sm),
                 )
             }
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            KubusPageFilterRail {
                 items(GalleryFilter.entries, key = { it.name }) { filter ->
                     KubusFilterChip(stringResource(filter.label), selectedMedia == filter, {
                         selectedMedia = filter
@@ -204,19 +188,26 @@ fun ResourceListPage(
                 KubusEmptyState(
                     icon = ImageVector.vectorResource(R.drawable.symbol_photo_library),
                     title = stringResource(R.string.no_resources),
+                    modifier = Modifier.padding(top = KubusSpacing.Sm),
                 )
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(
+                        start = KubusSpacing.PageInset,
+                        end = KubusSpacing.PageInset,
+                        top = KubusSpacing.Sm,
+                        bottom = KubusSpacing.Lg,
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(KubusSpacing.Md),
+                    verticalArrangement = Arrangement.spacedBy(KubusSpacing.Lg),
                 ) {
                     item(key = "gallery-summary", span = { GridItemSpan(maxLineSpan) }) {
                         val count = images.size + files.size
                         Text(
                             pluralStringResource(R.plurals.kubus_attachment_count, count, count).uppercase(Locale.ROOT),
-                            Modifier.fillMaxWidth().background(scheme.surfaceContainerLow).padding(horizontal = 12.dp, vertical = 8.dp),
+                            Modifier.fillMaxWidth().background(scheme.surfaceContainerLow)
+                                .padding(horizontal = KubusSpacing.Md, vertical = KubusSpacing.Sm),
                             style = MaterialTheme.typography.labelSmall,
                             color = scheme.onSurfaceVariant,
                         )
@@ -226,7 +217,7 @@ fun ResourceListPage(
                             color = MaterialTheme.colorScheme.surfaceContainerLowest,
                             shape = KubusCardShape,
                         ) {
-                            Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(Modifier.padding(KubusSpacing.Sm), verticalArrangement = Arrangement.spacedBy(KubusSpacing.Xs)) {
                                 MemoImage(
                                     url = resource.localUri ?: resource.uri,
                                     resourceIdentifier = resource.identifier,
@@ -235,7 +226,7 @@ fun ResourceListPage(
                                 )
                                 Text(
                                     resource.filename,
-                                    Modifier.padding(horizontal = 4.dp),
+                                    Modifier.padding(horizontal = KubusSpacing.Xs),
                                     style = MaterialTheme.typography.titleSmall,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -243,7 +234,7 @@ fun ResourceListPage(
                                 val metadata = galleryMetadata(resource, owner, memoTags)
                                 if (metadata.isNotEmpty()) Text(
                                     metadata,
-                                    Modifier.padding(horizontal = 4.dp),
+                                    Modifier.padding(horizontal = KubusSpacing.Xs),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = scheme.onSurfaceVariant,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis,

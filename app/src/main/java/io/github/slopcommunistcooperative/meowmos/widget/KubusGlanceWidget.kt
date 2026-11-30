@@ -318,7 +318,7 @@ class KubusGlanceWidget : GlanceAppWidget() {
                     if (memo.pinned) {
                         Spacer(modifier = GlanceModifier.width(4.dp))
                         Image(
-                            provider = ImageProvider(R.drawable.symbol_push_pin),
+                            provider = ImageProvider(R.drawable.symbol_push_pin_fill1),
                             contentDescription = context.getString(R.string.widget_pinned),
                             modifier = GlanceModifier.size(14.dp),
                             colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant)

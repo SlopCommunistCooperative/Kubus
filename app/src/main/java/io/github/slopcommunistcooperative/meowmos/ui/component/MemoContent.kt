@@ -16,6 +16,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -40,6 +42,27 @@ import java.net.URLEncoder
 import kotlin.math.ceil
 import java.util.Locale
 import org.intellij.markdown.MarkdownElementTypes
+import com.mikepenz.markdown.model.parseMarkdown as parseRenderedMarkdown
+
+internal class PreparedMemoDetail(val source: String) {
+    val tags = extractCustomTags(source)
+    val text = withoutTrailingTagParagraph(source, tags)
+    val body: String
+    val bodyOffset: Int
+    val title: String
+
+    init {
+        val (heading, bodyText) = splitMemoTitle(text)
+        body = bodyText
+        bodyOffset = text.length - bodyText.length
+        title = if (heading.isEmpty()) "" else text.substring(0, bodyOffset - 2)
+    }
+
+    val titleState = title.takeIf(String::isNotEmpty)?.let { parseRenderedMarkdown(it) }
+    val bodyState = body.takeIf(String::isNotBlank)?.let { parseRenderedMarkdown(it) }
+}
+
+internal val LocalPreparedMemoDetail = compositionLocalOf<MutableState<PreparedMemoDetail?>?> { null }
 
 @Composable
 fun MemoContent(
@@ -53,11 +76,12 @@ fun MemoContent(
     displayedTags: Set<String> = emptySet(),
 ) {
     val rootNavController = LocalRootNavController.current
-    val tags = remember(memo.content, detail, displayedTags) {
+    val prepared = if (detail) LocalPreparedMemoDetail.current?.value?.takeIf { it.source == memo.content } else null
+    val tags = prepared?.tags ?: remember(memo.content, detail, displayedTags) {
         if (detail) extractCustomTags(memo.content) else displayedTags
     }
     val (text, previewed) = remember(memo.content, previewMode, tags) {
-        val body = withoutTrailingTagParagraph(memo.content, tags)
+        val body = prepared?.text ?: withoutTrailingTagParagraph(memo.content, tags)
         if (previewMode) extractPreviewContent(markdownText = body)
         else body to false
     }
@@ -70,17 +94,20 @@ fun MemoContent(
         }
     }
 
-    val (title, body) = remember(text, detail) { if (detail) splitMemoTitle(text) else "" to text }
-    val bodyOffset = text.length - body.length
+    val split = if (detail && prepared == null) remember(text) { splitMemoTitle(text) } else null
+    val body = prepared?.body ?: split?.second ?: text
+    val bodyOffset = prepared?.bodyOffset ?: text.length - body.length
+    val title = prepared?.title ?: if (split?.first.isNullOrEmpty()) "" else text.substring(0, bodyOffset - 2)
     val imageBaseUrl = LocalUserState.current.host
     Column(
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = if (detail) 16.dp else 8.dp),
         verticalArrangement = Arrangement.spacedBy(if (detail) 12.dp else 8.dp),
     ) {
         if (title.isNotEmpty()) Markdown(
-            text.substring(0, bodyOffset - 2),
+            title,
             imageBaseUrl = imageBaseUrl,
             selectable = selectable,
+            preparedState = prepared?.titleState,
             onTagClick = handleTagClick,
         )
         if (detail && tags.isNotEmpty()) FlowRow(
@@ -107,6 +134,7 @@ fun MemoContent(
             },
             selectable = selectable,
             compact = previewMode,
+            preparedState = prepared?.bodyState,
             onTagClick = handleTagClick,
         )
 

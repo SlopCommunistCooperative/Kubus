@@ -29,7 +29,6 @@ abstract class RemoteRepository {
 
     abstract suspend fun listMemos(): ApiResponse<List<Memo>>
     abstract suspend fun listArchivedMemos(): ApiResponse<List<Memo>>
-    abstract suspend fun listWorkspaceMemos(pageSize: Int, pageToken: String?): ApiResponse<Pair<List<Memo>, String?>>
 
     abstract suspend fun createMemo(
         content: String,

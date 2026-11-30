@@ -45,7 +45,6 @@ import io.github.slopcommunistcooperative.meowmos.data.model.MemoRepresentable
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
 import io.github.slopcommunistcooperative.meowmos.ui.component.ActionIconButton
 import io.github.slopcommunistcooperative.meowmos.ui.component.LocalKubusDiscussionActivity
-import io.github.slopcommunistcooperative.meowmos.ui.component.KubusMemoTimestamp
 import io.github.slopcommunistcooperative.meowmos.ui.component.MemoContent
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
@@ -68,7 +67,8 @@ internal fun MemoComments(
     onViewAll: (() -> Unit)? = null,
     showNewReply: Boolean = false,
     onCloseNewReply: (() -> Unit)? = null,
-    timestamp: String? = null,
+    previewModifier: Modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+    modifier: Modifier = Modifier,
 ) {
     val userState = LocalUserState.current
     val account by userState.currentAccount.collectAsStateWithLifecycle()
@@ -121,15 +121,14 @@ internal fun MemoComments(
             it.creator != null && it.creator.identifier != ownId && it.date.toEpochMilli() > seen
         } else 0
 
-        Column(Modifier.fillMaxWidth().padding(top = if (preview) 4.dp else 16.dp)) {
+        Column(modifier.padding(top = if (preview) 0.dp else 16.dp)) {
             if (preview) {
                 val scheme = MaterialTheme.colorScheme
                 Row(
-                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                    previewModifier,
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (timestamp != null) KubusMemoTimestamp(timestamp, Modifier.weight(1f))
                     val replyLabel = stringResource(R.string.memo_comment_reply)
                     if (comments.isNotEmpty()) {
                         val commentCount = pluralStringResource(R.plurals.kubus_comment_count, comments.size, comments.size)
