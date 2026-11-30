@@ -1,6 +1,5 @@
 package io.github.slopcommunistcooperative.meowmos.ui.component
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,12 +22,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 
 enum class WayfindingTone {
-    /** High-visibility signal yellow/ink pill reserved for pinned status & posting destination. */
+    /** Cobalt wayfinding marker for pinned status and destinations. */
     Signal,
-    /** Inverted architectural charcoal/ivory pill for authors & key status markers. */
+    /** Inverted charcoal/ivory for authors and key status markers. */
     Beacon,
     /** Quiet tonal chip for secondary metadata. */
     Muted,
@@ -48,7 +48,7 @@ fun WayfindingBadge(
     tone: WayfindingTone = WayfindingTone.Signal,
 ) {
     val (containerColor, contentColor) = when (tone) {
-        WayfindingTone.Signal -> KubusTheme.colors.wayfindingContainer to KubusTheme.colors.onWayfindingContainer
+        WayfindingTone.Signal -> KubusCobalt to Color.White
         WayfindingTone.Beacon -> KubusTheme.colors.beaconContainer to KubusTheme.colors.onBeaconContainer
         WayfindingTone.Muted -> MaterialTheme.colorScheme.surfaceContainerHigh to MaterialTheme.colorScheme.onSurfaceVariant
         WayfindingTone.Alert -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
@@ -57,7 +57,6 @@ fun WayfindingBadge(
         modifier = modifier,
         color = containerColor,
         contentColor = contentColor,
-        shape = MaterialTheme.shapes.extraSmall,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
@@ -121,7 +120,6 @@ fun KubusEmptyState(
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainer,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            shape = MaterialTheme.shapes.large,
         ) {
             Icon(
                 imageVector = icon,
@@ -160,14 +158,4 @@ fun kubusCardColors(
 ): CardColors = CardDefaults.cardColors(
     containerColor = containerColor,
     contentColor = MaterialTheme.colorScheme.onSurface,
-)
-
-@Composable
-fun kubusCardBorder(pinned: Boolean = false): BorderStroke = BorderStroke(
-    width = if (pinned) 1.5.dp else 1.dp,
-    color = if (pinned) {
-        KubusTheme.colors.pinnedBorder
-    } else {
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
-    },
 )

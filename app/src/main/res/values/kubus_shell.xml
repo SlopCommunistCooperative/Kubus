@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kubus_gallery">Gallery</string>
+    <string name="kubus_family_space">Family Space</string>
+    <string name="kubus_personal">Personal</string>
+</resources>

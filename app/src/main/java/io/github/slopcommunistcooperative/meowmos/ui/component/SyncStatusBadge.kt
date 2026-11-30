@@ -1,12 +1,13 @@
 package io.github.slopcommunistcooperative.meowmos.ui.component
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -43,7 +44,16 @@ fun SyncStatusBadge(
             BadgedBox(
                 badge = {
                     if (unsyncedCount > 0) {
-                        Badge { Text(if (unsyncedCount > 99) "99+" else unsyncedCount.toString()) }
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ) {
+                            Text(
+                                if (unsyncedCount > 99) "99+" else unsyncedCount.toString(),
+                                Modifier.padding(horizontal = 3.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
                     }
                 },
             ) {

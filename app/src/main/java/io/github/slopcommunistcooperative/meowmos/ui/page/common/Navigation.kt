@@ -45,6 +45,11 @@ fun Navigation(dynamicColor: Boolean) {
     val userStateViewModel = LocalUserState.current
     val memosViewModel = LocalMemos.current
     val context = LocalContext.current
+    val discussion = remember(context) {
+        io.github.slopcommunistcooperative.meowmos.ui.component.KubusDiscussionActivity(
+            context.getSharedPreferences("kubus_discussion_ui", android.content.Context.MODE_PRIVATE),
+        )
+    }
     val requestLocalNetworkPermission = rememberLocalNetworkPermissionRequest()
 
     val currentHost = userStateViewModel.host
@@ -63,14 +68,17 @@ fun Navigation(dynamicColor: Boolean) {
     }
     var shareContent by remember { mutableStateOf<ShareContent?>(null) }
 
-    CompositionLocalProvider(LocalRootNavController provides navController) {
+    CompositionLocalProvider(
+        LocalRootNavController provides navController,
+        io.github.slopcommunistcooperative.meowmos.ui.component.LocalKubusDiscussionActivity provides discussion,
+    ) {
         KubusTheme(dynamicColor = dynamicColor) {
             MemosNavHost(
                 navController = navController,
                 startDestination = RouteName.MEMOS,
             ) {
                 composable(RouteName.MEMOS) {
-                    MemosPage()
+                    KubusTheme { MemosPage() }
                 }
 
                 composable(RouteName.SETTINGS) {
@@ -86,20 +94,20 @@ fun Navigation(dynamicColor: Boolean) {
                 }
 
                 composable(RouteName.INPUT) {
-                    MemoInputPage()
+                    KubusTheme { MemoInputPage() }
                 }
 
                 composable(RouteName.SHARE) {
-                    MemoInputPage(shareContent = shareContent)
+                    KubusTheme { MemoInputPage(shareContent = shareContent) }
                 }
 
                 composable("${RouteName.EDIT}?memoId={id}"
                 ) { entry ->
-                    MemoInputPage(memoIdentifier = entry.arguments?.getString("id"))
+                    KubusTheme { MemoInputPage(memoIdentifier = entry.arguments?.getString("id")) }
                 }
 
                 composable(RouteName.RESOURCE) {
-                    ResourceListPage(navController = navController)
+                    KubusTheme { ResourceListPage(navController = navController) }
                 }
 
                 composable(RouteName.ARCHIVED) {
@@ -114,18 +122,20 @@ fun Navigation(dynamicColor: Boolean) {
                 }
 
                 composable(RouteName.SEARCH) {
-                    SearchPage(navController = navController)
+                    KubusTheme { SearchPage(navController = navController) }
                 }
 
                 composable("${RouteName.TAG}/{tag}") { entry ->
                     val tag = entry.arguments?.getString("tag")?.let(Uri::decode) ?: ""
-                    TagMemoPage(tag = tag, navController = navController)
+                    KubusTheme { TagMemoPage(tag = tag, navController = navController) }
                 }
 
                 composable("${RouteName.MEMO_DETAIL}?memoId={memoId}") { entry ->
                     val memoId = entry.arguments?.getString("memoId")
                     if (memoId != null) {
-                        MemoDetailPage(navController = navController, memoIdentifier = Uri.decode(memoId))
+                        KubusTheme {
+                            MemoDetailPage(navController = navController, memoIdentifier = Uri.decode(memoId))
+                        }
                     }
                 }
             }

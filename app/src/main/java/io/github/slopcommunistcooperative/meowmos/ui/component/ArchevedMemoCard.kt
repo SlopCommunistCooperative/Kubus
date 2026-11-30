@@ -39,7 +39,6 @@ fun ArchivedMemoCard(
             .fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         colors = kubusCardColors(),
-        border = kubusCardBorder(),
     ) {
         Column {
             Row(

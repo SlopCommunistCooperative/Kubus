@@ -2,15 +2,11 @@ package io.github.slopcommunistcooperative.meowmos.ui.component
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -18,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.ext.string
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusMono
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
 import java.time.LocalDate
@@ -40,7 +37,6 @@ fun Stats() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min)
             .padding(horizontal = 8.dp, vertical = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -50,18 +46,10 @@ fun Stats() {
             label = R.string.memo.string,
             modifier = Modifier.weight(1f),
         )
-        VerticalDivider(
-            modifier = Modifier.fillMaxHeight().padding(vertical = 6.dp),
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-        )
         StatColumn(
             value = memosViewModel.tags.count().toString(),
             label = R.string.tag.string,
             modifier = Modifier.weight(1f),
-        )
-        VerticalDivider(
-            modifier = Modifier.fillMaxHeight().padding(vertical = 6.dp),
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
         )
         StatColumn(
             value = days.toString(),
@@ -84,7 +72,7 @@ private fun StatColumn(
     ) {
         Text(
             text = value,
-            style = MaterialTheme.typography.displaySmall,
+            style = MaterialTheme.typography.displaySmall.copy(fontFamily = KubusMono),
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(

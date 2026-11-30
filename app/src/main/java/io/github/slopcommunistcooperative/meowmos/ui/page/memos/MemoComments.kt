@@ -1,25 +1,22 @@
 package io.github.slopcommunistcooperative.meowmos.ui.page.memos
 
 import android.text.format.DateUtils
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,20 +24,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.skydoves.sandwich.ApiResponse
@@ -49,19 +43,17 @@ import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.data.model.Memo
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoRepresentable
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
-import io.github.slopcommunistcooperative.meowmos.data.model.UserSettings
-import io.github.slopcommunistcooperative.meowmos.data.model.commentVisibilityFor
-import io.github.slopcommunistcooperative.meowmos.ext.titleResource
 import io.github.slopcommunistcooperative.meowmos.ui.component.ActionIconButton
+import io.github.slopcommunistcooperative.meowmos.ui.component.LocalKubusDiscussionActivity
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusMemoTimestamp
 import io.github.slopcommunistcooperative.meowmos.ui.component.MemoContent
-import io.github.slopcommunistcooperative.meowmos.ui.page.memoinput.EditorSendButton
-import io.github.slopcommunistcooperative.meowmos.ui.page.memoinput.MemoEditorTextField
-import io.github.slopcommunistcooperative.meowmos.ui.page.memoinput.MemoVisibilityPicker
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusPillShape
 import io.github.slopcommunistcooperative.meowmos.viewmodel.COMMENT_PREVIEW_SIZE
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
+import java.util.Locale
 
 private const val THREAD_PAGE_SIZE = 20
 
@@ -74,26 +66,37 @@ internal fun MemoComments(
     accountKey: String,
     space: String?,
     onViewAll: (() -> Unit)? = null,
+    showNewReply: Boolean = false,
+    onCloseNewReply: (() -> Unit)? = null,
+    timestamp: String? = null,
 ) {
-    val account by LocalUserState.current.currentAccount.collectAsStateWithLifecycle()
+    val userState = LocalUserState.current
+    val account by userState.currentAccount.collectAsStateWithLifecycle()
     val parent = memo.remoteId ?: return
     if (account == null || account is Account.Local || account?.accountKey() != accountKey) return
 
     key(accountKey, parent) {
         val viewModel = LocalMemos.current
+        val discussion = LocalKubusDiscussionActivity.current
+        val refreshMutation = discussion?.revision(accountKey, parent) ?: 0
+        val ownId = userState.currentUser?.identifier
+        val family = !space.isNullOrBlank() || memo.visibility == MemoVisibility.PROTECTED ||
+            memo.visibility == MemoVisibility.SPACE
         val revision = viewModel.commentRevision(accountKey, parent)
         val preview = onViewAll != null
         val refresh = if (preview) viewModel.commentPreviews.generation else 0
         val pageSize = if (preview) COMMENT_PREVIEW_SIZE else THREAD_PAGE_SIZE
-        var request by remember(revision, refresh, pageSize) { mutableStateOf(CommentPageRequest()) }
-        var response by remember(revision, refresh, pageSize, request) {
+        var request by remember(revision, refresh, refreshMutation, pageSize) { mutableStateOf(CommentPageRequest()) }
+        var response by remember(revision, refresh, refreshMutation, pageSize, request) {
             mutableStateOf<ApiResponse<Pair<List<Memo>, String?>>?>(null)
         }
         var comments by remember {
             mutableStateOf(if (preview) viewModel.commentPreviews.peek(accountKey, parent) else emptyList())
         }
-        var editing by rememberSaveable { mutableStateOf(false) }
-        LaunchedEffect(revision, refresh, pageSize, request) {
+        var firstOpenUnread by remember { mutableStateOf<Int?>(null) }
+        var replying by rememberSaveable { mutableStateOf(false) }
+        var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+        LaunchedEffect(revision, refresh, refreshMutation, pageSize, request) {
             val result = if (preview) {
                 viewModel.commentPreviews.load(accountKey, parent)
             } else {
@@ -101,33 +104,63 @@ internal fun MemoComments(
             }
             if (result is ApiResponse.Success) {
                 comments = if (request.token == null) result.data.first else comments + result.data.first
+                if (family) discussion?.observePeople(accountKey, result.data.first)
+                if (!preview) {
+                    val seen = discussion?.seenThrough(accountKey, parent) ?: Long.MAX_VALUE
+                    if (firstOpenUnread == null) firstOpenUnread = result.data.first.count {
+                        ownId != null && it.creator != null && it.creator.identifier != ownId && it.date.toEpochMilli() > seen
+                    }
+                    discussion?.markSeen(accountKey, parent, result.data.first)
+                }
             }
             response = result
         }
         val nextPage = (response as? ApiResponse.Success)?.data?.second
+        val seen = discussion?.seenThrough(accountKey, parent) ?: Long.MAX_VALUE
+        val unread = if (preview && ownId != null) comments.count {
+            it.creator != null && it.creator.identifier != ownId && it.date.toEpochMilli() > seen
+        } else 0
 
         Column(Modifier.fillMaxWidth().padding(top = if (preview) 4.dp else 16.dp)) {
             if (preview) {
-                comments.take(COMMENT_PREVIEW_SIZE).forEach { comment -> CommentPreview(comment) }
-                FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                    if (!memo.archived && !editing) {
-                        TextButton(
-                            onClick = { editing = true },
-                            shapes = ButtonDefaults.shapes(),
-                            contentPadding = PaddingValues(horizontal = 8.dp),
-                        ) {
-                            Icon(
-                                ImageVector.vectorResource(R.drawable.symbol_chat_bubble),
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.memo_comment_reply))
-                        }
-                    }
+                val scheme = MaterialTheme.colorScheme
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (timestamp != null) KubusMemoTimestamp(timestamp, Modifier.weight(1f))
+                    val replyLabel = stringResource(R.string.memo_comment_reply)
                     if (comments.isNotEmpty()) {
-                        TextButton(onClick = onViewAll, shapes = ButtonDefaults.shapes()) {
-                            Text(stringResource(R.string.memo_comment_view_all))
+                        val commentCount = pluralStringResource(R.plurals.kubus_comment_count, comments.size, comments.size)
+                        val label = when {
+                            unread > 0 -> stringResource(R.string.kubus_unread_count, unread)
+                            nextPage != null -> stringResource(R.string.kubus_more_comments, comments.size)
+                            else -> commentCount
+                        }
+                        Surface(
+                            modifier = Modifier.combinedClickable(
+                                role = Role.Button,
+                                onClick = onViewAll,
+                                onLongClickLabel = replyLabel,
+                                onLongClick = if (memo.archived) null else ({ replying = true }),
+                            ),
+                            shape = KubusPillShape,
+                            color = if (unread > 0) scheme.tertiary else scheme.surfaceContainerLowest,
+                            contentColor = if (unread > 0) scheme.onTertiary else scheme.onSurfaceVariant,
+                        ) {
+                            Row(
+                                Modifier.heightIn(min = 24.dp).padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                if (unread > 0) Icon(ImageVector.vectorResource(R.drawable.symbol_chat_bubble), null, Modifier.size(14.dp))
+                                Text(label, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    } else if (!memo.archived) {
+                        ActionIconButton(replyLabel, { replying = true }) {
+                            Icon(ImageVector.vectorResource(R.drawable.symbol_chat_bubble), null, Modifier.size(18.dp))
                         }
                     }
                 }
@@ -138,23 +171,32 @@ internal fun MemoComments(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        stringResource(R.string.memo_comments),
+                        stringResource(if (family) R.string.kubus_family_comments else R.string.memo_comments).uppercase(Locale.ROOT),
                         Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleMediumEmphasized,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (!memo.archived && !editing) {
-                        FilledTonalButton(onClick = { editing = true }, shapes = ButtonDefaults.shapes()) {
-                            Text(stringResource(R.string.memo_comment_write))
+                    firstOpenUnread?.takeIf { it > 0 }?.let { count ->
+                        Surface(color = MaterialTheme.colorScheme.tertiary, contentColor = MaterialTheme.colorScheme.onTertiary) {
+                            Text(
+                                stringResource(R.string.kubus_unread_count, count).uppercase(Locale.ROOT),
+                                Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                            )
                         }
                     }
                 }
             }
-            if (editing && !memo.archived) {
-                CommentComposer(accountKey, parent, memo.visibility, space, onClose = { editing = false })
-            }
             if (!preview) {
                 comments.forEach { comment ->
-                    key(comment.remoteId) { CommentBody(comment) }
+                    key(comment.remoteId) {
+                        CommentBody(
+                            comment,
+                            onEdit = if (ownId != null && comment.creator?.identifier == ownId && !memo.archived) {
+                                { editingId = comment.remoteId }
+                            } else null,
+                        )
+                    }
                 }
                 when {
                     response == null -> Row(
@@ -185,119 +227,69 @@ internal fun MemoComments(
                 }
             }
         }
+        if (!memo.archived && (replying || showNewReply || editingId != null)) {
+            val parentTitle = memo.content.lineSequence().firstOrNull { it.isNotBlank() }
+                ?.trim()?.removePrefix("# ") ?: stringResource(R.string.memo)
+            if (replying || showNewReply) {
+                KubusCommentSheet(accountKey, parent, memo.visibility, space, parentTitle, parentAuthor = userState.currentUser?.name, onClose = {
+                    replying = false
+                    onCloseNewReply?.invoke()
+                })
+            }
+            val editedComment = editingId?.let { id -> comments.firstOrNull { it.remoteId == id } }
+            if (editedComment != null && ownId != null && editedComment.creator?.identifier == ownId) {
+                KubusCommentSheet(
+                    accountKey, parent, memo.visibility, space, parentTitle,
+                    edit = editedComment,
+                    onClose = { editingId = null },
+                )
+            }
+        }
     }
 }
 
-@Composable
-private fun CommentPreview(comment: Memo) {
-    val content = comment.content.lineSequence().firstOrNull { it.isNotBlank() }?.trim()
-        ?: stringResource(R.string.attachment)
-    val author = comment.creator?.name?.takeIf { it.isNotBlank() }
-    Text(
-        if (author == null) content else "$author: $content",
-        Modifier.fillMaxWidth().padding(start = 15.dp, top = 4.dp, end = 15.dp),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
-}
 
 @Composable
-private fun CommentBody(comment: Memo) {
-    HorizontalDivider(
-        modifier = Modifier.padding(horizontal = 16.dp),
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-    )
+private fun CommentBody(comment: Memo, onEdit: (() -> Unit)?) {
     val author = comment.creator?.name?.takeIf { it.isNotBlank() }
     val time = DateUtils.getRelativeTimeSpanString(
         comment.date.toEpochMilli(), System.currentTimeMillis(), DateUtils.SECOND_IN_MILLIS,
+        DateUtils.FORMAT_ABBREV_RELATIVE,
     ).toString()
-    ListItem(
-        trailingContent = author?.let {
-            { Text(time, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        },
+    val authorAccent = ((comment.creator?.identifier?.hashCode() ?: 0) and 1) == 0
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        shape = KubusCardShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
     ) {
-        Text(
-            author ?: time,
-            style = if (author == null) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLargeEmphasized,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-    MemoContent(comment, selectable = true)
-}
-
-@Composable
-private fun CommentComposer(
-    accountKey: String,
-    parent: String,
-    parentVisibility: MemoVisibility,
-    parentSpace: String?,
-    onClose: () -> Unit,
-) {
-    val viewModel = LocalMemos.current
-    val scope = rememberCoroutineScope()
-    val focusRequester = remember { FocusRequester() }
-    val settings by produceState<UserSettings?>(null, accountKey) {
-        value = viewModel.commentSettings(accountKey).first()
-    }
-    var text by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
-    var selected by rememberSaveable { mutableStateOf<MemoVisibility?>(null) }
-    var expanded by remember { mutableStateOf(false) }
-    var posting by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
-    val space = parentSpace?.takeIf { it.isNotEmpty() }
-    val visibility = selected?.takeUnless { it == MemoVisibility.SPACE && space == null }
-        ?: settings?.commentVisibilityFor(parentVisibility, space != null)
-        ?: MemoVisibility.PRIVATE
-    val audience = stringResource(visibility.titleResource)
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
-
-    Column(Modifier.padding(horizontal = 15.dp, vertical = 8.dp)) {
-        MemoEditorTextField(
-            modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp).focusRequester(focusRequester),
-            text = text,
-            onTextChange = { text = it },
-            label = stringResource(R.string.memo_comment_write),
-            enabled = !posting,
-            errorMessage = if (failed) stringResource(R.string.memo_comment_post_failed) else null,
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f)) {
-                MemoVisibilityPicker(
-                    currentVisibility = visibility,
-                    showSpaceVisibility = space != null,
-                    expanded = expanded,
-                    onExpandedChange = { expanded = it },
-                    onVisibilitySelected = {
-                        selected = it
-                        viewModel.rememberCommentVisibility(accountKey, it)
-                    },
-                    enabled = settings != null && !posting,
-                    label = stringResource(R.string.memo_comment_visibility, audience),
-                    showLabel = true,
-                )
-            }
-            ActionIconButton(stringResource(R.string.cancel), onClick = onClose, enabled = !posting) {
-                Icon(ImageVector.vectorResource(R.drawable.symbol_close), contentDescription = null)
-            }
-            EditorSendButton(
-                label = stringResource(R.string.memo_comment_post),
-                enabled = settings != null && text.text.isNotBlank() && !posting,
-                posting = posting,
-                onClick = {
-                    if (!posting) {
-                        posting = true
-                        failed = false
-                        scope.launch {
-                            val result = viewModel.postMemoComment(accountKey, parent, text.text, visibility, space)
-                            posting = false
-                            if (result is ApiResponse.Success) onClose() else failed = true
-                        }
+        Column {
+            Row(
+                Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp).fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (author != null) {
+                    Box(
+                        Modifier.size(24.dp).background(if (authorAccent) KubusCobalt else scheme.inverseSurface),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            author.take(1).uppercase(),
+                            color = if (authorAccent) androidx.compose.ui.graphics.Color.White else scheme.inverseOnSurface,
+                            style = MaterialTheme.typography.labelSmall,
+                        )
                     }
-                },
-            )
+                    Text(author, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text(time, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (onEdit != null) {
+                    ActionIconButton(stringResource(R.string.kubus_edit_comment), onEdit) {
+                        Icon(ImageVector.vectorResource(R.drawable.symbol_edit), contentDescription = null)
+                    }
+                }
+            }
+            MemoContent(comment, selectable = true)
         }
     }
 }

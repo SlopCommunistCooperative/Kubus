@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kubus_write">编辑</string>
+    <string name="kubus_preview">预览</string>
+    <string name="kubus_memo_title">标题</string>
+    <plurals name="kubus_task_count"><item quantity="other">%d 项任务</item></plurals>
+    <string name="kubus_new_comment">新评论</string>
+    <string name="kubus_edit_comment">编辑评论</string>
+    <string name="kubus_save_comment">保存评论</string>
+    <string name="kubus_delete_comment">删除这条评论？</string>
+    <string name="kubus_comment_change_failed">无法修改评论，请重试。</string>
+    <string name="kubus_family_comments">家庭评论</string>
+    <string name="kubus_unread_count">%d 条新评论</string>
+    <plurals name="kubus_comment_count"><item quantity="other">%d 条评论</item></plurals>
+    <string name="kubus_more_comments">%d+ 条评论</string>
+    <string name="kubus_reply_to_family">回复家庭笔记…</string>
+    <string name="kubus_attachments">附件</string>
+    <string name="kubus_post_to_family">发布到家庭空间</string>
+    <string name="kubus_replying_to_title">回复 · %1$s</string>
+    <string name="kubus_on_memo_title">笔记 · %1$s</string>
+    <string name="kubus_markdown_reply_hint">用 Markdown 写回复（**粗体**、`代码`或 - [ ] 任务）…</string>
+    <plurals name="kubus_attachment_count"><item quantity="other">%d 个附件</item></plurals>
+    <string name="kubus_last_memo_sync">上次笔记同步：%1$s</string>
+    <string name="kubus_settings_description">主题、同步与 Markdown 默认设置</string>
+    <string name="kubus_account_description">管理 Memos 账户和访问令牌</string>
+    <string name="kubus_no_family_space">没有可用的家庭空间。笔记仍为私密。</string>
+    <string name="kubus_spaces">空间</string>
+    <string name="kubus_all_media">全部媒体</string>
+    <string name="kubus_images">图片</string>
+    <string name="kubus_files">文件</string>
+    <string name="kubus_search_media">搜索附件</string>
+    <string name="kubus_memos_backend">Memos 服务器</string>
+    <string name="kubus_connected">已连接</string>
+    <string name="kubus_not_connected">未连接</string>
+    <string name="kubus_switch_server">切换服务器</string>
+    <string name="kubus_server_switch_failed">无法连接到所选服务器。</string>
+    <string name="kubus_account_management">账户管理</string>
+    <string name="kubus_family_members">家庭成员</string>
+    <string name="kubus_family_members_scope">显示此设备已加载的家庭讨论中的参与者，不代表服务器成员名单。</string>
+    <string name="kubus_no_family_activity">尚未发现家庭讨论的参与者。</string>
+</resources>

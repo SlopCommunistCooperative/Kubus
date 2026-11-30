@@ -3,20 +3,23 @@ package io.github.slopcommunistcooperative.meowmos.ui.component
 import android.content.Intent
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -27,27 +30,36 @@ import io.github.slopcommunistcooperative.meowmos.ext.string
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavController
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
 import io.github.slopcommunistcooperative.meowmos.ui.media.MediaViewerActivity
+import io.github.slopcommunistcooperative.meowmos.ui.page.memoinput.splitMemoTitle
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusPillShape
+import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
 import io.github.slopcommunistcooperative.meowmos.util.extractPreviewContent
+import io.github.slopcommunistcooperative.meowmos.util.parseMarkdown
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
 import java.net.URLEncoder
 import kotlin.math.ceil
+import java.util.Locale
+import org.intellij.markdown.MarkdownElementTypes
 
 @Composable
 fun MemoContent(
     memo: MemoRepresentable,
     previewMode: Boolean = false,
-    checkboxChange: (checked: Boolean, startOffset: Int, endOffset: Int) -> Unit = { _, _, _ -> },
+    checkboxChange: ((checked: Boolean, startOffset: Int, endOffset: Int) -> Unit)? = null,
     onViewMore: (() -> Unit)? = null,
     selectable: Boolean = false,
-    onTagClick: ((String) -> Unit)? = null
+    onTagClick: ((String) -> Unit)? = null,
+    detail: Boolean = false,
+    displayedTags: Set<String> = emptySet(),
 ) {
     val rootNavController = LocalRootNavController.current
-    val (text, previewed) = remember(memo.content, previewMode) {
-        if (previewMode) {
-            extractPreviewContent(markdownText = memo.content)
-        } else {
-            Pair(memo.content, false)
-        }
+    val tags = remember(memo.content, detail, displayedTags) {
+        if (detail) extractCustomTags(memo.content) else displayedTags
+    }
+    val (text, previewed) = remember(memo.content, previewMode, tags) {
+        val body = withoutTrailingTagParagraph(memo.content, tags)
+        if (previewMode) extractPreviewContent(markdownText = body)
+        else body to false
     }
     val handleTagClick = remember(rootNavController, onTagClick) {
         onTagClick ?: { tag ->
@@ -58,18 +70,54 @@ fun MemoContent(
         }
     }
 
+    val (title, body) = remember(text, detail) { if (detail) splitMemoTitle(text) else "" to text }
+    val bodyOffset = text.length - body.length
+    val imageBaseUrl = LocalUserState.current.host
     Column(
-        modifier = Modifier.padding(start = 15.dp, end = 15.dp, bottom = 10.dp)
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = if (detail) 16.dp else 8.dp),
+        verticalArrangement = Arrangement.spacedBy(if (detail) 12.dp else 8.dp),
     ) {
-        Markdown(
-            text,
-            imageBaseUrl = LocalUserState.current.host,
-            checkboxChange = checkboxChange,
+        if (title.isNotEmpty()) Markdown(
+            text.substring(0, bodyOffset - 2),
+            imageBaseUrl = imageBaseUrl,
             selectable = selectable,
-            onTagClick = handleTagClick
+            onTagClick = handleTagClick,
+        )
+        if (detail && tags.isNotEmpty()) FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            tags.forEachIndexed { index, tag ->
+                val scheme = MaterialTheme.colorScheme
+                Surface(
+                    onClick = { handleTagClick(tag) },
+                    shape = KubusPillShape,
+                    color = if (index == 0) scheme.tertiary else scheme.surfaceContainerLow,
+                    contentColor = if (index == 0) scheme.onTertiary else scheme.onSurface,
+                ) {
+                    Text("#$tag", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+        if (body.isNotBlank()) Markdown(
+            body,
+            imageBaseUrl = imageBaseUrl,
+            checkboxChange = checkboxChange?.let { callback ->
+                { checked, start, end -> callback(checked, bodyOffset + start, bodyOffset + end) }
+            },
+            selectable = selectable,
+            compact = previewMode,
+            onTagClick = handleTagClick,
         )
 
-        MemoResourceContent(memo)
+        if (memo.resources.isNotEmpty()) {
+            if (detail) Text(
+                stringResource(R.string.kubus_attachments).uppercase(Locale.ROOT),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall,
+            )
+            MemoResourceContent(memo, wide = detail)
+        }
         memo.location?.let { MemoLocationRow(it) }
 
         if (previewed && onViewMore != null) {
@@ -85,9 +133,24 @@ fun MemoContent(
     }
 }
 
+private fun withoutTrailingTagParagraph(content: String, tags: Set<String>): String {
+    if (tags.isEmpty()) return content
+    val end = content.indexOfLast { !it.isWhitespace() } + 1
+    val start = content.lastIndexOf('\n', end - 1) + 1
+    if (start == 0 || start >= end || content[start] != '#') return content
+    val words = content.substring(start, end).split(' ', '\t')
+    if (words.any { it.isNotEmpty() && (!it.startsWith('#') || it.drop(1) !in tags) }) return content
+    val lastBlock = parseMarkdown(content).children.lastOrNull { it.endOffset == end }
+    return if (lastBlock?.type == MarkdownElementTypes.PARAGRAPH && lastBlock.startOffset == start) {
+        content.substring(0, start).trimEnd()
+    } else {
+        content
+    }
+}
+
 @Composable
-fun MemoResourceContent(memo: MemoRepresentable) {
-    val cols = 3
+private fun MemoResourceContent(memo: MemoRepresentable, wide: Boolean) {
+    val cols = if (wide) 1 else 3
     val context = LocalContext.current
     val imageList = memo.resources.filter { it.mimeType?.startsWith("image/") == true }
     val imageUrls = remember(imageList) {
@@ -104,9 +167,9 @@ fun MemoResourceContent(memo: MemoRepresentable) {
                             MemoImage(
                                 url = imageList[index].localUri ?: imageList[index].uri,
                                 modifier = Modifier
-                                    .aspectRatio(1f)
-                                    .padding(2.dp)
-                                    .clip(RoundedCornerShape(4.dp)),
+                                    .aspectRatio(if (wide) 2f else 1f)
+                                    .padding(vertical = 2.dp, horizontal = if (wide) 0.dp else 2.dp)
+                                    .clip(if (wide) MaterialTheme.shapes.medium else MaterialTheme.shapes.extraSmall),
                                 resourceIdentifier = (imageList[index] as? ResourceEntity)?.identifier,
                                 onClick = {
                                     context.startActivity(
@@ -126,7 +189,8 @@ fun MemoResourceContent(memo: MemoRepresentable) {
             }
         }
     }
-    memo.resources.filterNot { it.mimeType?.startsWith("image/") == true }.forEach { resource ->
-        Attachment(resource)
+    val files = memo.resources.filterNot { it.mimeType?.startsWith("image/") == true }
+    if (files.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        files.forEach { resource -> Attachment(resource) }
     }
 }

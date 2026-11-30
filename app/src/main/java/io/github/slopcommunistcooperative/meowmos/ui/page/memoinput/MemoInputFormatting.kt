@@ -3,6 +3,13 @@ package io.github.slopcommunistcooperative.meowmos.ui.page.memoinput
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import io.github.slopcommunistcooperative.meowmos.data.constant.LIST_ITEM_SYMBOL_LIST
+import io.github.slopcommunistcooperative.meowmos.util.findCustomTagMatches
+import io.github.slopcommunistcooperative.meowmos.util.findNodeAtPosition
+import io.github.slopcommunistcooperative.meowmos.util.getCustomTagName
+import io.github.slopcommunistcooperative.meowmos.util.isCustomTagSupportedNode
+import io.github.slopcommunistcooperative.meowmos.util.parseMarkdown
+import org.intellij.markdown.ast.ASTNode
+import org.intellij.markdown.flavours.gfm.GFMTokenTypes
 
 internal enum class MarkdownFormat(
     val label: String,
@@ -15,6 +22,10 @@ internal enum class MarkdownFormat(
     H3("H3", "### ", isLinePrefix = true),
     BOLD("B", "**", "**"),
     ITALIC("I", "*", "*"),
+    CHECKLIST("Checklist", ""),
+    CODE("Code", "`", "`"),
+    QUOTE("Quote", "> ", isLinePrefix = true),
+    TABLE("Table", ""),
     STRIKETHROUGH("S", "~~", "~~"),
     BULLET("•", "- ", isLinePrefix = true),
     NUMBERED("1.", "1. ", isLinePrefix = true)
@@ -81,6 +92,14 @@ internal fun handleEnterInText(text: TextFieldValue): TextFieldValue? {
 }
 
 internal fun applyMarkdownFormatToText(text: TextFieldValue, format: MarkdownFormat): TextFieldValue {
+    if (format == MarkdownFormat.CHECKLIST) return toggleTodoItemInText(text)
+    if (format == MarkdownFormat.TABLE) {
+        val cursor = text.selection.max
+        val lineEnd = text.text.indexOf('\n', cursor).let { if (it == -1) text.text.length else it }
+        val insert = if (lineEnd == 0) "" else "\n\n"
+        val table = "$insert| Column 1 | Column 2 |\n| --- | --- |\n|  |  |\n\n"
+        return replaceSelection(text.copy(selection = TextRange(lineEnd)), table)
+    }
     if (format.isLinePrefix) {
         val contentBefore = text.text.substring(0, text.selection.min)
         val lastLineBreak = contentBefore.indexOfLast { it == '\n' }
@@ -146,3 +165,44 @@ internal fun replaceSelection(text: TextFieldValue, replacement: String): TextFi
     val updated = text.text.replaceRange(start, end, replacement)
     return text.copy(updated, TextRange(start + replacement.length))
 }
+
+internal fun splitMemoTitle(content: String): Pair<String, String> {
+    val end = content.indexOf('\n')
+    return if (content.startsWith("# ") && end > 2 &&
+        content.getOrNull(end + 1) == '\n' && content[end - 1] != '\r'
+    ) {
+        content.substring(2, end) to content.substring(end + 2)
+    } else {
+        "" to content
+    }
+}
+
+internal fun toggleEditorTag(text: TextFieldValue, tag: String, selected: Boolean): TextFieldValue {
+    if (!selected) {
+        val space = if (text.text.isBlank()) "" else "\n\n"
+        val updated = text.text + space + "#$tag"
+        return TextFieldValue(updated, TextRange(updated.length))
+    }
+    val parsed = parseMarkdown(text.text)
+    val matches = parsed.editorTags(text.text).filter { getCustomTagName(it) == tag }.toList()
+    val updated = StringBuilder(text.text)
+    for (match in matches.asReversed()) updated.delete(match.range.first, match.range.last + 1)
+    return TextFieldValue(updated.toString(), TextRange(text.selection.end.coerceAtMost(updated.length)))
+}
+
+internal data class EditorMetadata(val tags: Set<String>, val tasks: Int)
+
+internal fun editorMetadata(content: String): EditorMetadata {
+    val parsed = parseMarkdown(content)
+    return EditorMetadata(
+        tags = parsed.editorTags(content).mapTo(HashSet(), ::getCustomTagName),
+        tasks = parsed.countTasks(),
+    )
+}
+
+private fun ASTNode.editorTags(content: String) = findCustomTagMatches(content).filter {
+    findNodeAtPosition(it.range.first)?.let(::isCustomTagSupportedNode) == true
+}
+
+private fun ASTNode.countTasks(): Int =
+    if (type == GFMTokenTypes.CHECK_BOX) 1 else children.sumOf { it.countTasks() }

@@ -5,12 +5,19 @@ import android.content.Context
 import android.content.Intent
 import android.webkit.MimeTypeMap
 import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,10 +25,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import androidx.core.net.toUri
 import com.skydoves.sandwich.ApiResponse
@@ -33,6 +44,8 @@ import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.ResourceEntity
 import io.github.slopcommunistcooperative.meowmos.data.model.ResourceRepresentable
 import io.github.slopcommunistcooperative.meowmos.ext.string
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
 import okhttp3.OkHttpClient
@@ -43,7 +56,9 @@ import java.io.File
 @Composable
 fun Attachment(
     resource: ResourceRepresentable,
-    onRemove: (() -> Unit)? = null
+    onRemove: (() -> Unit)? = null,
+    gallery: Boolean = false,
+    supportingText: String? = null,
 ) {
     val context = LocalContext.current
     val memosViewModel = LocalMemos.current
@@ -98,24 +113,47 @@ fun Attachment(
         }
     }
 
-    AssistChip(
-        enabled = !opening,
+    Surface(
         onClick = {
-            if (onRemove == null) {
-                openAttachment()
-            } else {
-                menuExpanded = true
-            }
+            if (onRemove == null) openAttachment() else menuExpanded = true
         },
-        label = { Text(resource.filename) },
-        leadingIcon = {
-            Icon(
-                ImageVector.vectorResource(R.drawable.symbol_attachment),
-                contentDescription = R.string.attachment.string,
-                Modifier.size(AssistChipDefaults.IconSize)
+        enabled = !opening,
+        shape = if (gallery) KubusCardShape else MaterialTheme.shapes.medium,
+        color = if (gallery) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(shape = MaterialTheme.shapes.medium, color = KubusCobalt, contentColor = Color.White) {
+                Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        ImageVector.vectorResource(R.drawable.symbol_attachment),
+                        contentDescription = null,
+                        Modifier.size(20.dp),
+                    )
+                }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    resource.filename, style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+                if (!supportingText.isNullOrBlank()) Text(
+                    supportingText, style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (onRemove != null) Icon(
+                ImageVector.vectorResource(R.drawable.symbol_more_vert),
+                contentDescription = null,
+                Modifier.size(20.dp),
             )
         }
-    )
+    }
 
     if (onRemove != null) {
         DropdownMenu(

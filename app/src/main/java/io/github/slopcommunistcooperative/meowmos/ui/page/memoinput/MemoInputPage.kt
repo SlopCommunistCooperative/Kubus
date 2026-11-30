@@ -8,12 +8,38 @@ import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.TakePicture
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,6 +50,17 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -48,6 +85,13 @@ import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
 import io.github.slopcommunistcooperative.meowmos.data.model.ShareContent
 import io.github.slopcommunistcooperative.meowmos.ext.popBackStackIfLifecycleIsResumed
 import io.github.slopcommunistcooperative.meowmos.ext.suspendOnErrorMessage
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusFilterChip
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSegment
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSegmentTrack
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSegments
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusPillShape
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavController
 import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
@@ -81,8 +125,19 @@ fun MemoInputPage(
     var autosaveDirty by remember { mutableStateOf(false) }
     var exiting by remember { mutableStateOf(false) }
     var initialContent by remember { mutableStateOf(memo?.content ?: "") }
+    val initialDraft = remember { splitMemoTitle(initialContent) }
+    var title by rememberSaveable { mutableStateOf(initialDraft.first) }
+    var preview by rememberSaveable { mutableStateOf(false) }
+    var pinOverride by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val focusManager = LocalFocusManager.current
     var text by rememberSaveable(stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(TextFieldValue(memo?.content ?: "", TextRange(memo?.content?.length ?: 0)))
+        mutableStateOf(TextFieldValue(initialDraft.second, TextRange(initialDraft.second.length)))
+    }
+    fun currentContent(): String = if (title.isEmpty()) text.text else "# $title\n\n${text.text}"
+    fun loadContent(content: String) {
+        val (heading, body) = splitMemoTitle(content)
+        title = heading
+        text = TextFieldValue(body, TextRange(body.length))
     }
     var locationState by rememberSaveable(stateSaver = Saver<MemoLocationChange, String>(
         save = { Json.encodeToString(it.value) },
@@ -90,7 +145,13 @@ fun MemoInputPage(
     )) { mutableStateOf(MemoLocationChange(memo?.location)) }
     var showLocationDialog by rememberSaveable { mutableStateOf(false) }
     var visibilityMenuExpanded by remember { mutableStateOf(false) }
-    var tagMenuExpanded by remember { mutableStateOf(false) }
+    val pinned = pinOverride ?: baseline?.pinned ?: false
+    val hasPendingPin = pinOverride != null && pinned != (baseline?.pinned ?: false)
+    suspend fun savePin(identifier: String) {
+        if (hasPendingPin) {
+            memosViewModel.updateMemoPinned(identifier, pinned).suspendOnErrorMessage { snackbarState.showSnackbar(it) }
+        }
+    }
     var photoImageUri by remember { mutableStateOf<Uri?>(null) }
     var showExitConfirmation by remember { mutableStateOf(false) }
 
@@ -131,7 +192,7 @@ fun MemoInputPage(
     fun isUntouchedExistingMemo(): Boolean {
         val base = baseline ?: return false
         return !autosaveDirty &&
-            text.text == base.content &&
+            currentContent() == base.content &&
             currentVisibility == base.visibility &&
             locationState.value == base.location &&
             currentSpace == base.space?.ifEmpty { null } &&
@@ -139,16 +200,19 @@ fun MemoInputPage(
     }
 
     fun submit() = coroutineScope.launch {
-        val tags = extractCustomTags(text.text)
+        val content = currentContent()
+        val tags = extractCustomTags(content)
 
         if (autosaveEnabled && isUntouchedExistingMemo()) {
+            baseline?.let { savePin(it.identifier) }
             exiting = true
             navController.popBackStack()
             return@launch
         }
 
         if (autosaveEnabled) {
-            viewModel.flushAutosave(text.text, currentVisibility, tags.toList(), clearDraftOnCreate = shareContent == null, location = locationState.value, space = spaceForUpdate()).suspendOnSuccess {
+            viewModel.flushAutosave(content, currentVisibility, tags.toList(), clearDraftOnCreate = shareContent == null, location = locationState.value, space = spaceForUpdate()).suspendOnSuccess {
+                savePin(data.identifier)
                 exiting = true
                 memosViewModel.refreshLocalSnapshot()
                 navController.popBackStack()
@@ -159,7 +223,8 @@ fun MemoInputPage(
         }
 
         baseline?.let {
-            viewModel.editMemo(it.identifier, text.text, currentVisibility, tags.toList(), locationState.value, spaceForUpdate()).suspendOnSuccess {
+            viewModel.editMemo(it.identifier, content, currentVisibility, tags.toList(), locationState.value, spaceForUpdate()).suspendOnSuccess {
+                savePin(data.identifier)
                 memosViewModel.refreshLocalSnapshot()
                 navController.popBackStack()
             }.suspendOnErrorMessage { message ->
@@ -168,9 +233,10 @@ fun MemoInputPage(
             return@launch
         }
 
-        viewModel.createMemo(text.text, currentVisibility, tags.toList(), locationState.value, currentSpace).suspendOnSuccess {
+        viewModel.createMemo(content, currentVisibility, tags.toList(), locationState.value, currentSpace).suspendOnSuccess {
+            savePin(data.identifier)
             exiting = true
-            text = TextFieldValue("")
+            loadContent("")
             locationState = MemoLocationChange(null)
             viewModel.updateDraft("")
             memosViewModel.refreshLocalSnapshot()
@@ -187,17 +253,19 @@ fun MemoInputPage(
                 // memo the list has not loaded (e.g. after process death); that memo must not be deleted.
                 val autosaveRow = viewModel.autosaveIdentifier
                 val ownsAutosaveRow = autosaveRow == null || autosaveRow != memoIdentifier
-                if (ownsAutosaveRow && text.text.isEmpty() && viewModel.uploadResources.isEmpty()) {
+                if (ownsAutosaveRow && currentContent().isEmpty() && viewModel.uploadResources.isEmpty()) {
                     viewModel.discardEmptyAutosave()
                 } else if (!isUntouchedExistingMemo()) {
                     viewModel.flushAutosave(
-                        text.text,
+                        currentContent(),
                         currentVisibility,
-                        extractCustomTags(text.text).toList(),
+                        extractCustomTags(currentContent()).toList(),
                         clearDraftOnCreate = shareContent == null,
                         location = locationState.value,
                         space = spaceForUpdate(),
-                    )
+                    ).suspendOnSuccess { savePin(data.identifier) }
+                } else if (baseline != null) {
+                    savePin(requireNotNull(baseline).identifier)
                 }
                 exiting = true
                 memosViewModel.refreshLocalSnapshot()
@@ -205,7 +273,7 @@ fun MemoInputPage(
             }
             return
         }
-        if (text.text != initialContent || locationState.value != baseline?.location ||
+        if (currentContent() != initialContent || hasPendingPin || locationState.value != baseline?.location ||
             currentVisibility != (baseline?.visibility ?: initialVisibility) ||
             (memoIdentifier != null && currentSpace != baseline?.space?.ifEmpty { null }) ||
             viewModel.uploadResources.size != (baseline?.resources?.size ?: 0)
@@ -223,7 +291,7 @@ fun MemoInputPage(
             }
         }
         delay(300)
-        focusRequester.requestFocus()
+        if (!preview) focusRequester.requestFocus()
     }
 
     fun uploadImage(uri: Uri) {
@@ -254,99 +322,203 @@ fun MemoInputPage(
         }
     }
 
+    val canSubmit = initialized && (title.isNotBlank() || text.text.isNotBlank() || viewModel.uploadResources.isNotEmpty())
+    val metadata = remember(text.text) { editorMetadata(text.text) }
+    val tags = memosViewModel.tags
+    val shared = currentSpace != null || currentVisibility != MemoVisibility.PRIVATE
+    val noFamilySpace = stringResource(R.string.kubus_no_family_space)
+    val scheme = MaterialTheme.colorScheme
+    val config = LocalConfiguration.current
+    val ime = WindowInsets.ime
+    val density = LocalDensity.current
+    val typing by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
+    val stackHeader = config.screenWidthDp < 354 || config.fontScale > 1.3f
+    val taskCount = pluralStringResource(R.plurals.kubus_task_count, metadata.tasks, metadata.tasks)
+    val modeSelector: @Composable () -> Unit = {
+        KubusSegments(
+            labels = listOf(stringResource(R.string.kubus_write), stringResource(R.string.kubus_preview)),
+            selectedIndex = if (preview) 1 else 0,
+            onSelect = {
+                preview = it == 1
+                if (preview) focusManager.clearFocus()
+            },
+            compact = true,
+        )
+    }
+
     Scaffold(
         modifier = Modifier.imePadding(),
+        containerColor = scheme.surface,
         topBar = {
             MemoInputTopBar(
                 isEditMode = memoIdentifier != null,
                 initialized = initialized,
-                canSubmit = text.text.isNotEmpty() || viewModel.uploadResources.isNotEmpty(),
                 onClose = { handleExit() },
-                onSubmit = { submit() },
-                destination = {
-                    if (initialized && currentAccount is Account.MemosV1 && (spaces.isNotEmpty() || currentSpace != null)) {
-                        MemoSpacePicker(spaces, currentSpace, rememberedSpace, ::selectSpace)
-                    }
-                }
+                mode = { if (!stackHeader) modeSelector() },
             )
         },
         bottomBar = {
-            MemoInputBottomBar(
-                currentAccount = currentAccount,
-                currentVisibility = currentVisibility,
-                showSpaceVisibility = currentSpace != null,
-                visibilityMenuExpanded = visibilityMenuExpanded,
-                onVisibilityExpandedChange = { visibilityMenuExpanded = it },
-                onVisibilitySelected = { currentVisibility = it },
-                tags = memosViewModel.tags.toList(),
-                tagMenuExpanded = tagMenuExpanded,
-                onTagExpandedChange = { tagMenuExpanded = it },
-                onHashTagClick = {
-                    text = replaceSelection(text, "#")
-                },
-                onTagSelected = { tag ->
-                    text = replaceSelection(text, "#$tag ")
-                },
-                onToggleTodoItem = {
-                    text = toggleTodoItemInText(text)
-                },
-                onPickImage = {
-                    pickImages.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
-                },
-                onPickAttachment = {
-                    pickAttachment.launch(arrayOf("*/*"))
-                },
-                onTakePhoto = {
-                    try {
-                        val uri = KubusFileProvider.getImageUri(navController.context)
-                        photoImageUri = uri
-                        takePhoto.launch(uri)
-                    } catch (e: ActivityNotFoundException) {
-                        coroutineScope.launch {
-                            snackbarState.showSnackbar(e.localizedMessage ?: navController.context.getString(R.string.unable_to_take_picture))
+            Column(Modifier.fillMaxWidth().background(scheme.surfaceContainerLowest).navigationBarsPadding()) {
+                MemoInputBottomBar(
+                    currentAccount = currentAccount,
+                    currentVisibility = currentVisibility,
+                    showSpaceVisibility = currentSpace != null,
+                    visibilityMenuExpanded = visibilityMenuExpanded,
+                    onVisibilityExpandedChange = { visibilityMenuExpanded = it },
+                    onVisibilitySelected = { currentVisibility = it },
+                    preview = preview,
+                    onHashTagClick = { text = replaceSelection(text, "#") },
+                    onPickImage = { pickImages.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+                    onPickAttachment = { pickAttachment.launch(arrayOf("*/*")) },
+                    onTakePhoto = {
+                        try {
+                            val uri = KubusFileProvider.getImageUri(navController.context)
+                            photoImageUri = uri
+                            takePhoto.launch(uri)
+                        } catch (e: ActivityNotFoundException) {
+                            coroutineScope.launch {
+                                snackbarState.showSnackbar(e.localizedMessage ?: navController.context.getString(R.string.unable_to_take_picture))
+                            }
                         }
+                    },
+                    showLocation = initialized && (currentAccount is Account.Local || currentAccount is Account.MemosV1),
+                    onLocationClick = { showLocationDialog = true },
+                    onFormat = { text = applyMarkdownFormatToText(text, it) },
+                    compact = typing,
+                )
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = if (typing) 8.dp else 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FilledTonalButton(
+                        onClick = { pinOverride = !pinned },
+                        shape = KubusPillShape,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = if (pinned) KubusCobalt else scheme.surfaceContainerLow,
+                            contentColor = if (pinned) Color.White else scheme.onSurface,
+                        ),
+                    ) {
+                        Icon(ImageVector.vectorResource(R.drawable.symbol_push_pin), null, Modifier.size(16.dp))
+                        Text(stringResource(if (pinned) R.string.unpin else R.string.pin), Modifier.padding(start = 4.dp))
                     }
-                },
-                showLocation = initialized && (currentAccount is Account.Local || currentAccount is Account.MemosV1),
-                onLocationClick = { showLocationDialog = true },
-                onFormat = { format ->
-                    text = applyMarkdownFormatToText(text, format)
+                    Button(
+                        onClick = { submit() },
+                        enabled = canSubmit,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        shape = KubusPillShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.tertiary,
+                            contentColor = MaterialTheme.colorScheme.onTertiary,
+                        ),
+                    ) {
+                        Icon(ImageVector.vectorResource(if (memoIdentifier == null) R.drawable.symbol_send else R.drawable.symbol_check), null, Modifier.size(18.dp))
+                        val label = when {
+                            memoIdentifier != null -> R.string.save
+                            currentVisibility == MemoVisibility.SPACE || currentVisibility == MemoVisibility.PROTECTED -> R.string.kubus_post_to_family
+                            else -> R.string.post
+                        }
+                        Text(stringResource(label), Modifier.padding(start = 8.dp))
+                    }
                 }
-            )
+            }
         },
         snackbarHost = {
             SnackbarHost(hostState = snackbarState)
         }
     ) { innerPadding ->
-        MemoInputEditor(
-            modifier = Modifier.padding(innerPadding),
-            text = text,
-            onTextChange = { updated ->
-                if (
-                    text.text != updated.text &&
-                    updated.selection.start == updated.selection.end &&
-                    updated.text.length == text.text.length + 1 &&
-                    updated.selection.start > 0 &&
-                    updated.text[updated.selection.start - 1] == '\n'
-                ) {
-                    val handled = handleEnterInText(text)
-                    if (handled != null) {
-                        text = handled
-                        return@MemoInputEditor
+        BoxWithConstraints(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
+            val collapseMetadata = typing && maxHeight < 460.dp
+            val scrollEditor = maxHeight < if (collapseMetadata) 180.dp else 360.dp
+            val scrollState = rememberScrollState()
+            Column(
+                if (scrollEditor) Modifier.fillMaxSize().verticalScroll(scrollState) else Modifier.fillMaxSize(),
+            ) {
+                if (stackHeader) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
+                        modeSelector()
                     }
                 }
-                text = updated
-            },
-            focusRequester = focusRequester,
-            validMimeTypePrefixes = validMimeTypePrefixes,
-            onDroppedText = { droppedText ->
-                text = text.copy(text = text.text + droppedText)
-            },
-            uploadResources = viewModel.uploadResources.toList(),
-            inputViewModel = viewModel,
-            location = locationState.value,
-            onLocationClick = { showLocationDialog = true }
-        )
+                if (!collapseMetadata && initialized && currentAccount != null && currentAccount !is Account.Local) {
+                    val personal = {
+                        selectSpace(null)
+                        currentVisibility = MemoVisibility.PRIVATE
+                    }
+                    val track = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    if (currentAccount is Account.MemosV1) {
+                        KubusSegmentTrack(track) {
+                            MemoSpacePicker(
+                                spaces, currentSpace, rememberedSpace, active = shared,
+                                modifier = Modifier.weight(1f), onSelect = ::selectSpace,
+                            )
+                            KubusSegment(!shared, personal, Modifier.weight(1f)) {
+                                Text(stringResource(R.string.kubus_personal), style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    } else {
+                        KubusSegments(
+                            labels = listOf(stringResource(R.string.kubus_family_space), stringResource(R.string.kubus_personal)),
+                            selectedIndex = if (shared) 0 else 1,
+                            onSelect = { index ->
+                                if (index == 1) personal()
+                                else if (!shared) coroutineScope.launch { snackbarState.showSnackbar(noFamilySpace) }
+                            },
+                            modifier = track,
+                        )
+                    }
+                }
+                MemoInputEditor(
+                    modifier = (if (scrollEditor) Modifier.height(340.dp) else Modifier.weight(1f))
+                        .padding(horizontal = 16.dp, vertical = if (collapseMetadata) 4.dp else 12.dp)
+                        .clip(KubusCardShape).background(scheme.surfaceContainerLowest),
+                    text = text,
+                    onTextChange = { updated ->
+                        if (
+                            text.text != updated.text &&
+                            updated.selection.start == updated.selection.end &&
+                            updated.text.length == text.text.length + 1 &&
+                            updated.selection.start > 0 &&
+                            updated.text[updated.selection.start - 1] == '\n'
+                        ) {
+                            val handled = handleEnterInText(text)
+                            if (handled != null) {
+                                text = handled
+                                return@MemoInputEditor
+                            }
+                        }
+                        text = updated
+                    },
+                    focusRequester = focusRequester,
+                    validMimeTypePrefixes = validMimeTypePrefixes,
+                    onDroppedText = { text = text.copy(text = text.text + it) },
+                    uploadResources = viewModel.uploadResources.toList(),
+                    inputViewModel = viewModel,
+                    location = locationState.value,
+                    onLocationClick = { showLocationDialog = true },
+                    title = title,
+                    onTitleChange = { title = it.replace('\n', ' ').replace('\r', ' ') },
+                    previewContent = text.text.takeIf { preview },
+                    host = userStateViewModel.host,
+                    taskCount = taskCount,
+                    compact = collapseMetadata,
+                    tags = {
+                        if (tags.isNotEmpty() && !preview) LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = if (collapseMetadata) 4.dp else 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            items(tags, key = { it }) { tag ->
+                                val selected = tag in metadata.tags
+                                KubusFilterChip(
+                                    "#$tag", selected, { text = toggleEditorTag(text, tag, selected) },
+                                    unselectedColor = scheme.surfaceContainerLow,
+                                )
+                            }
+                        }
+                    },
+                )
+            }
+        }
     }
 
     if (showLocationDialog) {
@@ -369,7 +541,7 @@ fun MemoInputPage(
             onDiscard = {
                 showExitConfirmation = false
                 exiting = true
-                text = TextFieldValue("")
+                loadContent("")
                 locationState = MemoLocationChange(null)
                 if (memoIdentifier == null && shareContent == null) viewModel.updateDraft("")
                 navController.popBackStackIfLifecycleIsResumed(lifecycleOwner)
@@ -398,13 +570,13 @@ fun MemoInputPage(
                     locationState = MemoLocationChange(fresh.location)
                     viewModel.uploadResources.clear()
                     viewModel.uploadResources.addAll(fresh.resources)
-                    text = TextFieldValue(fresh.content, TextRange(fresh.content.length))
+                    loadContent(fresh.content)
                 }
                 baseline = fresh
             }
 
             shareContent != null && !editorRestored -> {
-                text = TextFieldValue(shareContent.text, TextRange(shareContent.text.length))
+                loadContent(shareContent.text)
                 for (item in shareContent.images) {
                     uploadImage(item)
                 }
@@ -415,7 +587,7 @@ fun MemoInputPage(
                 if (autosaveIdentifier == null && !editorRestored) {
                     if (locationState.value == null) locationState = MemoLocationChange(viewModel.draftLocation.first())
                     viewModel.draft.first()?.let {
-                        text = TextFieldValue(it, TextRange(it.length))
+                        loadContent(it)
                     }
                 }
             }
@@ -449,17 +621,17 @@ fun MemoInputPage(
         editorRestored = true
         initialized = true
         delay(300)
-        focusRequester.requestFocus()
+        if (!preview) focusRequester.requestFocus()
     }
 
     // Restarts per change; a restart cancels a previous run still waiting for the autosave mutex,
     // so at most one write runs and one (the newest) waits.
-    LaunchedEffect(initialized, autosaveEnabled, text.text, currentVisibility, currentSpace, locationState.value, viewModel.uploadResources.size) {
+    LaunchedEffect(initialized, autosaveEnabled, text.text, title, currentVisibility, currentSpace, locationState.value, viewModel.uploadResources.size) {
         if (!initialized || !autosaveEnabled) {
             return@LaunchedEffect
         }
         autosaveIdentifier = autosaveIdentifier ?: viewModel.autosaveIdentifier
-        if (autosaveIdentifier == null && text.text.isEmpty() && viewModel.uploadResources.isEmpty()) {
+        if (autosaveIdentifier == null && currentContent().isEmpty() && viewModel.uploadResources.isEmpty()) {
             return@LaunchedEffect
         }
         if (isUntouchedExistingMemo()) {
@@ -467,9 +639,9 @@ fun MemoInputPage(
         }
         autosaveDirty = true
         viewModel.autosave(
-            text.text,
+            currentContent(),
             currentVisibility,
-            extractCustomTags(text.text).toList(),
+            extractCustomTags(currentContent()).toList(),
             clearDraftOnCreate = shareContent == null,
             location = locationState.value,
             space = spaceForUpdate(),
@@ -484,9 +656,9 @@ fun MemoInputPage(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP && initialized && autosaveEnabled && autosaveDirty && !exiting) {
                 viewModel.flushAutosaveInBackground(
-                    text.text,
+                    currentContent(),
                     currentVisibility,
-                    extractCustomTags(text.text).toList(),
+                    extractCustomTags(currentContent()).toList(),
                     clearDraftOnCreate = shareContent == null,
                     location = locationState.value,
                     space = spaceForUpdate(),
@@ -507,7 +679,7 @@ fun MemoInputPage(
                 return@onDispose
             }
             if (memoIdentifier == null && baseline == null && shareContent == null && initialized && !exiting) {
-                viewModel.updateDraft(text.text, locationState.value)
+                viewModel.updateDraft(currentContent(), locationState.value)
             }
         }
     }

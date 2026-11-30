@@ -49,7 +49,6 @@ import io.github.slopcommunistcooperative.meowmos.ext.settingsDataStore
 import io.github.slopcommunistcooperative.meowmos.ext.string
 import io.github.slopcommunistcooperative.meowmos.ui.component.MemosIcon
 import io.github.slopcommunistcooperative.meowmos.ui.component.WayfindingSectionHeader
-import io.github.slopcommunistcooperative.meowmos.ui.component.kubusCardBorder
 import io.github.slopcommunistcooperative.meowmos.ui.component.kubusCardColors
 import io.github.slopcommunistcooperative.meowmos.ui.util.edgeToEdgeContentPadding
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
@@ -532,7 +531,6 @@ private fun SettingsGroupCard(
             .padding(horizontal = 16.dp),
         shape = MaterialTheme.shapes.medium,
         colors = kubusCardColors(),
-        border = kubusCardBorder(),
     ) {
         Column(Modifier.fillMaxWidth()) {
             content()

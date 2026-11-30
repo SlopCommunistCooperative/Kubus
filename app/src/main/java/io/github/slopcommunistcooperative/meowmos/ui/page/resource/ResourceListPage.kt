@@ -1,25 +1,29 @@
 package io.github.slopcommunistcooperative.meowmos.ui.page.resource
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
-import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -28,33 +32,47 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import io.github.slopcommunistcooperative.meowmos.R
+import io.github.slopcommunistcooperative.meowmos.data.local.entity.ResourceEntity
+import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.ext.popBackStackIfLifecycleIsResumed
 import io.github.slopcommunistcooperative.meowmos.ui.component.ActionIconButton
 import io.github.slopcommunistcooperative.meowmos.ui.component.Attachment
-import io.github.slopcommunistcooperative.meowmos.ui.component.MemoImage
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusEmptyState
-import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
-import io.github.slopcommunistcooperative.meowmos.viewmodel.ResourceListViewModel
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusFilterChip
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusIconButton
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusMark
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSegments
+import io.github.slopcommunistcooperative.meowmos.ui.component.MemoImage
+import io.github.slopcommunistcooperative.meowmos.ui.component.isFamilyMemo
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
+import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
+import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
-import androidx.compose.foundation.lazy.items as lazyItems
-import androidx.compose.foundation.lazy.staggeredgrid.items as staggeredGridItems
+import io.github.slopcommunistcooperative.meowmos.viewmodel.ResourceListViewModel
+import java.util.Locale
 
-private enum class ResourceFilter {
-    IMAGE,
-    OTHER,
+private enum class GalleryFilter(val label: Int) {
+    ALL(R.string.kubus_all_media),
+    IMAGES(R.string.kubus_images),
+    FILES(R.string.kubus_files),
 }
+
+private val ResourceEntity.isImage get() = mimeType?.startsWith("image/") == true
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,134 +81,184 @@ fun ResourceListPage(
     showBackButton: Boolean = true,
     viewModel: ResourceListViewModel = hiltViewModel(),
 ) {
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    var selectedFilter by rememberSaveable { mutableStateOf(ResourceFilter.IMAGE) }
-    val resources by viewModel.resources.collectAsStateWithLifecycle()
-    val account by LocalUserState.current.currentAccount.collectAsStateWithLifecycle()
+    val lifecycle = LocalLifecycleOwner.current
+    val userState = LocalUserState.current
+    val account by userState.currentAccount.collectAsStateWithLifecycle()
     val accountKey = account?.accountKey()
-    val (imageResources, otherResources) = remember(resources, accountKey) {
-        resources.filter { it.accountKey == accountKey }.partition { it.mimeType?.startsWith("image/") == true }
+    val remote = account != null && account !is Account.Local
+    val owner = userState.currentUser?.name?.takeIf { remote && it.isNotBlank() }
+    var family by rememberSaveable(accountKey) { mutableStateOf(true) }
+    var selectedMedia by rememberSaveable(accountKey) { mutableStateOf(GalleryFilter.ALL) }
+    var selectedTag by rememberSaveable(accountKey) { mutableStateOf<String?>(null) }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable(accountKey) { mutableStateOf("") }
+    val resources by viewModel.resources.collectAsStateWithLifecycle()
+    val snapshot = LocalMemos.current.memos.toList()
+    val scoped = remember(resources, snapshot, accountKey, remote, family) {
+        val memos = snapshot.asSequence().filter { it.accountKey == accountKey }.associateBy { it.identifier }
+        val tagsByMemo = mutableMapOf<String, Set<String>>()
+        resources.asSequence().filter { it.accountKey == accountKey }.mapNotNull { resource ->
+            val memo = resource.memoId?.let(memos::get)
+            if (remote && (memo?.isFamilyMemo() == true) != family) return@mapNotNull null
+            val tags = memo?.let { tagsByMemo.getOrPut(it.identifier) { extractCustomTags(it.content) } }.orEmpty()
+            resource to tags
+        }.toList()
     }
-    val imageScroll = rememberLazyStaggeredGridState()
-    val otherScroll = rememberLazyListState()
+    val tags = remember(scoped) { scoped.flatMapTo(sortedSetOf()) { it.second }.toList() }
+    val tag = selectedTag?.takeIf { it in tags }
+    val (images, files) = remember(scoped, selectedMedia, tag, query) {
+        val search = query.trim()
+        scoped.asSequence().filter { (resource, memoTags) ->
+            (tag == null || memoTags.any { it == tag || it.startsWith("$tag/") }) &&
+                (search.isEmpty() || resource.filename.contains(search, ignoreCase = true)) &&
+                when (selectedMedia) {
+                    GalleryFilter.ALL -> true
+                    GalleryFilter.IMAGES -> resource.isImage
+                    GalleryFilter.FILES -> !resource.isImage
+                }
+        }.partition { it.first.isImage }
+    }
+    val scheme = MaterialTheme.colorScheme
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        text = stringResource(R.string.resources),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        KubusMark()
+                        Text(stringResource(R.string.kubus_gallery), style = MaterialTheme.typography.headlineMedium)
+                    }
                 },
                 navigationIcon = {
                     if (showBackButton) {
                         ActionIconButton(
                             label = stringResource(R.string.back),
-                            onClick = {
-                                navController.popBackStackIfLifecycleIsResumed(lifecycleOwner)
-                            },
+                            onClick = { navController.popBackStackIfLifecycleIsResumed(lifecycle) },
                         ) {
-                            Icon(
-                                imageVector = ImageVector.vectorResource(R.drawable.symbol_arrow_back),
-                                contentDescription = stringResource(R.string.back),
-                            )
+                            Icon(ImageVector.vectorResource(R.drawable.symbol_arrow_back), contentDescription = null)
                         }
                     }
                 },
-                scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                ),
+                actions = {
+                    KubusIconButton(
+                        onClick = {
+                            searching = !searching
+                            if (!searching) query = ""
+                        },
+                        modifier = Modifier.padding(end = 12.dp),
+                    ) {
+                        Icon(
+                            ImageVector.vectorResource(if (searching) R.drawable.symbol_close else R.drawable.symbol_search),
+                            stringResource(if (searching) R.string.close else R.string.search),
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
             )
         },
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .consumeWindowInsets(innerPadding)
-                .padding(innerPadding),
-        ) {
-            val segmentColors = SegmentedButtonDefaults.colors(
-                activeContainerColor = KubusTheme.colors.wayfindingContainer,
-                activeContentColor = KubusTheme.colors.onWayfindingContainer,
-                inactiveContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            SingleChoiceSegmentedButtonRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-            ) {
-                SegmentedButton(
-                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                    selected = selectedFilter == ResourceFilter.IMAGE,
-                    onClick = { selectedFilter = ResourceFilter.IMAGE },
-                    colors = segmentColors,
-                    label = { Text("${stringResource(R.string.image)} (${imageResources.size})") },
-                )
-                SegmentedButton(
-                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                    selected = selectedFilter == ResourceFilter.OTHER,
-                    onClick = { selectedFilter = ResourceFilter.OTHER },
-                    colors = segmentColors,
-                    label = { Text("${stringResource(R.string.other)} (${otherResources.size})") },
+        Column(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
+            if (searching) {
+                TextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text(stringResource(R.string.kubus_search_media)) },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    ),
                 )
             }
-
-            if (selectedFilter == ResourceFilter.IMAGE) {
-                if (imageResources.isEmpty()) {
-                    KubusEmptyState(
-                        icon = ImageVector.vectorResource(R.drawable.symbol_photo_library),
-                        title = stringResource(R.string.no_resources),
-                    )
-                } else {
-                    LazyVerticalStaggeredGrid(
-                        columns = StaggeredGridCells.Adaptive(minSize = 156.dp),
-                        state = imageScroll,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalItemSpacing = 10.dp,
-                        contentPadding = PaddingValues(bottom = 20.dp),
-                    ) {
-                        staggeredGridItems(imageResources, key = { it.identifier }) { resource ->
-                            MemoImage(
-                                url = resource.localUri ?: resource.uri,
-                                resourceIdentifier = resource.identifier,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(MaterialTheme.shapes.medium),
-                            )
+            if (remote) {
+                KubusSegments(
+                    labels = listOf(stringResource(R.string.kubus_family_space), stringResource(R.string.kubus_personal)),
+                    selectedIndex = if (family) 0 else 1,
+                    onSelect = {
+                        family = it == 0
+                        selectedTag = null
+                    },
+                    modifier = Modifier.padding(horizontal = 16.dp).padding(top = 8.dp),
+                )
+            }
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(GalleryFilter.entries, key = { it.name }) { filter ->
+                    KubusFilterChip(stringResource(filter.label), selectedMedia == filter, {
+                        selectedMedia = filter
+                        if (filter == GalleryFilter.ALL) selectedTag = null
+                    })
+                }
+                items(tags, key = { "#$it" }) { name ->
+                    KubusFilterChip("#$name", tag == name, { selectedTag = name.takeUnless { it == tag } })
+                }
+            }
+            if (images.isEmpty() && files.isEmpty()) {
+                KubusEmptyState(
+                    icon = ImageVector.vectorResource(R.drawable.symbol_photo_library),
+                    title = stringResource(R.string.no_resources),
+                )
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    item(key = "gallery-summary", span = { GridItemSpan(maxLineSpan) }) {
+                        val count = images.size + files.size
+                        Text(
+                            pluralStringResource(R.plurals.kubus_attachment_count, count, count).uppercase(Locale.ROOT),
+                            Modifier.fillMaxWidth().background(scheme.surfaceContainerLow).padding(horizontal = 12.dp, vertical = 8.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
+                    items(images, key = { it.first.identifier }) { (resource, memoTags) ->
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            shape = KubusCardShape,
+                        ) {
+                            Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                MemoImage(
+                                    url = resource.localUri ?: resource.uri,
+                                    resourceIdentifier = resource.identifier,
+                                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.medium)
+                                        .background(scheme.surfaceContainer),
+                                )
+                                Text(
+                                    resource.filename,
+                                    Modifier.padding(horizontal = 4.dp),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                val metadata = galleryMetadata(resource, owner, memoTags)
+                                if (metadata.isNotEmpty()) Text(
+                                    metadata,
+                                    Modifier.padding(horizontal = 4.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = scheme.onSurfaceVariant,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
-                }
-            } else {
-                if (otherResources.isEmpty()) {
-                    KubusEmptyState(
-                        icon = ImageVector.vectorResource(R.drawable.symbol_attachment),
-                        title = stringResource(R.string.no_resources),
-                    )
-                } else {
-                    LazyColumn(
-                        state = otherScroll,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = PaddingValues(bottom = 20.dp),
-                    ) {
-                        lazyItems(otherResources, key = { it.identifier }) { resource ->
-                            Attachment(resource = resource)
-                        }
+                    items(files, key = { it.first.identifier }, span = { GridItemSpan(maxLineSpan) }) { (resource, memoTags) ->
+                        Attachment(resource, gallery = true, supportingText = galleryMetadata(resource, owner, memoTags))
                     }
                 }
             }
         }
     }
 }
+
+private fun galleryMetadata(resource: ResourceEntity, owner: String?, tags: Set<String>): String =
+    (listOfNotNull(owner?.takeIf { resource.memoId != null }) + tags.sorted().take(2).map { "#$it" }).joinToString(" · ")

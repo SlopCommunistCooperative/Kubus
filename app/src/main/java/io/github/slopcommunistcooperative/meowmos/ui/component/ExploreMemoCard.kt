@@ -34,7 +34,6 @@ fun ExploreMemoCard(
             .fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         colors = kubusCardColors(),
-        border = kubusCardBorder(),
     ) {
         Column(
             modifier = Modifier.padding(bottom = 12.dp)

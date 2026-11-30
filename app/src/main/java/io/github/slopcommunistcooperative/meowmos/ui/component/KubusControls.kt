@@ -1,0 +1,165 @@
+package io.github.slopcommunistcooperative.meowmos.ui.component
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
+import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusPillShape
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSquircle
+
+private val SpaceInsetShape = KubusSquircle(12.dp)
+private val ModeInsetShape = KubusSquircle(8.dp)
+
+@Composable
+internal fun KubusMark(modifier: Modifier = Modifier) {
+    Box(modifier.size(36.dp).background(KubusCobalt), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(14.dp).background(MaterialTheme.colorScheme.tertiary))
+    }
+}
+
+@Composable
+internal fun KubusIconButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tonal: Boolean = false,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    FilledIconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier,
+        shape = CircleShape,
+        colors = IconButtonDefaults.filledIconButtonColors(
+            containerColor = if (tonal) scheme.surfaceContainerLow else scheme.surfaceContainerLowest,
+            contentColor = scheme.onSurface,
+            disabledContainerColor = scheme.surfaceContainerLow,
+            disabledContentColor = scheme.onSurfaceVariant,
+        ),
+        content = content,
+    )
+}
+
+internal fun MemoEntity.isFamilyMemo(): Boolean =
+    !space.isNullOrBlank() || visibility != MemoVisibility.PRIVATE
+
+@Composable
+internal fun KubusSegments(
+    labels: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+) = KubusSegmentTrack(modifier, compact) {
+    labels.forEachIndexed { index, label ->
+        KubusSegment(
+            selected = index == selectedIndex,
+            onClick = { onSelect(index) },
+            modifier = if (compact) Modifier else Modifier.weight(1f),
+            compact = compact,
+        ) {
+            Text(
+                label, Modifier.padding(horizontal = if (compact) 12.dp else 4.dp),
+                style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun KubusSegmentTrack(
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        modifier,
+        shape = if (compact) MaterialTheme.shapes.medium else KubusCardShape,
+        color = scheme.surfaceContainer,
+    ) {
+        Row(
+            (if (compact) Modifier else Modifier.fillMaxWidth())
+                .selectableGroup().padding(if (compact) 4.dp else 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 4.dp),
+            content = content,
+        )
+    }
+}
+
+@Composable
+internal fun KubusSegment(
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    content: @Composable () -> Unit,
+) = CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        selected = selected,
+        onClick = onClick,
+        modifier = modifier,
+        shape = if (compact) ModeInsetShape else SpaceInsetShape,
+        color = when {
+            !selected -> Color.Transparent
+            compact -> scheme.surfaceContainerLowest
+            else -> KubusCobalt
+        },
+        contentColor = when {
+            !selected -> scheme.onSurfaceVariant
+            compact -> scheme.onSurface
+            else -> Color.White
+        },
+    ) {
+        Box(Modifier.heightIn(min = if (compact) 32.dp else 40.dp), contentAlignment = Alignment.Center) {
+            content()
+        }
+    }
+}
+
+@Composable
+internal fun KubusFilterChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    unselectedColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
+) = CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        selected = selected,
+        onClick = onClick,
+        shape = KubusPillShape,
+        color = if (selected) scheme.tertiary else unselectedColor,
+        contentColor = if (selected) scheme.onTertiary else scheme.onSurface,
+    ) {
+        Box(Modifier.heightIn(min = 32.dp).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+            Text(label, style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}

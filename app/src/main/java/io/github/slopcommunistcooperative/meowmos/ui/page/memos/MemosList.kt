@@ -49,6 +49,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.component.ArchivedMemoCard
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusEmptyState
 import io.github.slopcommunistcooperative.meowmos.ui.component.WayfindingSectionHeader
 import io.github.slopcommunistcooperative.meowmos.ui.component.MemosCard
+import io.github.slopcommunistcooperative.meowmos.ui.component.isFamilyMemo
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavController
 import io.github.slopcommunistcooperative.meowmos.ui.util.edgeToEdgeContentPadding
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
@@ -74,6 +75,8 @@ fun MemosList(
     showComments: Boolean = false,
     showInitialPlaceholder: Boolean = false,
     refreshEnabled: Boolean = true,
+    familyScope: Boolean? = null,
+    endContent: (@Composable () -> Unit)? = null,
     headerContent: (LazyListScope.() -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -91,9 +94,9 @@ fun MemosList(
     var isRefreshing by remember { mutableStateOf(false) }
     var syncAlert by remember { mutableStateOf<PullRefreshSyncAlert?>(null) }
     val accountKey = currentAccount?.accountKey()
-    val filteredMemos = remember(viewModel.memos.toList(), accountKey, tag, searchString) {
+    val filteredMemos = remember(viewModel.memos.toList(), accountKey, tag, searchString, familyScope) {
         val (pinned, unpinned) = viewModel.memos.asSequence()
-            .filter { it.accountKey == accountKey }
+            .filter { it.accountKey == accountKey && (familyScope == null || it.isFamilyMemo() == familyScope) }
             .partition { it.pinned }
         var fullList = pinned + unpinned
 
@@ -190,13 +193,12 @@ fun MemosList(
                     previewMode = true,
                     showSyncStatus = currentAccount !is Account.Local,
                     onTagClick = onTagClick,
-                    footer = {
-                        if (showComments) MemoComments(
-                            memo, memo.accountKey, memo.space, onViewAll = openMemo,
-                        )
-                    },
+                    footer = if (showComments && currentAccount !is Account.Local && memo.remoteId != null) {
+                        { timestamp -> MemoComments(memo, memo.accountKey, memo.space, onViewAll = openMemo, timestamp = timestamp) }
+                    } else null,
                 )
             }
+            if (endContent != null) item(key = "memos-secondary-action") { endContent() }
             if (archivedResults.isNotEmpty()) {
                 item(key = "archived-header") {
                     WayfindingSectionHeader(

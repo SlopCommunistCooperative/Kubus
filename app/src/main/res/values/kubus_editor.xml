@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kubus_write">Write</string>
+    <string name="kubus_preview">Preview</string>
+    <string name="kubus_memo_title">Title</string>
+    <plurals name="kubus_task_count">
+        <item quantity="one">%d task</item>
+        <item quantity="other">%d tasks</item>
+    </plurals>
+    <string name="kubus_new_comment">New Comment</string>
+    <string name="kubus_edit_comment">Edit Comment</string>
+    <string name="kubus_save_comment">Save Comment</string>
+    <string name="kubus_delete_comment">Delete comment?</string>
+    <string name="kubus_comment_change_failed">Could not change your comment. Try again.</string>
+    <string name="kubus_family_comments">Family comments</string>
+    <string name="kubus_unread_count">%d new</string>
+    <plurals name="kubus_comment_count">
+        <item quantity="one">%d comment</item>
+        <item quantity="other">%d comments</item>
+    </plurals>
+    <string name="kubus_more_comments">%d+ comments</string>
+    <string name="kubus_reply_to_family">Reply to family memo…</string>
+    <string name="kubus_attachments">Attachments</string>
+    <string name="kubus_no_family_space">No family space is available. Your memo remains private.</string>
+    <string name="kubus_spaces">Spaces</string>
+    <string name="kubus_post_to_family">Post to Family</string>
+    <string name="kubus_replying_to_title">REPLYING TO · %1$s</string>
+    <string name="kubus_on_memo_title">ON · %1$s</string>
+    <string name="kubus_markdown_reply_hint">Write a reply with Markdown (**bold**, `code`, or - [ ] tasks)…</string>
+    <plurals name="kubus_attachment_count">
+        <item quantity="one">%d attachment</item>
+        <item quantity="other">%d attachments</item>
+    </plurals>
+    <string name="kubus_last_memo_sync">Last memo sync: %1$s</string>
+    <string name="kubus_settings_description">Theme, sync and Markdown defaults</string>
+    <string name="kubus_account_description">Access token &amp; server details</string>
+</resources>

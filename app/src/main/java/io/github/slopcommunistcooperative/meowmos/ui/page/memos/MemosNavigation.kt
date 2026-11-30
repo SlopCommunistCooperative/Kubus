@@ -47,6 +47,9 @@ fun MemosNavigation(
         composable(RouteName.MEMOS) {
             MemosHomePage(
                 showComposeFab = showHomeComposeFab,
+                onExplore = if (hasExplore) ({
+                    navController.navigate(RouteName.EXPLORE) { launchSingleTop = true }
+                }) else null,
             )
         }
 

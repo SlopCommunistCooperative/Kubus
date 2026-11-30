@@ -2,46 +2,42 @@ package io.github.slopcommunistcooperative.meowmos.ui.page.memoinput
 
 import android.content.ClipData
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalFloatingToolbar
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorPosition
 import androidx.compose.material3.MenuDefaults
@@ -50,8 +46,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,24 +58,30 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draganddrop.DragAndDropEvent
 import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.draganddrop.mimeTypes
 import androidx.compose.ui.draganddrop.toAndroidDragEvent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupProperties
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.ResourceEntity
@@ -90,20 +94,20 @@ import io.github.slopcommunistcooperative.meowmos.ext.string
 import io.github.slopcommunistcooperative.meowmos.ext.titleResource
 import io.github.slopcommunistcooperative.meowmos.ui.component.ActionIconButton
 import io.github.slopcommunistcooperative.meowmos.ui.component.Attachment
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusIconButton
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSegment
 import io.github.slopcommunistcooperative.meowmos.ui.component.InputImage
 import io.github.slopcommunistcooperative.meowmos.ui.component.MemoLocationRow
+import io.github.slopcommunistcooperative.meowmos.ui.component.Markdown
 import io.github.slopcommunistcooperative.meowmos.viewmodel.MemoInputViewModel
-import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MemoInputTopBar(
     isEditMode: Boolean,
     initialized: Boolean,
-    canSubmit: Boolean,
     onClose: () -> Unit,
-    onSubmit: () -> Unit,
-    destination: @Composable () -> Unit,
+    mode: @Composable () -> Unit,
 ) {
     var closeRequested by rememberSaveable { mutableStateOf(false) }
     val requestClose: () -> Unit = { closeRequested = true }
@@ -117,48 +121,24 @@ internal fun MemoInputTopBar(
 
     TopAppBar(
         title = {
-            if (isEditMode) {
-                Text(R.string.edit.string)
-            } else {
-                Text(R.string.compose.string)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(12.dp).background(MaterialTheme.colorScheme.tertiary))
+                Text(
+                    stringResource(if (isEditMode) R.string.edit else R.string.new_memo),
+                    style = MaterialTheme.typography.headlineSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         },
         navigationIcon = {
-            ActionIconButton(label = stringResource(R.string.close), onClick = requestClose) {
-                Icon(ImageVector.vectorResource(R.drawable.symbol_close), contentDescription = stringResource(R.string.close))
+            KubusIconButton(requestClose, Modifier.padding(start = 12.dp, end = 4.dp)) {
+                Icon(ImageVector.vectorResource(R.drawable.symbol_arrow_back), contentDescription = stringResource(R.string.back))
             }
         },
-        actions = {
-            destination()
-            EditorSendButton(
-                label = stringResource(R.string.post),
-                enabled = initialized && canSubmit,
-                onClick = onSubmit
-            )
-        }
+        actions = { Box(Modifier.padding(end = 16.dp)) { mode() } },
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
     )
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-internal fun EditorSendButton(
-    label: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    posting: Boolean = false,
-) {
-    FilledIconButton(
-        onClick = onClick,
-        enabled = enabled,
-        shapes = IconButtonDefaults.shapes(),
-        modifier = Modifier.semantics { contentDescription = label },
-    ) {
-        if (posting) {
-            LoadingIndicator(modifier = Modifier.size(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
-            Icon(ImageVector.vectorResource(R.drawable.symbol_send), contentDescription = null)
-        }
-    }
 }
 
 @Composable
@@ -190,6 +170,8 @@ internal fun MemoSpacePicker(
     spaces: List<MemoSpace>,
     selected: String?,
     remembered: MemoSpace?,
+    active: Boolean,
+    modifier: Modifier = Modifier,
     onSelect: (MemoSpace?) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -198,38 +180,31 @@ internal fun MemoSpacePicker(
         spaces.find { it.name == name }?.title
             ?: remembered?.takeIf { it.name == name }?.title
             ?: name.substringAfter('/')
-    } ?: noSpace
+    } ?: stringResource(R.string.kubus_spaces)
 
-    val hasSelectedSpace = selected != null
-    Box {
-        FilledTonalButton(
-            onClick = { expanded = !expanded },
-            shapes = ButtonDefaults.shapes(),
-            colors = if (hasSelectedSpace) {
-                ButtonDefaults.filledTonalButtonColors(
-                    containerColor = KubusTheme.colors.wayfindingContainer,
-                    contentColor = KubusTheme.colors.onWayfindingContainer,
+    Box(modifier) {
+        KubusSegment(active, { expanded = !expanded }, Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.padding(horizontal = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                var clipped by remember(label) { mutableStateOf(false) }
+                Text(
+                    label,
+                    Modifier.weight(1f, fill = false).then(if (clipped) Modifier.fadeSpaceName() else Modifier),
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Clip,
+                    onTextLayout = { clipped = it.didOverflowWidth },
                 )
-            } else {
-                ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                Icon(
+                    ImageVector.vectorResource(R.drawable.symbol_arrow_drop_down),
+                    contentDescription = stringResource(R.string.memo_select_space),
+                    modifier = Modifier.size(18.dp),
                 )
-            },
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-        ) {
-            Text(
-                label,
-                Modifier.widthIn(max = 112.dp),
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Icon(
-                ImageVector.vectorResource(R.drawable.symbol_arrow_drop_down),
-                contentDescription = stringResource(R.string.memo_select_space),
-                modifier = Modifier.size(18.dp),
-            )
+            }
         }
         EditorOptionsMenu(expanded, onDismissRequest = { expanded = false }) {
             val options = listOf(null) + spaces
@@ -245,6 +220,21 @@ internal fun MemoSpacePicker(
                 )
             }
         }
+    }
+}
+
+private fun Modifier.fadeSpaceName(): Modifier = graphicsLayer {
+    compositingStrategy = CompositingStrategy.Offscreen
+}.drawWithCache {
+    val extent = minOf(size.width, 16.dp.toPx())
+    val fade = if (layoutDirection == LayoutDirection.Ltr) {
+        Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - extent, endX = size.width)
+    } else {
+        Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), endX = extent)
+    }
+    onDrawWithContent {
+        drawContent()
+        drawRect(fade, blendMode = BlendMode.DstIn)
     }
 }
 
@@ -318,26 +308,46 @@ internal fun MemoVisibilityPicker(
 private val NonSpaceVisibilities = MemoVisibility.entries.filterNot { it == MemoVisibility.SPACE }
 
 @Composable
-private fun FormattingButtons(
+internal fun MarkdownFormattingButtons(
     onFormat: (MarkdownFormat) -> Unit,
+    comment: Boolean = false,
 ) {
-    MarkdownFormat.entries.forEach { format ->
-        ActionIconButton(label = format.label, onClick = { onFormat(format) }) {
-            when (format) {
-                MarkdownFormat.BOLD -> Icon(ImageVector.vectorResource(R.drawable.symbol_format_bold), contentDescription = format.label)
-                MarkdownFormat.ITALIC -> Icon(ImageVector.vectorResource(R.drawable.symbol_format_italic), contentDescription = format.label)
-                MarkdownFormat.STRIKETHROUGH -> Icon(ImageVector.vectorResource(R.drawable.symbol_format_strikethrough), contentDescription = format.label)
-                MarkdownFormat.BULLET -> Icon(ImageVector.vectorResource(R.drawable.symbol_format_list_bulleted), contentDescription = format.label)
-                MarkdownFormat.NUMBERED -> Icon(ImageVector.vectorResource(R.drawable.symbol_format_list_numbered), contentDescription = format.label)
-                MarkdownFormat.H1, MarkdownFormat.H2, MarkdownFormat.H3 -> Text(
-                    text = format.label,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
-                )
+    val formats = if (comment) CommentFormats else MemoFormats
+    formats.forEach { format ->
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+            Surface(
+                onClick = { onFormat(format) },
+                modifier = Modifier.semantics { contentDescription = format.label },
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ) {
+                Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                    when (format) {
+                        MarkdownFormat.BOLD -> Icon(ImageVector.vectorResource(R.drawable.symbol_format_bold), null)
+                        MarkdownFormat.ITALIC -> Icon(ImageVector.vectorResource(R.drawable.symbol_format_italic), null)
+                        MarkdownFormat.CHECKLIST -> Icon(ImageVector.vectorResource(R.drawable.symbol_check_box), null)
+                        MarkdownFormat.CODE -> Icon(ImageVector.vectorResource(R.drawable.symbol_code), null)
+                        MarkdownFormat.QUOTE -> Icon(ImageVector.vectorResource(R.drawable.symbol_format_quote), null)
+                        MarkdownFormat.TABLE -> Icon(ImageVector.vectorResource(R.drawable.symbol_table_chart), null)
+                        MarkdownFormat.STRIKETHROUGH -> Icon(ImageVector.vectorResource(R.drawable.symbol_format_strikethrough), null)
+                        MarkdownFormat.BULLET -> Icon(ImageVector.vectorResource(R.drawable.symbol_format_list_bulleted), null)
+                        MarkdownFormat.NUMBERED -> Icon(ImageVector.vectorResource(R.drawable.symbol_format_list_numbered), null)
+                        MarkdownFormat.H1, MarkdownFormat.H2, MarkdownFormat.H3 ->
+                            Text(format.label, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
             }
         }
     }
 }
+
+private val CommentFormats = listOf(
+    MarkdownFormat.BOLD, MarkdownFormat.ITALIC, MarkdownFormat.CHECKLIST, MarkdownFormat.CODE, MarkdownFormat.QUOTE,
+)
+private val MemoFormats = listOf(MarkdownFormat.H1, MarkdownFormat.H2) + CommentFormats + listOf(
+    MarkdownFormat.TABLE, MarkdownFormat.H3, MarkdownFormat.STRIKETHROUGH, MarkdownFormat.BULLET, MarkdownFormat.NUMBERED,
+)
 
 @Composable
 internal fun MemoInputBottomBar(
@@ -347,90 +357,52 @@ internal fun MemoInputBottomBar(
     visibilityMenuExpanded: Boolean,
     onVisibilityExpandedChange: (Boolean) -> Unit,
     onVisibilitySelected: (MemoVisibility) -> Unit,
-    tags: List<String>,
-    tagMenuExpanded: Boolean,
-    onTagExpandedChange: (Boolean) -> Unit,
+    preview: Boolean,
     onHashTagClick: () -> Unit,
-    onTagSelected: (String) -> Unit,
-    onToggleTodoItem: () -> Unit,
     onPickImage: () -> Unit,
     onPickAttachment: () -> Unit,
     onTakePhoto: () -> Unit,
     onFormat: (MarkdownFormat) -> Unit,
     showLocation: Boolean = false,
     onLocationClick: () -> Unit = {},
+    compact: Boolean = false,
 ) {
     val scrollState = rememberScrollState()
 
-    HorizontalFloatingToolbar(
-        expanded = true,
-        modifier = Modifier.fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = MaterialTheme.shapes.large,
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(scrollState)
+            .padding(horizontal = 16.dp, vertical = if (compact) 4.dp else 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.horizontalScroll(scrollState),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (currentAccount !is Account.Local) {
-                MemoVisibilityPicker(
-                    currentVisibility = currentVisibility,
-                    showSpaceVisibility = showSpaceVisibility,
-                    expanded = visibilityMenuExpanded,
-                    onExpandedChange = onVisibilityExpandedChange,
-                    onVisibilitySelected = onVisibilitySelected,
-                )
+        if (!preview) MarkdownFormattingButtons(onFormat)
+        if (currentAccount !is Account.Local) {
+            MemoVisibilityPicker(
+                currentVisibility = currentVisibility,
+                showSpaceVisibility = showSpaceVisibility,
+                expanded = visibilityMenuExpanded,
+                onExpandedChange = onVisibilityExpandedChange,
+                onVisibilitySelected = onVisibilitySelected,
+            )
+        }
+        if (!preview) {
+            ActionIconButton(label = stringResource(R.string.tag), onClick = onHashTagClick) {
+                Icon(ImageVector.vectorResource(R.drawable.symbol_tag), contentDescription = null)
             }
-            if (tags.isEmpty()) {
-                ActionIconButton(label = stringResource(R.string.tag), onClick = onHashTagClick) {
-                    Icon(ImageVector.vectorResource(R.drawable.symbol_tag), contentDescription = null)
-                }
-            } else {
-                Box {
-                    EditorOptionsMenu(
-                        expanded = tagMenuExpanded,
-                        onDismissRequest = { onTagExpandedChange(false) },
-                        aboveAnchor = true,
-                    ) {
-                        tags.forEachIndexed { index, tag ->
-                            DropdownMenuItem(
-                                shape = MenuDefaults.itemShape(index, tags.size).shape,
-                                text = { Text(tag) },
-                                onClick = {
-                                    onTagSelected(tag)
-                                    onTagExpandedChange(false)
-                                },
-                                leadingIcon = {
-                                    Icon(ImageVector.vectorResource(R.drawable.symbol_tag), contentDescription = null)
-                                },
-                            )
-                        }
-                    }
-                    ActionIconButton(label = stringResource(R.string.tags), onClick = { onTagExpandedChange(!tagMenuExpanded) }) {
-                        Icon(ImageVector.vectorResource(R.drawable.symbol_tag), contentDescription = null)
-                    }
-                }
+        }
+        ActionIconButton(label = stringResource(R.string.add_image), onClick = onPickImage) {
+            Icon(ImageVector.vectorResource(R.drawable.symbol_image), contentDescription = null)
+        }
+        ActionIconButton(label = stringResource(R.string.attachment), onClick = onPickAttachment) {
+            Icon(ImageVector.vectorResource(R.drawable.symbol_attachment), contentDescription = null)
+        }
+        ActionIconButton(label = stringResource(R.string.take_photo), onClick = onTakePhoto) {
+            Icon(ImageVector.vectorResource(R.drawable.symbol_photo_camera), contentDescription = null)
+        }
+        if (showLocation) {
+            ActionIconButton(label = stringResource(R.string.memo_location), onClick = onLocationClick) {
+                Icon(ImageVector.vectorResource(R.drawable.symbol_location_on), contentDescription = null)
             }
-            ActionIconButton(label = stringResource(R.string.add_task), onClick = onToggleTodoItem) {
-                Icon(ImageVector.vectorResource(R.drawable.symbol_check_box), contentDescription = null)
-            }
-            ActionIconButton(label = stringResource(R.string.add_image), onClick = onPickImage) {
-                Icon(ImageVector.vectorResource(R.drawable.symbol_image), contentDescription = null)
-            }
-            ActionIconButton(label = stringResource(R.string.attachment), onClick = onPickAttachment) {
-                Icon(ImageVector.vectorResource(R.drawable.symbol_attachment), contentDescription = null)
-            }
-            ActionIconButton(label = stringResource(R.string.take_photo), onClick = onTakePhoto) {
-                Icon(ImageVector.vectorResource(R.drawable.symbol_photo_camera), contentDescription = null)
-            }
-            if (showLocation) {
-                ActionIconButton(label = stringResource(R.string.memo_location), onClick = onLocationClick) {
-                    Icon(ImageVector.vectorResource(R.drawable.symbol_location_on), contentDescription = null)
-                }
-            }
-            Spacer(modifier = Modifier.size(4.dp))
-            FormattingButtons(onFormat = onFormat)
         }
     }
 }
@@ -444,19 +416,22 @@ internal fun MemoEditorTextField(
     enabled: Boolean = true,
     errorMessage: String? = null,
 ) {
+    val panelColor = MaterialTheme.colorScheme.surfaceContainerLow
     TextField(
         modifier = modifier,
         value = text,
-        label = { Text(label) },
+        placeholder = { Text(label, style = MaterialTheme.typography.bodyMedium) },
         onValueChange = onTextChange,
         enabled = enabled,
-        shape = MaterialTheme.shapes.large,
-        textStyle = MaterialTheme.typography.bodyLarge,
+        shape = androidx.compose.ui.graphics.RectangleShape,
+        textStyle = MaterialTheme.typography.bodyMedium,
         isError = errorMessage != null,
         supportingText = errorMessage?.let { message -> { Text(message) } },
         colors = TextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            focusedContainerColor = panelColor,
+            unfocusedContainerColor = panelColor,
+            disabledContainerColor = panelColor,
+            errorContainerColor = panelColor,
             focusedIndicatorColor = Color.Transparent,
             unfocusedIndicatorColor = Color.Transparent,
             disabledIndicatorColor = Color.Transparent,
@@ -479,6 +454,13 @@ internal fun MemoInputEditor(
     inputViewModel: MemoInputViewModel,
     location: MemoLocation? = null,
     onLocationClick: () -> Unit = {},
+    title: String,
+    onTitleChange: (String) -> Unit,
+    previewContent: String?,
+    host: String,
+    taskCount: String,
+    compact: Boolean = false,
+    tags: @Composable () -> Unit = {},
 ) {
     val imageResources = remember(uploadResources) {
         uploadResources.filter { it.mimeType?.startsWith("image/") == true }
@@ -516,53 +498,106 @@ internal fun MemoInputEditor(
                 }
             )
     ) {
-        MemoEditorTextField(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .weight(1f)
-                .focusRequester(focusRequester),
-            text = text,
-            onTextChange = onTextChange,
-            label = R.string.any_thoughts.string
+        if (!compact) MemoTaskBadge(taskCount, Modifier.align(Alignment.End).padding(top = 16.dp, end = 16.dp))
+        TextField(
+            modifier = Modifier.fillMaxWidth(),
+            value = title,
+            onValueChange = onTitleChange,
+            placeholder = { Text(stringResource(R.string.kubus_memo_title), style = MaterialTheme.typography.headlineSmall) },
+            singleLine = true,
+            enabled = previewContent == null,
+            trailingIcon = if (compact) {
+                { MemoTaskBadge(taskCount, Modifier.padding(end = 12.dp)) }
+            } else null,
+            textStyle = MaterialTheme.typography.headlineSmall,
+            shape = MaterialTheme.shapes.medium,
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                disabledContainerColor = Color.Transparent,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                disabledIndicatorColor = Color.Transparent,
+            ),
         )
-
-        location?.let {
-            MemoLocationRow(it, Modifier.padding(horizontal = 20.dp), onClick = onLocationClick)
+        if (previewContent == null) {
+            val scheme = MaterialTheme.colorScheme
+            val inputStyle = MaterialTheme.typography.bodyMedium
+            val interaction = remember { MutableInteractionSource() }
+            BasicTextField(
+                value = text,
+                onValueChange = onTextChange,
+                modifier = Modifier.fillMaxWidth().weight(1f).focusRequester(focusRequester),
+                textStyle = inputStyle.copy(color = scheme.onSurface),
+                cursorBrush = SolidColor(scheme.primary),
+                interactionSource = interaction,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                decorationBox = { field ->
+                    TextFieldDefaults.DecorationBox(
+                        value = text.text,
+                        innerTextField = field,
+                        enabled = true,
+                        singleLine = false,
+                        visualTransformation = VisualTransformation.None,
+                        interactionSource = interaction,
+                        placeholder = { Text(R.string.any_thoughts.string, style = inputStyle) },
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = if (compact) 4.dp else 8.dp),
+                        container = {},
+                    )
+                },
+            )
+        } else {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)) {
+                Markdown(previewContent, imageBaseUrl = host)
+            }
         }
 
-        if (imageResources.isNotEmpty()) {
-            LazyRow(
-                modifier = Modifier
-                    .height(80.dp)
-                    .padding(
+        if (location != null || uploadResources.isNotEmpty()) {
+            Column(
+                if (compact) Modifier.heightIn(max = 88.dp).verticalScroll(rememberScrollState()) else Modifier,
+            ) {
+                location?.let {
+                    MemoLocationRow(it, Modifier.padding(horizontal = 20.dp), onClick = onLocationClick)
+                }
+                if (imageResources.isNotEmpty()) LazyRow(
+                    modifier = Modifier.height(80.dp).padding(
                         start = 15.dp,
                         end = 15.dp,
-                        bottom = if (attachmentResources.isEmpty()) 15.dp else 8.dp
+                        bottom = if (attachmentResources.isEmpty()) 15.dp else 8.dp,
                     ),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(imageResources, key = { it.identifier }) { resource ->
-                    InputImage(resource = resource, inputViewModel = inputViewModel)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(imageResources, key = { it.identifier }) { resource ->
+                        InputImage(resource = resource, inputViewModel = inputViewModel)
+                    }
+                }
+                if (attachmentResources.isNotEmpty()) LazyRow(
+                    modifier = Modifier.padding(horizontal = 15.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(attachmentResources, key = { it.identifier }) { resource ->
+                        Attachment(
+                            resource = resource,
+                            onRemove = { inputViewModel.deleteResource(resource.identifier) },
+                        )
+                    }
                 }
             }
         }
-
-        if (attachmentResources.isNotEmpty()) {
-            LazyRow(
-                modifier = Modifier
-                    .padding(start = 15.dp, end = 15.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(attachmentResources, key = { it.identifier }) { resource ->
-                    Attachment(
-                        resource = resource,
-                        onRemove = { inputViewModel.deleteResource(resource.identifier) }
-                    )
-                }
-            }
-        }
+        tags()
     }
+}
+
+@Composable
+private fun MemoTaskBadge(text: String, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Text(
+        text,
+        modifier.background(scheme.surfaceContainerLow).padding(horizontal = 8.dp, vertical = 4.dp),
+        color = scheme.onSurfaceVariant,
+        style = MaterialTheme.typography.labelSmall,
+        maxLines = 1,
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

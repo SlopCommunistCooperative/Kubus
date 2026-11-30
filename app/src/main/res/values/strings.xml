@@ -84,7 +84,7 @@
     <string name="memo_comments">Comments</string>
     <string name="memo_comment_reply">Reply</string>
     <string name="memo_comment_write">Write a comment</string>
-    <string name="memo_comment_post">Post comment</string>
+    <string name="memo_comment_post">Post Comment</string>
     <string name="memo_comment_visibility">Who can see this? %1$s</string>
     <string name="memo_comment_view_all">View all comments</string>
     <string name="memo_comment_load_failed">Could not load comments.</string>
@@ -104,7 +104,7 @@
     <string name="local_account_description">Store memos only on this device.</string>
     <string name="local_account_non_removable">Local account cannot be removed.</string>
     <string name="memos_account_description">Connect to a Memos server to sync data.</string>
-    <string name="sync_status_sync_now">Sync now</string>
+    <string name="sync_status_sync_now">Sync Now</string>
     <string name="sync_status_unsynced">Unsynced changes</string>
     <string name="memo_sync_pending">Memo not synced</string>
     <string name="preferences">Preferences</string>
@@ -220,7 +220,7 @@
     <!-- Navigation & redesigned surfaces -->
     <string name="nav_me">Me</string>
     <string name="activity">Activity</string>
-    <string name="all_tags">All tags</string>
+    <string name="all_tags">All Tags</string>
     <string name="no_tags">No tags yet</string>
     <string name="no_archived_memos">No archived memos</string>
     <string name="no_resources">No resources yet</string>

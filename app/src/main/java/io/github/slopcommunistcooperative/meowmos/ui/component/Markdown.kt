@@ -1,15 +1,23 @@
 package io.github.slopcommunistcooperative.meowmos.ui.component
 
 import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
@@ -21,6 +29,7 @@ import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
@@ -28,22 +37,36 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.mikepenz.markdown.coil3.Coil3ImageTransformerImpl
 import com.mikepenz.markdown.compose.components.markdownComponents
+import com.mikepenz.markdown.compose.elements.MarkdownBlockQuote
 import com.mikepenz.markdown.compose.elements.MarkdownCheckBox
-import com.mikepenz.markdown.compose.elements.highlightedCodeBlock
+import com.mikepenz.markdown.compose.elements.MarkdownCodeFence
+import com.mikepenz.markdown.compose.elements.MarkdownParagraph
 import com.mikepenz.markdown.compose.elements.highlightedCodeFence
+import com.mikepenz.markdown.m3.markdownColor
 import com.mikepenz.markdown.m3.markdownTypography
 import com.mikepenz.markdown.model.ImageData
 import com.mikepenz.markdown.model.ImageTransformer
 import com.mikepenz.markdown.model.markdownAnnotator
+import com.mikepenz.markdown.model.markdownDimens
 import com.mikepenz.markdown.model.markdownAnnotatorConfig
+import com.mikepenz.markdown.model.markdownPadding
 import com.mikepenz.markdown.model.rememberMarkdownState
 import com.mikepenz.markdown.utils.EntityConverter
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusMono
 import io.github.slopcommunistcooperative.meowmos.util.findCustomTagMatches
 import io.github.slopcommunistcooperative.meowmos.util.getCustomTagName
+import io.github.slopcommunistcooperative.meowmos.util.hasAncestorOfType
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCodeSurface
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
 import io.github.slopcommunistcooperative.meowmos.util.isCustomTagSupportedNode
+import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.MarkdownTokenTypes
+import org.intellij.markdown.flavours.gfm.GFMTokenTypes
+import org.intellij.markdown.ast.findChildOfType
 import org.intellij.markdown.ast.getTextInNode
 import com.mikepenz.markdown.m3.Markdown as M3Markdown
+
+private val QuoteNodes = setOf(MarkdownElementTypes.BLOCK_QUOTE)
 
 @Composable
 fun Markdown(
@@ -53,23 +76,31 @@ fun Markdown(
     imageBaseUrl: String? = null,
     checkboxChange: ((checked: Boolean, startOffset: Int, endOffset: Int) -> Unit)? = null,
     selectable: Boolean = false,
+    compact: Boolean = false,
     onTagClick: ((tag: String) -> Unit)? = null,
 ) {
     fun withOptionalTextAlign(style: TextStyle): TextStyle {
         return if (textAlign == null) style else style.copy(textAlign = textAlign)
     }
 
-    val bodyTextStyle = withOptionalTextAlign(MaterialTheme.typography.bodyLarge)
-    val h1TextStyle = withOptionalTextAlign(MaterialTheme.typography.headlineLarge)
-    val h2TextStyle = withOptionalTextAlign(MaterialTheme.typography.headlineMedium)
-    val h3TextStyle = withOptionalTextAlign(MaterialTheme.typography.headlineSmall)
+    val scheme = MaterialTheme.colorScheme
+    val bodyTextStyle = withOptionalTextAlign(MaterialTheme.typography.bodyMedium)
+    val h1TextStyle = withOptionalTextAlign(
+        if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
+    )
+    val h2TextStyle = withOptionalTextAlign(MaterialTheme.typography.titleMedium)
+    val h3TextStyle = withOptionalTextAlign(MaterialTheme.typography.titleMedium)
     val h4TextStyle = withOptionalTextAlign(MaterialTheme.typography.titleLarge)
     val h5TextStyle = withOptionalTextAlign(MaterialTheme.typography.titleMedium)
     val h6TextStyle = withOptionalTextAlign(MaterialTheme.typography.titleSmall)
+    val monoTextStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = KubusMono)
+    val quoteLineStyle = bodyTextStyle.copy(color = Color.Transparent, fontStyle = FontStyle.Italic)
+    val defaultBulletList = remember { markdownComponents().unorderedList }
     val uriHandler = LocalUriHandler.current
     val tagLinkStyle = TextLinkStyles(
         style = SpanStyle(
             color = MaterialTheme.colorScheme.primary,
+            fontFamily = KubusMono,
             textDecoration = TextDecoration.Underline,
         )
     )
@@ -106,6 +137,18 @@ fun Markdown(
             markdownState = markdownState,
             modifier = modifier,
             imageTransformer = imageTransformer,
+            colors = markdownColor(
+                codeBackground = KubusCodeSurface,
+                inlineCodeBackground = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ),
+            dimens = markdownDimens(codeBackgroundCornerSize = 0.dp, blockQuoteThickness = 0.dp, tableCornerSize = 0.dp),
+            padding = markdownPadding(
+                listItemTop = 1.dp,
+                listItemBottom = 1.dp,
+                blockQuote = PaddingValues(0.dp),
+                blockQuoteText = PaddingValues(0.dp),
+                codeBlock = PaddingValues(12.dp),
+            ),
             typography = markdownTypography(
                 h1 = h1TextStyle,
                 h2 = h2TextStyle,
@@ -114,6 +157,9 @@ fun Markdown(
                 h5 = h5TextStyle,
                 h6 = h6TextStyle,
                 text = bodyTextStyle,
+                code = monoTextStyle.copy(color = scheme.tertiary),
+                inlineCode = monoTextStyle,
+                quote = bodyTextStyle.copy(fontStyle = FontStyle.Italic),
                 paragraph = bodyTextStyle,
                 ordered = bodyTextStyle,
                 bullet = bodyTextStyle,
@@ -172,8 +218,43 @@ fun Markdown(
                 }
             ),
             components = markdownComponents(
-                codeFence = highlightedCodeFence,
-                codeBlock = highlightedCodeBlock,
+                codeFence = { model ->
+                    if (model.node.findChildOfType(MarkdownTokenTypes.FENCE_LANG) == null) {
+                        MarkdownCodeFence(model.content, model.node, model.typography.code)
+                    } else {
+                        highlightedCodeFence(model)
+                    }
+                },
+                paragraph = { model ->
+                    val marker = model.node.parent?.takeIf { it.type == MarkdownElementTypes.LIST_ITEM }
+                        ?.findChildOfType(GFMTokenTypes.CHECK_BOX)
+                    val checked = marker?.getTextInNode(model.content)?.contains("[x]") == true
+                    val quoted = hasAncestorOfType(model.node, QuoteNodes)
+                    val style = model.typography.paragraph
+                    MarkdownParagraph(
+                        model.content, model.node, style = when {
+                            checked && quoted -> style.copy(fontStyle = FontStyle.Italic, textDecoration = TextDecoration.LineThrough, color = scheme.onSurfaceVariant)
+                            checked -> style.copy(textDecoration = TextDecoration.LineThrough, color = scheme.onSurfaceVariant)
+                            quoted -> style.copy(fontStyle = FontStyle.Italic)
+                            else -> style
+                        },
+                    )
+                },
+                unorderedList = { model ->
+                    val tasks = model.node.children.any { item -> item.children.any { it.type == GFMTokenTypes.CHECK_BOX } }
+                    if (tasks) {
+                        Box(Modifier.fillMaxWidth().background(scheme.surfaceContainerLow).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            defaultBulletList(model)
+                        }
+                    } else {
+                        defaultBulletList(model)
+                    }
+                },
+                blockQuote = {
+                    Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(12.dp)) {
+                        MarkdownBlockQuote(it.content, it.node, quoteLineStyle)
+                    }
+                },
                 checkbox = {
                     val node = it.node
                     MarkdownCheckBox(
@@ -184,12 +265,13 @@ fun Markdown(
                             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
                                 Checkbox(
                                     checked = checked,
+                                    colors = CheckboxDefaults.colors(checkedColor = KubusCobalt, checkmarkColor = Color.White),
                                     onCheckedChange = if (checkboxChange != null) {
                                         { checkboxChange(!checked, node.startOffset, node.endOffset) }
                                     } else {
                                         null
                                     },
-                                    modifier = modifier.semantics {
+                                    modifier = modifier.scale(0.75f).semantics {
                                         role = Role.Checkbox
                                         stateDescription = if (checked) "Checked" else "Unchecked"
                                     },

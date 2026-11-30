@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kubus_all_media">All Media</string>
+    <string name="kubus_images">Images</string>
+    <string name="kubus_files">Files</string>
+    <string name="kubus_search_media">Search attachments</string>
+    <string name="kubus_memos_backend">Memos backend</string>
+    <string name="kubus_connected">Connected</string>
+    <string name="kubus_not_connected">Not connected</string>
+    <string name="kubus_switch_server">Switch Server</string>
+    <string name="kubus_server_switch_failed">Could not connect to the selected server.</string>
+    <string name="kubus_account_management">Account Management</string>
+    <string name="kubus_family_members">Family Members</string>
+    <string name="kubus_family_members_scope">People seen in loaded family discussions on this device. This is not the server’s membership roster.</string>
+    <string name="kubus_no_family_activity">No family participants have appeared yet.</string>
+</resources>

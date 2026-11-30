@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kubus_gallery">图库</string>
+    <string name="kubus_family_space">家庭空间</string>
+    <string name="kubus_personal">个人</string>
+</resources>

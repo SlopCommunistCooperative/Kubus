@@ -7,6 +7,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import java.util.Locale
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -18,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -78,27 +80,25 @@ class UiComponentsTest {
     @get:Rule val compose = createComposeRule()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
-    @Test fun postingSpaceAppearsBeforePostAndCanBeCleared() {
-        val family = MemoSpace("spaces/family", "Family")
+    @Test fun postingSpaceCanBeSelectedAndCleared() {
+        val family = MemoSpace("spaces/family", "Family notes and household projects for the coming year")
         val noSpace = context.getString(R.string.memo_no_space)
+        val spaces = context.getString(R.string.kubus_spaces)
         compose.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 var selected by remember { mutableStateOf<MemoSpace?>(null) }
-                MemoInputTopBar(isEditMode = false, initialized = true, canSubmit = true, onClose = {}, onSubmit = {}, destination = {
-                    MemoSpacePicker(listOf(family), selected?.name, null) { selected = it }
-                })
+                MemoSpacePicker(
+                    listOf(family), selected?.name, null, active = selected != null,
+                    modifier = Modifier.width(156.dp), onSelect = { selected = it },
+                )
             }
         }
-        val picker = compose.onNodeWithText(noSpace)
-        val post = compose.onNodeWithContentDescription(context.getString(R.string.post))
-        val pickerBounds = picker.fetchSemanticsNode().boundsInRoot
-        val postBounds = post.fetchSemanticsNode().boundsInRoot
-        assertTrue(pickerBounds.right <= postBounds.left)
+        val picker = compose.onNodeWithText(spaces)
         picker.performClick()
         compose.onNodeWithText(family.title).performClick().assertIsDisplayed()
         compose.onNodeWithText(family.title).performClick()
         compose.onNodeWithText(noSpace).performClick()
-        compose.onNodeWithText(noSpace).assertIsDisplayed()
+        picker.assertIsDisplayed()
     }
 
     @Test fun backWaitsForTheRememberedSpaceBeforeSaving() {
@@ -111,14 +111,11 @@ class UiComponentsTest {
                 MemoInputTopBar(
                     isEditMode = false,
                     initialized = destination != null,
-                    canSubmit = true,
                     onClose = { publishedTo += destination?.name },
-                    onSubmit = { publishedTo += destination?.name },
-                    destination = {},
+                    mode = {},
                 )
             }
         }
-        compose.onNodeWithContentDescription(context.getString(R.string.post)).assertIsNotEnabled()
         Espresso.pressBack()
         compose.runOnIdle {
             assertTrue(publishedTo.isEmpty())
@@ -151,14 +148,13 @@ class UiComponentsTest {
         compose.onNodeWithText(privateLabel).assertIsDisplayed()
     }
 
-    @Test fun bottomNavigationSwitchesDestinationsAndRespectsDestinationList() {
+    @Test fun bottomNavigationShowsThreeDestinationsAndSwitchesTabs() {
         var selected by mutableStateOf(RouteName.MEMOS)
-        val localDestinations = KubusDestination.entries.filterNot { it == KubusDestination.EXPLORE }
         compose.setContent {
             KubusTheme(dynamicColor = false) {
                 MemosNavigationScaffold(
                     useRail = false,
-                    destinations = localDestinations,
+                    destinations = KubusDestination.entries,
                     selectedRoute = selected,
                     onSelectDestination = { selected = it.route },
                     onCompose = {},
@@ -168,7 +164,7 @@ class UiComponentsTest {
             }
         }
         compose.onNodeWithText(context.getString(R.string.memos)).assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.resources)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.kubus_gallery)).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.nav_me)).assertIsDisplayed()
         compose.onAllNodesWithText(context.getString(R.string.explore)).assertCountEquals(0)
         compose.onNodeWithText(context.getString(R.string.nav_me)).performClick()
@@ -179,7 +175,7 @@ class UiComponentsTest {
         }
         val zhContext = context.createConfigurationContext(zhConfig)
         assertEquals(
-            listOf("笔记", "探索", "资源", "我"),
+            listOf("笔记", "图库", "我"),
             KubusDestination.entries.map { zhContext.getString(it.labelRes) },
         )
     }
@@ -208,7 +204,7 @@ class UiComponentsTest {
                 }
             }
         }
-        val resources = compose.onNodeWithText(context.getString(R.string.resources))
+        val resources = compose.onNodeWithText(context.getString(R.string.kubus_gallery))
         resources.performClick()
         compose.onNodeWithText("Images").performClick()
         compose.onNodeWithText("Other files").assertIsDisplayed()

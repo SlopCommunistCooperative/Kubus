@@ -1,5 +1,6 @@
 package io.github.slopcommunistcooperative.meowmos.ui.page.memos
 
+import android.net.Uri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,17 +30,32 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusEmptyState
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavController
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
+
+private val MemoSplitWidth = 840.dp
 
 @Composable
 internal fun MemoBrowser(listPane: @Composable ((String) -> Unit) -> Unit) {
     val account by LocalUserState.current.currentAccount.collectAsStateWithLifecycle()
+    val rootNav = LocalRootNavController.current
+    val focus = LocalFocusManager.current
     // A selected memo and its pane history belong to one account only.
     key(account?.accountKey()) {
-        MemoListDetailLayout(
-            listPane = listPane,
-            detailPane = { identifier, onBack -> MemoDetailContent(identifier, onBack) },
-        )
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            if (maxWidth < MemoSplitWidth) {
+                listPane { identifier ->
+                    focus.clearFocus()
+                    rootNav.navigate("${RouteName.MEMO_DETAIL}?memoId=${Uri.encode(identifier)}") { launchSingleTop = true }
+                }
+            } else {
+                MemoListDetailLayout(
+                    listPane = listPane,
+                    detailPane = { identifier, onBack -> MemoDetailContent(identifier, onBack) },
+                )
+            }
+        }
     }
 }
 
@@ -56,7 +72,7 @@ internal fun MemoListDetailLayout(
         // Window width also includes the permanent drawer. Use the space actually
         // available to these panes, while retaining folding/hinge information.
         val directive = calculatePaneScaffoldDirective(adaptiveInfo).copy(
-            maxHorizontalPartitions = if (maxWidth >= 840.dp) 2 else 1,
+            maxHorizontalPartitions = if (maxWidth >= MemoSplitWidth) 2 else 1,
         )
         val navigator = rememberListDetailPaneScaffoldNavigator<String>(
             scaffoldDirective = directive,

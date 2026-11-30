@@ -33,7 +33,6 @@ import io.github.slopcommunistcooperative.meowmos.data.model.MemosAccount
 import io.github.slopcommunistcooperative.meowmos.data.model.displayTitle
 import io.github.slopcommunistcooperative.meowmos.ext.string
 import io.github.slopcommunistcooperative.meowmos.ui.component.MemosIcon
-import io.github.slopcommunistcooperative.meowmos.ui.component.kubusCardBorder
 import io.github.slopcommunistcooperative.meowmos.ui.component.kubusCardColors
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -71,7 +70,6 @@ fun MemosAccountPage(
                     .padding(16.dp),
                 shape = MaterialTheme.shapes.medium,
                 colors = kubusCardColors(),
-                border = kubusCardBorder(),
             ) {
                 Column(Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
