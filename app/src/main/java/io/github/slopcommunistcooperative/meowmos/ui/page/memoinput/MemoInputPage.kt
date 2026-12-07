@@ -105,6 +105,13 @@ import io.github.slopcommunistcooperative.meowmos.viewmodel.remoteIdFromSpaceMem
 
 private const val MaxSelectableImages = 100
 
+private sealed interface EditorSource {
+    data class LocalMemo(val identifier: String) : EditorSource
+    data class SpaceMemo(val identifier: String) : EditorSource
+    data class SharedContent(val content: ShareContent) : EditorSource
+    data object NewDraft : EditorSource
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MemoInputPage(
@@ -120,11 +127,21 @@ fun MemoInputPage(
     val memosViewModel = LocalMemos.current
     val userStateViewModel = LocalUserState.current
     var currentAccount by remember { mutableStateOf<Account?>(null) }
-    val isRemoteSpaceEdit = isSpaceMemoIdentifier(memoIdentifier)
+    val source = remember(memoIdentifier, shareContent) {
+        when {
+            isSpaceMemoIdentifier(memoIdentifier) -> EditorSource.SpaceMemo(requireNotNull(memoIdentifier))
+            memoIdentifier != null -> EditorSource.LocalMemo(memoIdentifier)
+            shareContent != null -> EditorSource.SharedContent(shareContent)
+            else -> EditorSource.NewDraft
+        }
+    }
+    val isRemoteSpaceEdit = source is EditorSource.SpaceMemo
     var spaceMemoBaseline by remember { mutableStateOf<SpaceMemoEntity?>(null) }
     var resolvingConflictDraft by rememberSaveable { mutableStateOf(false) }
-    val memo = remember {
-        if (isRemoteSpaceEdit) null else memosViewModel.memos.toList().find { it.identifier == memoIdentifier }
+    val memo = remember(source) {
+        if (source is EditorSource.LocalMemo) {
+            memosViewModel.memos.toList().find { it.identifier == source.identifier }
+        } else null
     }
     // What the editor was loaded from: `memo`, replaced by the database row once it is read (the list
     // copy above is not refreshed while a push or sync runs, so it can be older).
@@ -607,57 +624,76 @@ fun MemoInputPage(
     LaunchedEffect(Unit) {
         viewModel.autosaveIdentifier = autosaveIdentifier
         viewModel.uploadResources.clear()
-        if (isRemoteSpaceEdit && memoIdentifier != null) {
-            val loadedSpace = memosViewModel.loadSpaceMemoEntity(memoIdentifier)
-            val conflictDraft = memosViewModel.consumePendingConflictDraft(memoIdentifier)
-            if (loadedSpace != null) {
-                spaceMemoBaseline = loadedSpace
-                initialContent = loadedSpace.content
-                if (!editorRestored) {
-                    val contentToLoad = conflictDraft?.content ?: loadedSpace.content
-                    currentVisibility = conflictDraft?.visibility ?: loadedSpace.visibility
-                    currentSpace = loadedSpace.space.ifEmpty { null }
-                    locationState = MemoLocationChange(loadedSpace.location)
-                    if (conflictDraft != null) {
-                        resolvingConflictDraft = true
-                        if (conflictDraft.pinned != loadedSpace.pinned) {
-                            pinOverride = conflictDraft.pinned
+        var initialRow: io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity? = null
+        when (source) {
+            is EditorSource.SpaceMemo -> {
+                val loadedSpace = memosViewModel.loadSpaceMemoEntity(source.identifier)
+                val conflictDraft = memosViewModel.consumePendingConflictDraft(source.identifier)
+                if (loadedSpace != null) {
+                    spaceMemoBaseline = loadedSpace
+                    initialContent = loadedSpace.content
+                    if (!editorRestored) {
+                        val contentToLoad = conflictDraft?.content ?: loadedSpace.content
+                        currentVisibility = conflictDraft?.visibility ?: loadedSpace.visibility
+                        currentSpace = loadedSpace.space.ifEmpty { null }
+                        locationState = MemoLocationChange(loadedSpace.location)
+                        if (conflictDraft != null) {
+                            resolvingConflictDraft = true
+                            if (conflictDraft.pinned != loadedSpace.pinned) {
+                                pinOverride = conflictDraft.pinned
+                            }
                         }
+                        loadContent(contentToLoad)
                     }
-                    loadContent(contentToLoad)
                 }
             }
-        }
-        val initialRow = if (isRemoteSpaceEdit) null else (memo ?: (memoIdentifier ?: autosaveIdentifier)?.let { viewModel.loadMemo(it) })
-        when {
-            initialRow != null -> {
-                viewModel.uploadResources.addAll(initialRow.resources)
-                initialContent = initialRow.content
-                // Adopt the database row if the list copy was stale and nothing was edited yet
-                val fresh = viewModel.loadMemo(initialRow.identifier) ?: initialRow
-                if (!editorRestored && (memo == null || isUntouchedExistingMemo())) {
+
+            is EditorSource.LocalMemo -> {
+                val loaded = memo ?: (source.identifier).let { viewModel.loadMemo(it) }
+                initialRow = loaded
+                if (loaded != null) {
+                    viewModel.uploadResources.addAll(loaded.resources)
+                    initialContent = loaded.content
+                    // Adopt the database row if the list copy was stale and nothing was edited yet
+                    val fresh = viewModel.loadMemo(loaded.identifier) ?: loaded
+                    if (!editorRestored && (memo == null || isUntouchedExistingMemo())) {
+                        baseline = fresh
+                        initialContent = fresh.content
+                        currentVisibility = fresh.visibility
+                        currentSpace = fresh.space?.ifEmpty { null }
+                        locationState = MemoLocationChange(fresh.location)
+                        viewModel.uploadResources.clear()
+                        viewModel.uploadResources.addAll(fresh.resources)
+                        loadContent(fresh.content)
+                    }
                     baseline = fresh
-                    initialContent = fresh.content
-                    currentVisibility = fresh.visibility
-                    currentSpace = fresh.space?.ifEmpty { null }
-                    locationState = MemoLocationChange(fresh.location)
-                    viewModel.uploadResources.clear()
-                    viewModel.uploadResources.addAll(fresh.resources)
-                    loadContent(fresh.content)
-                }
-                baseline = fresh
-            }
-
-            shareContent != null && !editorRestored -> {
-                loadContent(shareContent.text)
-                for (item in shareContent.images) {
-                    uploadImage(item)
                 }
             }
 
-            else -> {
-                // After process death with an autosaved row, the restored text is newer than the draft
-                if (autosaveIdentifier == null && !editorRestored) {
+            is EditorSource.SharedContent -> {
+                val existingAutosave = autosaveIdentifier?.let { viewModel.loadMemo(it) }
+                initialRow = existingAutosave
+                if (existingAutosave != null) {
+                    viewModel.uploadResources.addAll(existingAutosave.resources)
+                    initialContent = existingAutosave.content
+                    baseline = existingAutosave
+                } else if (!editorRestored) {
+                    loadContent(source.content.text)
+                    for (item in source.content.images) {
+                        uploadImage(item)
+                    }
+                }
+            }
+
+            EditorSource.NewDraft -> {
+                val existingAutosave = autosaveIdentifier?.let { viewModel.loadMemo(it) }
+                initialRow = existingAutosave
+                if (existingAutosave != null) {
+                    viewModel.uploadResources.addAll(existingAutosave.resources)
+                    initialContent = existingAutosave.content
+                    baseline = existingAutosave
+                } else if (!editorRestored) {
+                    // After process death with an autosaved row, the restored text is newer than the draft
                     if (locationState.value == null) locationState = MemoLocationChange(viewModel.draftLocation.first())
                     viewModel.draft.first()?.let {
                         loadContent(it)

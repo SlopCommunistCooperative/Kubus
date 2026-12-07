@@ -141,7 +141,7 @@ fun Navigation(dynamicColor: Boolean) {
 
                 composable("${RouteName.EDIT}?memoId={id}"
                 ) { entry ->
-                    KubusTheme { MemoInputPage(memoIdentifier = entry.arguments?.getString("id")) }
+                    KubusTheme { MemoInputPage(memoIdentifier = entry.arguments?.getString("id")?.let(Uri::decode)) }
                 }
 
                 composable(RouteName.RESOURCE) {
