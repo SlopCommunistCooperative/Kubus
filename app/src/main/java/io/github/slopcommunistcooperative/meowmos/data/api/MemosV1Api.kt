@@ -40,6 +40,9 @@ interface MemosV1Api {
     @POST("api/v1/memos")
     suspend fun createMemo(@Body body: MemosV1CreateMemoRequest): ApiResponse<MemosV1Memo>
 
+    @GET("api/v1/memos/{id}")
+    suspend fun getMemo(@Path("id") memoId: String): ApiResponse<MemosV1Memo>
+
     @GET("api/v1/memos/{id}/comments")
     suspend fun listComments(
         @Path("id") memoId: String,

@@ -76,6 +76,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import io.github.slopcommunistcooperative.meowmos.KubusFileProvider
 import io.github.slopcommunistcooperative.meowmos.R
+import io.github.slopcommunistcooperative.meowmos.data.local.entity.SpaceMemoEntity
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocation
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocationChange
@@ -99,6 +100,8 @@ import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
 import io.github.slopcommunistcooperative.meowmos.viewmodel.MemoInputViewModel
+import io.github.slopcommunistcooperative.meowmos.viewmodel.isSpaceMemoIdentifier
+import io.github.slopcommunistcooperative.meowmos.viewmodel.remoteIdFromSpaceMemoIdentifier
 
 private const val MaxSelectableImages = 100
 
@@ -117,12 +120,18 @@ fun MemoInputPage(
     val memosViewModel = LocalMemos.current
     val userStateViewModel = LocalUserState.current
     var currentAccount by remember { mutableStateOf<Account?>(null) }
-    val memo = remember { memosViewModel.memos.toList().find { it.identifier == memoIdentifier } }
+    val isRemoteSpaceEdit = isSpaceMemoIdentifier(memoIdentifier)
+    var spaceMemoBaseline by remember { mutableStateOf<SpaceMemoEntity?>(null) }
+    var resolvingConflictDraft by rememberSaveable { mutableStateOf(false) }
+    val memo = remember {
+        if (isRemoteSpaceEdit) null else memosViewModel.memos.toList().find { it.identifier == memoIdentifier }
+    }
     // What the editor was loaded from: `memo`, replaced by the database row once it is read (the list
     // copy above is not refreshed while a push or sync runs, so it can be older).
     var baseline by remember { mutableStateOf(memo) }
-    val autosaveEnabled by viewModel.autosaveEnabled.collectAsStateWithLifecycle(initialValue = false)
-    var autosaveIdentifier by rememberSaveable { mutableStateOf(memoIdentifier ?: memo?.identifier) }
+    val rawAutosaveEnabled by viewModel.autosaveEnabled.collectAsStateWithLifecycle(initialValue = false)
+    val autosaveEnabled = rawAutosaveEnabled && !isRemoteSpaceEdit
+    var autosaveIdentifier by rememberSaveable { mutableStateOf(if (isRemoteSpaceEdit) null else (memoIdentifier ?: memo?.identifier)) }
     var editorRestored by rememberSaveable { mutableStateOf(false) }
     var initialized by remember { mutableStateOf(false) }
     var autosaveDirty by remember { mutableStateOf(false) }
@@ -148,8 +157,8 @@ fun MemoInputPage(
     )) { mutableStateOf(MemoLocationChange(memo?.location)) }
     var showLocationDialog by rememberSaveable { mutableStateOf(false) }
     var visibilityMenuExpanded by remember { mutableStateOf(false) }
-    val pinned = pinOverride ?: baseline?.pinned ?: false
-    val hasPendingPin = pinOverride != null && pinned != (baseline?.pinned ?: false)
+    val pinned = pinOverride ?: spaceMemoBaseline?.pinned ?: baseline?.pinned ?: false
+    val hasPendingPin = pinOverride != null && pinned != (spaceMemoBaseline?.pinned ?: baseline?.pinned ?: false)
     suspend fun savePin(identifier: String) {
         if (hasPendingPin) {
             memosViewModel.updateMemoPinned(identifier, pinned).suspendOnErrorMessage { snackbarState.showSnackbar(it) }
@@ -205,6 +214,34 @@ fun MemoInputPage(
     fun submit() = coroutineScope.launch {
         val content = currentContent()
         val tags = extractCustomTags(content)
+
+        val spaceTarget = spaceMemoBaseline
+        if (isRemoteSpaceEdit && spaceTarget != null) {
+            val response = if (resolvingConflictDraft || spaceTarget.hasConflict) {
+                memosViewModel.resolveSpaceMemoConflict(
+                    remoteId = spaceTarget.remoteId,
+                    resolvedContent = content,
+                    visibility = currentVisibility,
+                    pinned = pinned,
+                )
+            } else {
+                memosViewModel.updateSpaceMemo(
+                    remoteId = spaceTarget.remoteId,
+                    content = content,
+                    visibility = currentVisibility,
+                    pinned = pinned,
+                    location = MemoLocationChange(locationState.value),
+                    space = spaceForUpdate()?.ifEmpty { null } ?: spaceTarget.space,
+                )
+            }
+            response.suspendOnSuccess {
+                exiting = true
+                navController.popBackStack()
+            }.suspendOnErrorMessage { message ->
+                snackbarState.showSnackbar(message)
+            }
+            return@launch
+        }
 
         if (autosaveEnabled && isUntouchedExistingMemo()) {
             baseline?.let { savePin(it.identifier) }
@@ -276,10 +313,14 @@ fun MemoInputPage(
             }
             return
         }
-        if (currentContent() != initialContent || hasPendingPin || locationState.value != baseline?.location ||
-            currentVisibility != (baseline?.visibility ?: initialVisibility) ||
-            (memoIdentifier != null && currentSpace != baseline?.space?.ifEmpty { null }) ||
-            viewModel.uploadResources.size != (baseline?.resources?.size ?: 0)
+        val existingLocation = spaceMemoBaseline?.location ?: baseline?.location
+        val existingVisibility = spaceMemoBaseline?.visibility ?: baseline?.visibility ?: initialVisibility
+        val existingSpace = spaceMemoBaseline?.space?.ifEmpty { null } ?: baseline?.space?.ifEmpty { null }
+        val existingResourceCount = baseline?.resources?.size ?: 0
+        if (currentContent() != initialContent || hasPendingPin || locationState.value != existingLocation ||
+            currentVisibility != existingVisibility ||
+            (memoIdentifier != null && currentSpace != existingSpace) ||
+            viewModel.uploadResources.size != existingResourceCount
         ) {
             showExitConfirmation = true
         } else {
@@ -566,7 +607,28 @@ fun MemoInputPage(
     LaunchedEffect(Unit) {
         viewModel.autosaveIdentifier = autosaveIdentifier
         viewModel.uploadResources.clear()
-        val initialRow = memo ?: (memoIdentifier ?: autosaveIdentifier)?.let { viewModel.loadMemo(it) }
+        if (isRemoteSpaceEdit && memoIdentifier != null) {
+            val loadedSpace = memosViewModel.loadSpaceMemoEntity(memoIdentifier)
+            val conflictDraft = memosViewModel.consumePendingConflictDraft(memoIdentifier)
+            if (loadedSpace != null) {
+                spaceMemoBaseline = loadedSpace
+                initialContent = loadedSpace.content
+                if (!editorRestored) {
+                    val contentToLoad = conflictDraft?.content ?: loadedSpace.content
+                    currentVisibility = conflictDraft?.visibility ?: loadedSpace.visibility
+                    currentSpace = loadedSpace.space.ifEmpty { null }
+                    locationState = MemoLocationChange(loadedSpace.location)
+                    if (conflictDraft != null) {
+                        resolvingConflictDraft = true
+                        if (conflictDraft.pinned != loadedSpace.pinned) {
+                            pinOverride = conflictDraft.pinned
+                        }
+                    }
+                    loadContent(contentToLoad)
+                }
+            }
+        }
+        val initialRow = if (isRemoteSpaceEdit) null else (memo ?: (memoIdentifier ?: autosaveIdentifier)?.let { viewModel.loadMemo(it) })
         when {
             initialRow != null -> {
                 viewModel.uploadResources.addAll(initialRow.resources)

@@ -184,6 +184,7 @@ class UserStateViewModel @Inject constructor(
             startDateEpochSecond = user.createdTs,
             defaultVisibility = user.toUser().defaultVisibility.name,
             accountLabel = accountLabel.trim(),
+            role = user.role.toUserRole().name,
         )
     )
 
@@ -196,6 +197,7 @@ class UserStateViewModel @Inject constructor(
             startDateEpochSecond = user.createTime?.epochSecond ?: 0L,
             accountLabel = accountLabel.trim(),
             remoteIdentifier = user.name,
+            role = user.role.toUserRole().name,
         )
     )
 }

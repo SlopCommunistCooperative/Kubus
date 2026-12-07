@@ -43,6 +43,7 @@ import com.skydoves.sandwich.ApiResponse
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.data.model.Memo
+import io.github.slopcommunistcooperative.meowmos.data.model.MemoPermissions
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoRepresentable
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
 import io.github.slopcommunistcooperative.meowmos.ui.component.ActionIconButton
@@ -198,7 +199,7 @@ internal fun MemoComments(
                     key(comment.remoteId) {
                         CommentBody(
                             comment,
-                            onEdit = if (ownId != null && comment.creator?.identifier == ownId && !memo.archived) {
+                            onEdit = if (MemoPermissions.canEditComment(comment, memo.archived, userState.currentUser, account)) {
                                 { editingId = comment.remoteId }
                             } else null,
                         )
@@ -237,13 +238,14 @@ internal fun MemoComments(
             val parentTitle = memo.content.lineSequence().firstOrNull { it.isNotBlank() }
                 ?.trim()?.removePrefix("# ") ?: stringResource(R.string.memo)
             if (replying || showNewReply) {
-                KubusCommentSheet(accountKey, parent, memo.visibility, space, parentTitle, parentAuthor = userState.currentUser?.name, onClose = {
+                val parentAuthor = (memo as? Memo)?.creator?.name ?: userState.currentUser?.name
+                KubusCommentSheet(accountKey, parent, memo.visibility, space, parentTitle, parentAuthor = parentAuthor, onClose = {
                     replying = false
                     onCloseNewReply?.invoke()
                 })
             }
             val editedComment = editingId?.let { id -> comments.firstOrNull { it.remoteId == id } }
-            if (editedComment != null && ownId != null && editedComment.creator?.identifier == ownId) {
+            if (editedComment != null && MemoPermissions.canEditComment(editedComment, memo.archived, userState.currentUser, account)) {
                 KubusCommentSheet(
                     accountKey, parent, memo.visibility, space, parentTitle,
                     edit = editedComment,

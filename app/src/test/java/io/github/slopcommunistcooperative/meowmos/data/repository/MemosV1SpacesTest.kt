@@ -13,6 +13,7 @@ import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoSpace
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
 import io.github.slopcommunistcooperative.meowmos.data.model.MemosAccount
+import io.github.slopcommunistcooperative.meowmos.data.model.UserRole
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -136,6 +137,42 @@ class MemosV1SpacesTest {
         assertEquals(setOf("visibility", "update_time", "space"), update.url.queryParameter("updateMask")?.split(',')?.toSet())
         assertFalse("space" in body(update))
         assertEquals("PRIVATE", body(update).getValue("visibility").jsonPrimitive.content)
+    }
+
+    @Test fun currentUserPreservesAdminRoleEvenIfSettingsEndpointFails() = runTest {
+        val repository = repository("admin-role") { request ->
+            when (request.url.encodedPath) {
+                "/notes/api/instance/profile" -> 200 to """{"version":"26.11.2"}"""
+                "/notes/api/auth/me" -> 200 to """{"user":{"name":"users/1","username":"admin","displayName":"Admin","role":"ADMIN"}}"""
+                "/notes/api/users/1/settings/GENERAL" -> 404 to "{}"
+                else -> 404 to "{}"
+            }
+        }
+
+        val user = repository.getCurrentUser().getOrThrow()
+        assertEquals(UserRole.ADMIN, user.role)
+        assertEquals(MemoVisibility.PRIVATE, user.defaultVisibility)
+    }
+
+    @Test fun getMemoAndUpdateMemoPreserveOtherAuthor() = runTest {
+        val repository = repository("admin-edit-other") { request ->
+            when {
+                request.url.encodedPath == "/notes/api/instance/profile" -> 200 to """{"version":"26.11.2"}"""
+                request.url.encodedPath == "/notes/api/users/member" ->
+                    200 to """{"name":"users/member","username":"member","displayName":"Other member","role":"USER"}"""
+                request.url.encodedPath == "/notes/api/memos/shared" && request.method == "GET" ->
+                    200 to """{"name":"memos/shared","creator":"users/member","content":"Original","space":"spaces/family","visibility":"SPACE"}"""
+                request.url.encodedPath == "/notes/api/memos/shared" && request.method == "PATCH" ->
+                    200 to """{"name":"memos/shared","creator":"users/member","content":"Edited by admin","space":"spaces/family","visibility":"SPACE"}"""
+                else -> 404 to "{}"
+            }
+        }
+
+        val fetched = repository.getMemo("memos/shared").getOrThrow()
+        assertEquals("Other member", fetched.creator?.name)
+        val updated = repository.updateMemo("memos/shared", content = "Edited by admin").getOrThrow()
+        assertEquals("Edited by admin", updated.content)
+        assertEquals("Other member", updated.creator?.name)
     }
 
     private fun body(request: Request) = Buffer().use { buffer ->

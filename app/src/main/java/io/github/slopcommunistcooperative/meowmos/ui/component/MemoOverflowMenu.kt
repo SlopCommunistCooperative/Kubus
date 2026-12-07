@@ -34,11 +34,13 @@ internal class MemoMenuAction(
 
 @Composable
 internal fun MemoOverflowMenu(
-    onDelete: () -> Unit,
+    onDelete: (() -> Unit)? = null,
     onArchive: (() -> Unit)? = null,
     actions: () -> List<MemoMenuAction>,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val menuActions = actions()
+    if (menuActions.isEmpty() && onArchive == null && onDelete == null) return
     Box {
         ActionIconButton(label = stringResource(R.string.more_options), onClick = { expanded = true }) {
             Icon(ImageVector.vectorResource(R.drawable.symbol_more_vert), contentDescription = null)
@@ -52,7 +54,7 @@ internal fun MemoOverflowMenu(
         ) {
             val itemPadding = Modifier.padding(horizontal = KubusSpacing.Xs)
             val labelPadding = Modifier.padding(start = KubusSpacing.Sm)
-            actions().forEach { action ->
+            menuActions.forEach { action ->
                 DropdownMenuItem(
                     onClick = {
                         expanded = false
@@ -66,40 +68,46 @@ internal fun MemoOverflowMenu(
                     },
                 )
             }
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f),
-            )
-            if (onArchive != null) {
-                DropdownMenuItem(
-                    onClick = {
-                        expanded = false
-                        onArchive()
-                    },
-                    text = { Text(stringResource(R.string.archive), modifier = labelPadding) },
-                    shape = KubusInsetItemShape,
-                    modifier = itemPadding,
-                    leadingIcon = {
-                        Icon(ImageVector.vectorResource(R.drawable.symbol_archive), contentDescription = null)
-                    },
-                )
+            if (onArchive != null || onDelete != null) {
+                if (menuActions.isNotEmpty()) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f),
+                    )
+                }
+                if (onArchive != null) {
+                    DropdownMenuItem(
+                        onClick = {
+                            expanded = false
+                            onArchive()
+                        },
+                        text = { Text(stringResource(R.string.archive), modifier = labelPadding) },
+                        shape = KubusInsetItemShape,
+                        modifier = itemPadding,
+                        leadingIcon = {
+                            Icon(ImageVector.vectorResource(R.drawable.symbol_archive), contentDescription = null)
+                        },
+                    )
+                }
+                if (onDelete != null) {
+                    DropdownMenuItem(
+                        onClick = {
+                            expanded = false
+                            onDelete()
+                        },
+                        text = { Text(stringResource(R.string.delete), modifier = labelPadding) },
+                        shape = KubusInsetItemShape,
+                        modifier = itemPadding,
+                        leadingIcon = {
+                            Icon(ImageVector.vectorResource(R.drawable.symbol_delete), contentDescription = null)
+                        },
+                        colors = MenuDefaults.itemColors(
+                            textColor = MaterialTheme.colorScheme.error,
+                            leadingIconColor = MaterialTheme.colorScheme.error,
+                        ),
+                    )
+                }
             }
-            DropdownMenuItem(
-                onClick = {
-                    expanded = false
-                    onDelete()
-                },
-                text = { Text(stringResource(R.string.delete), modifier = labelPadding) },
-                shape = KubusInsetItemShape,
-                modifier = itemPadding,
-                leadingIcon = {
-                    Icon(ImageVector.vectorResource(R.drawable.symbol_delete), contentDescription = null)
-                },
-                colors = MenuDefaults.itemColors(
-                    textColor = MaterialTheme.colorScheme.error,
-                    leadingIconColor = MaterialTheme.colorScheme.error,
-                ),
-            )
         }
     }
 }

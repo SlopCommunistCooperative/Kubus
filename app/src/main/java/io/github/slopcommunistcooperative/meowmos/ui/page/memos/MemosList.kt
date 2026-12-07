@@ -85,6 +85,7 @@ fun MemosList(
     refreshEnabled: Boolean = true,
     familyScope: Boolean? = null,
     spaceMemos: List<Memo>? = null,
+    selectedSpaceName: String? = null,
     spaceLoadFailed: Boolean = false,
     headerContent: (LazyListScope.() -> Unit)? = null,
 ) {
@@ -104,7 +105,7 @@ fun MemosList(
     var syncAlert by remember { mutableStateOf<PullRefreshSyncAlert?>(null) }
     val accountKey = currentAccount?.accountKey()
     val localMemos = viewModel.memos.toList()
-    val filteredMemos = remember(localMemos, accountKey, tag, searchString, familyScope, spaceMemos) {
+    val filteredMemos = remember(localMemos, accountKey, tag, searchString, familyScope, spaceMemos, selectedSpaceName) {
         val accountMemos = localMemos.asSequence().filter { it.accountKey == accountKey }
         val source: Sequence<MemoRepresentable> = if (spaceMemos == null) {
             val (pinned, unpinned) = accountMemos
@@ -112,10 +113,12 @@ fun MemosList(
                 .partition { it.pinned }
             (pinned + unpinned).asSequence()
         } else {
-            val localByRemoteId = accountMemos.filter { it.remoteId != null }.associateBy { it.remoteId }
-            spaceMemos.asSequence().map { remote ->
-                localByRemoteId[remote.remoteId]?.takeIf { it.space == remote.space } ?: remote
-            }
+            val ownInSpace = accountMemos.filter { it.space == selectedSpaceName }.toList()
+            val ownByRemoteId = ownInSpace.filter { it.remoteId != null }.associateBy { it.remoteId }
+            val othersInSpace = spaceMemos.filterNot { it.remoteId in ownByRemoteId }
+            val combined: List<MemoRepresentable> = (ownInSpace + othersInSpace)
+                .sortedWith(compareByDescending<MemoRepresentable> { it.pinned }.thenByDescending { it.date })
+            combined.asSequence()
         }
         source.filter { memo ->
             (tag == null || hasCustomTag(memo.content, tag)) &&

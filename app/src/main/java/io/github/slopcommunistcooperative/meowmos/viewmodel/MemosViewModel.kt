@@ -36,14 +36,21 @@ import io.github.slopcommunistcooperative.meowmos.data.constant.MemosVersionSupp
 import io.github.slopcommunistcooperative.meowmos.data.constant.KubusException
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.ResourceEntity
+import io.github.slopcommunistcooperative.meowmos.data.local.entity.SpaceMemoEntity
 import io.github.slopcommunistcooperative.meowmos.data.model.DailyUsageStat
+import io.github.slopcommunistcooperative.meowmos.data.model.HomeFeedSelection
 import io.github.slopcommunistcooperative.meowmos.data.model.Memo
+import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocationChange
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoSpace
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
+import io.github.slopcommunistcooperative.meowmos.data.model.ResolvedHomeFeed
+import io.github.slopcommunistcooperative.meowmos.data.model.Resource
 import io.github.slopcommunistcooperative.meowmos.data.model.SyncStatus
 import io.github.slopcommunistcooperative.meowmos.data.model.UserSettings
+import io.github.slopcommunistcooperative.meowmos.data.model.resolveHomeFeed
 import io.github.slopcommunistcooperative.meowmos.data.repository.MemosV1Repository
 import io.github.slopcommunistcooperative.meowmos.data.repository.RemoteRepository
+import io.github.slopcommunistcooperative.meowmos.data.repository.SyncingRepository
 import io.github.slopcommunistcooperative.meowmos.data.service.AccountService
 import io.github.slopcommunistcooperative.meowmos.data.service.MemoService
 import io.github.slopcommunistcooperative.meowmos.data.service.MemoSpaceCache
@@ -66,7 +73,16 @@ internal data class SpaceTimeline(
     val response: ApiResponse<List<Memo>>? = null,
 )
 
+internal data class PendingConflictDraft(
+    val identifier: String,
+    val content: String,
+    val visibility: MemoVisibility,
+    val pinned: Boolean,
+)
+
 internal fun spaceMemoIdentifier(remoteId: String): String = "space:$remoteId"
+internal fun isSpaceMemoIdentifier(identifier: String?): Boolean = identifier?.startsWith("space:") == true
+internal fun remoteIdFromSpaceMemoIdentifier(identifier: String): String = identifier.removePrefix("space:")
 
 @HiltViewModel
 class MemosViewModel @Inject constructor(
@@ -106,12 +122,73 @@ class MemosViewModel @Inject constructor(
     internal val commentPreviews = CommentPreviewCache { accountKey, parent ->
         listMemoComments(accountKey, parent, COMMENT_PREVIEW_SIZE, null)
     }
+    private data class AccountFeedState(
+        val accountKey: String,
+        val selection: HomeFeedSelection?,
+        val lastMemoSpace: MemoSpace?,
+        val spacesConfirmedFromServer: Boolean = false,
+    )
+
     private var spaces by mutableStateOf<Pair<String, List<MemoSpace>>?>(null)
+    private var homeFeedState by mutableStateOf<AccountFeedState?>(null)
     private val spaceCache = MemoSpaceCache(appContext.settingsDataStore) { accountKey ->
         (commentRepository(accountKey) as? MemosV1Repository)?.listSpaces()?.getOrNull()
     }
     internal var spaceTimeline by mutableStateOf<SpaceTimeline?>(null, referentialEqualityPolicy())
         private set
+    private val selectedSpaceFlow = MutableStateFlow<Pair<String, String>?>(null)
+    internal var cachedSpaceEntities by mutableStateOf<List<SpaceMemoEntity>>(emptyList())
+        private set
+    internal var pendingConflictDraft by mutableStateOf<PendingConflictDraft?>(null)
+        private set
+
+    internal fun setPendingConflictDraft(draft: PendingConflictDraft?) {
+        pendingConflictDraft = draft
+    }
+
+    internal fun consumePendingConflictDraft(identifier: String): PendingConflictDraft? {
+        val draft = pendingConflictDraft?.takeIf { it.identifier == identifier } ?: return null
+        pendingConflictDraft = null
+        return draft
+    }
+
+    internal fun spaceMemoEntity(accountKey: String?, remoteId: String?): SpaceMemoEntity? {
+        if (accountKey == null || remoteId == null) return null
+        return cachedSpaceEntities.firstOrNull { it.accountKey == accountKey && it.remoteId == remoteId }
+    }
+
+    internal suspend fun loadSpaceMemoEntity(identifier: String): SpaceMemoEntity? = withContext(viewModelScope.coroutineContext) {
+        if (!isSpaceMemoIdentifier(identifier)) return@withContext null
+        val remoteId = remoteIdFromSpaceMemoIdentifier(identifier)
+        (memoService.getRepository() as? SyncingRepository)?.getSpaceMemo(remoteId)
+    }
+
+    internal fun isHomeFeedReady(accountKey: String?): Boolean =
+        accountKey == null || homeFeedState?.accountKey == accountKey
+
+    internal fun resolvedHomeFeed(accountKey: String?, remoteAccount: Boolean): ResolvedHomeFeed {
+        val state = homeFeedState?.takeIf { it.accountKey == accountKey }
+        return resolveHomeFeed(
+            remoteAccount = remoteAccount,
+            availableSpaces = availableSpaces(accountKey),
+            selection = state?.selection,
+            lastMemoSpace = state?.lastMemoSpace,
+            spacesConfirmedFromServer = state?.spacesConfirmedFromServer == true,
+        )
+    }
+
+    internal fun selectHomeFeed(accountKey: String, selection: HomeFeedSelection) {
+        val current = homeFeedState?.takeIf { it.accountKey == accountKey }
+        homeFeedState = current?.copy(selection = selection)
+            ?: AccountFeedState(accountKey = accountKey, selection = selection, lastMemoSpace = null)
+        viewModelScope.launch {
+            try {
+                appContext.updateUserSettings(accountKey) { it.copy(lastHomeFeed = selection) }
+            } catch (error: IOException) {
+                Timber.w(error, "Could not persist home feed selection")
+            }
+        }
+    }
 
     internal fun availableSpaces(accountKey: String?): List<MemoSpace> =
         spaces?.takeIf { it.first == accountKey }?.second.orEmpty()
@@ -127,25 +204,139 @@ class MemosViewModel @Inject constructor(
         coroutineContext.ensureActive()
         if (accountService.currentAccount.first()?.accountKey() == accountKey) {
             spaces = accountKey to available
+            val current = homeFeedState?.takeIf { it.accountKey == accountKey }
+            if (current != null) {
+                val updated = current.copy(spacesConfirmedFromServer = true)
+                val resolved = resolveHomeFeed(
+                    remoteAccount = true,
+                    availableSpaces = available,
+                    selection = updated.selection,
+                    lastMemoSpace = updated.lastMemoSpace,
+                    spacesConfirmedFromServer = true,
+                )
+                if (resolved.staleSpaceConfirmedRemoved) {
+                    val fallback = resolved.selectedSpace?.let { HomeFeedSelection.space(it.name) }
+                        ?: HomeFeedSelection.Personal
+                    homeFeedState = updated.copy(selection = fallback)
+                    try {
+                        appContext.updateUserSettings(accountKey) { it.copy(lastHomeFeed = fallback) }
+                    } catch (error: IOException) {
+                        Timber.w(error, "Could not update stale home feed selection")
+                    }
+                } else {
+                    homeFeedState = updated
+                }
+            }
         }
     }
 
     internal suspend fun loadSpaceTimeline(accountKey: String, space: MemoSpace) {
+        selectedSpaceFlow.value = accountKey to space.name
         val previous = spaceTimeline?.takeIf { it.accountKey == accountKey && it.space == space.name }
         val request = SpaceTimeline(accountKey, space.name, previous?.response?.takeIf { it is ApiResponse.Success })
         spaceTimeline = request
-        val repository = commentRepository(accountKey) as? MemosV1Repository
-        val response = repository?.listSpaceMemos(space)
-            ?: ApiResponse.Failure.Exception(KubusException.notLogin)
+        val syncingRepo = memoService.getRepository() as? SyncingRepository
+        val response: ApiResponse<List<Memo>> = if (syncingRepo != null) {
+            when (val synced = syncingRepo.syncSpace(space)) {
+                is ApiResponse.Success -> ApiResponse.Success(
+                    cachedSpaceEntities.filter { it.accountKey == accountKey && it.space == space.name }.map { it.toMemo() }
+                )
+                is ApiResponse.Failure.Error -> synced
+                is ApiResponse.Failure.Exception -> synced
+            }
+        } else {
+            val repository = commentRepository(accountKey) as? MemosV1Repository
+            repository?.listSpaceMemos(space)
+                ?: ApiResponse.Failure.Exception(KubusException.notLogin)
+        }
         coroutineContext.ensureActive()
         if (spaceTimeline === request) {
             spaceTimeline = request.copy(response = response)
         }
     }
 
-    internal fun findSpaceMemo(accountKey: String?, identifier: String): Memo? =
-        spaceTimeline?.takeIf { it.accountKey == accountKey }?.response?.getOrNull()
+    internal fun findSpaceMemo(accountKey: String?, identifier: String): Memo? {
+        if (accountKey == null || !isSpaceMemoIdentifier(identifier)) return null
+        val remoteId = remoteIdFromSpaceMemoIdentifier(identifier)
+        cachedSpaceEntities.firstOrNull { it.accountKey == accountKey && it.remoteId == remoteId }
+            ?.let { return it.toMemo() }
+        return spaceTimeline?.takeIf { it.accountKey == accountKey }?.response?.getOrNull()
             ?.firstOrNull { spaceMemoIdentifier(it.remoteId) == identifier }
+    }
+
+    internal suspend fun updateSpaceMemo(
+        remoteId: String,
+        content: String? = null,
+        visibility: MemoVisibility? = null,
+        pinned: Boolean? = null,
+        archived: Boolean? = null,
+        location: MemoLocationChange? = null,
+        space: String? = null,
+        resources: List<Resource>? = null,
+    ): ApiResponse<SpaceMemoEntity> = withContext(viewModelScope.coroutineContext) {
+        val repo = memoService.getRepository() as? SyncingRepository
+            ?: return@withContext ApiResponse.Failure.Exception(KubusException.notLogin)
+        repo.updateSpaceMemo(
+            remoteId = remoteId,
+            content = content,
+            visibility = visibility,
+            pinned = pinned,
+            archived = archived,
+            location = location,
+            space = space,
+            resources = resources,
+        )
+    }
+
+    internal suspend fun updateSpaceMemoPinned(remoteId: String, pinned: Boolean): ApiResponse<SpaceMemoEntity> =
+        updateSpaceMemo(remoteId = remoteId, pinned = pinned)
+
+    internal suspend fun archiveSpaceMemo(remoteId: String): ApiResponse<SpaceMemoEntity> =
+        updateSpaceMemo(remoteId = remoteId, archived = true)
+
+    internal suspend fun deleteSpaceMemo(remoteId: String): ApiResponse<Unit> = withContext(viewModelScope.coroutineContext) {
+        val repo = memoService.getRepository() as? SyncingRepository
+            ?: return@withContext ApiResponse.Failure.Exception(KubusException.notLogin)
+        repo.deleteSpaceMemo(remoteId)
+    }
+
+    internal suspend fun resolveSpaceMemoConflict(
+        remoteId: String,
+        resolvedContent: String,
+        visibility: MemoVisibility? = null,
+        pinned: Boolean? = null,
+    ): ApiResponse<SpaceMemoEntity> = withContext(viewModelScope.coroutineContext) {
+        val repo = memoService.getRepository() as? SyncingRepository
+            ?: return@withContext ApiResponse.Failure.Exception(KubusException.notLogin)
+        repo.resolveSpaceMemoConflict(remoteId, resolvedContent, visibility, pinned)
+    }
+
+    internal suspend fun updateMemoComment(
+        accountKey: String,
+        parent: String,
+        commentRemoteId: String,
+        content: String,
+    ): ApiResponse<Memo> = withContext(viewModelScope.coroutineContext) {
+        val repository = commentRepository(accountKey)
+            ?: return@withContext ApiResponse.Failure.Exception(KubusException.notLogin)
+        repository.updateMemo(commentRemoteId, content = content).suspendOnSuccess {
+            commentPreviews.invalidate(accountKey, parent)
+            commentRevisions[accountKey to parent] = commentRevision(accountKey, parent) + 1
+        }
+    }
+
+    internal suspend fun deleteMemoComment(
+        accountKey: String,
+        parent: String,
+        commentRemoteId: String,
+    ): ApiResponse<Unit> = withContext(viewModelScope.coroutineContext) {
+        val repository = commentRepository(accountKey)
+            ?: return@withContext ApiResponse.Failure.Exception(KubusException.notLogin)
+        repository.deleteMemo(commentRemoteId).suspendOnSuccess {
+            commentPreviews.invalidate(accountKey, parent)
+            commentRevisions[accountKey to parent] = commentRevision(accountKey, parent) + 1
+        }
+    }
 
     internal fun commentRevision(accountKey: String, parent: String): Int =
         commentRevisions[accountKey to parent] ?: 0
@@ -225,12 +416,44 @@ class MemosViewModel @Inject constructor(
                 .collectLatest { accountKey ->
                     commentPreviews.clear()
                     spaces = null
+                    homeFeedState = null
                     spaceTimeline = null
+                    selectedSpaceFlow.value = null
+                    cachedSpaceEntities = emptyList()
+                    pendingConflictDraft = null
                     if (accountKey != null) {
-                        spaces = spaceCache.cached(accountKey)?.let { accountKey to it }
+                        val userSettings = appContext.settingsDataStore.data.first()
+                            .usersList.firstOrNull { it.accountKey == accountKey }?.settings
+                        spaces = userSettings?.cachedMemoSpaces?.let { accountKey to it }
+                        homeFeedState = AccountFeedState(
+                            accountKey = accountKey,
+                            selection = userSettings?.lastHomeFeed,
+                            lastMemoSpace = userSettings?.lastMemoSpace,
+                            spacesConfirmedFromServer = false,
+                        )
                         refreshSpaces(accountKey)
                     }
                 }
+        }
+
+        viewModelScope.launch {
+            selectedSpaceFlow.collectLatest { selection ->
+                if (selection == null) {
+                    cachedSpaceEntities = emptyList()
+                    return@collectLatest
+                }
+                val (accountKey, spaceName) = selection
+                val repo = memoService.getRepository() as? SyncingRepository
+                if (repo == null) {
+                    cachedSpaceEntities = emptyList()
+                    return@collectLatest
+                }
+                repo.observeSpaceMemos(spaceName).collectLatest { entities ->
+                    if (selectedSpaceFlow.value == accountKey to spaceName) {
+                        cachedSpaceEntities = entities
+                    }
+                }
+            }
         }
 
         viewModelScope.launch {

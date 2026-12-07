@@ -141,7 +141,8 @@ data class MemosV0User(
             name = displayName,
             startDate = Instant.ofEpochSecond(createdTs),
             defaultVisibility = memoVisibility.toMemoVisibility(),
-            avatarUrl = avatarUrl
+            avatarUrl = avatarUrl,
+            role = role.toUserRole(),
         )
     }
 }

@@ -30,6 +30,9 @@ abstract class RemoteRepository {
     abstract suspend fun listMemos(): ApiResponse<List<Memo>>
     abstract suspend fun listArchivedMemos(): ApiResponse<List<Memo>>
 
+    open suspend fun getMemo(remoteId: String): ApiResponse<Memo> =
+        ApiResponse.Failure.Exception(UnsupportedOperationException("getMemo not supported"))
+
     abstract suspend fun createMemo(
         content: String,
         visibility: MemoVisibility,

@@ -28,6 +28,10 @@ object DatabaseModule {
 
     @Singleton
     @Provides
+    fun provideSpaceMemoDao(database: KubusDatabase) = database.spaceMemoDao()
+
+    @Singleton
+    @Provides
     fun provideLocalDatabaseRepository(
         memoDao: MemoDao,
         fileStorage: FileStorage

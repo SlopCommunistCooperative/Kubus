@@ -30,6 +30,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusConflictLabel
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusIconButton
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusMemoTimestamp
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusPinnedLabel
@@ -69,6 +70,7 @@ import androidx.navigation.NavHostController
 import kotlinx.coroutines.launch
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
+import io.github.slopcommunistcooperative.meowmos.data.model.MemoPermissions
 import io.github.slopcommunistcooperative.meowmos.ext.icon
 import io.github.slopcommunistcooperative.meowmos.ext.navigateToMemoEditor
 import io.github.slopcommunistcooperative.meowmos.ext.popBackStackIfLifecycleIsResumed
@@ -84,6 +86,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerChrom
 import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerTransform
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
+import io.github.slopcommunistcooperative.meowmos.viewmodel.spaceMemoIdentifier
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -111,13 +114,20 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
         localMemos.firstOrNull { it.identifier == memoIdentifier && it.accountKey == accountKey }
     }
     val remoteMemo = if (localMemo == null) memosViewModel.findSpaceMemo(accountKey, memoIdentifier) else null
+    val spaceEntity = if (localMemo == null && remoteMemo != null) {
+        memosViewModel.spaceMemoEntity(accountKey, remoteMemo.remoteId)
+    } else null
+    val hasConflict = spaceEntity?.hasConflict == true
     val memo = localMemo ?: remoteMemo
     val memoSpace = localMemo?.space ?: remoteMemo?.space
     val familyMemo = localMemo?.isFamilyMemo() ?: (memoSpace != null)
     var hadMemo by rememberSaveable(memoIdentifier) { mutableStateOf(false) }
     var replying by rememberSaveable(memoIdentifier) { mutableStateOf(false) }
-    val canReply = memo != null && memo.remoteId != null && !memo.archived && accountKey != null &&
-        currentAccount !is Account.Local
+    var resolvingConflict by rememberSaveable(memoIdentifier) { mutableStateOf(false) }
+    val capabilities = memo?.let {
+        MemoPermissions.forMemo(it, userStateViewModel.currentUser, currentAccount, hasConflict = hasConflict)
+    }
+    val canReply = capabilities?.canReply == true
     val rootNavController = LocalRootNavController.current
 
     LaunchedEffect(memoIdentifier, memo != null) {
@@ -155,20 +165,42 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                     }
                 },
                 actions = {
-                    localMemo?.let {
-                        KubusIconButton(onClick = {
-                            scope.launch { memosViewModel.updateMemoPinned(it.identifier, !it.pinned) }
-                        }) {
-                            Icon(
-                                ImageVector.vectorResource(memoPinIcon(it.pinned)),
-                                contentDescription = stringResource(if (it.pinned) R.string.unpin else R.string.pin),
-                                tint = if (it.pinned) KubusCobalt else scheme.onSurface,
-                            )
+                    if (memo != null && capabilities != null) {
+                        if (capabilities.canPin) {
+                            KubusIconButton(onClick = {
+                                scope.launch {
+                                    if (localMemo != null) {
+                                        memosViewModel.updateMemoPinned(localMemo.identifier, !localMemo.pinned)
+                                    } else if (remoteMemo != null) {
+                                        memosViewModel.updateSpaceMemoPinned(remoteMemo.remoteId, !remoteMemo.pinned)
+                                    }
+                                }
+                            }) {
+                                Icon(
+                                    ImageVector.vectorResource(memoPinIcon(memo.pinned)),
+                                    contentDescription = stringResource(if (memo.pinned) R.string.unpin else R.string.pin),
+                                    tint = if (memo.pinned) KubusCobalt else scheme.onSurface,
+                                )
+                            }
                         }
-                        KubusIconButton(onClick = { rootNavController.navigateToMemoEditor(it.identifier) }) {
-                            Icon(ImageVector.vectorResource(R.drawable.symbol_edit), contentDescription = stringResource(R.string.edit))
+                        if (capabilities.canEdit) {
+                            KubusIconButton(onClick = {
+                                if (hasConflict && spaceEntity != null) {
+                                    resolvingConflict = true
+                                } else {
+                                    val targetId = localMemo?.identifier ?: remoteMemo?.let { spaceMemoIdentifier(it.remoteId) }
+                                    if (targetId != null) rootNavController.navigateToMemoEditor(targetId)
+                                }
+                            }) {
+                                Icon(ImageVector.vectorResource(R.drawable.symbol_edit), contentDescription = stringResource(R.string.edit))
+                            }
                         }
-                        MemosCardActionButton(it, includeEditActions = false)
+                        MemosCardActionButton(
+                            memo = memo,
+                            capabilities = capabilities,
+                            includeEditActions = false,
+                            onResolveConflict = if (hasConflict && spaceEntity != null) ({ resolvingConflict = true }) else null,
+                        )
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -259,6 +291,7 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             if (memo.pinned) KubusPinnedLabel()
+                            if (hasConflict) KubusConflictLabel()
                             val timestamp = DateUtils.getRelativeTimeSpanString(
                                 memo.date.toEpochMilli(), System.currentTimeMillis(), DateUtils.SECOND_IN_MILLIS,
                                 DateUtils.FORMAT_ABBREV_RELATIVE,
@@ -277,7 +310,7 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                                 )
                             }
                         }
-                        if (currentAccount !is Account.Local && localMemo?.needsSync == true) {
+                        if (currentAccount !is Account.Local && !hasConflict && (localMemo?.needsSync == true || spaceEntity?.needsSync == true)) {
                             Icon(
                                 imageVector = ImageVector.vectorResource(R.drawable.symbol_cloud_off),
                                 contentDescription = R.string.memo_sync_pending.string,
@@ -294,22 +327,63 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                             )
                         }
                     }
+                    if (hasConflict && spaceEntity != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .padding(bottom = 12.dp)
+                                .background(scheme.errorContainer)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                stringResource(R.string.kubus_conflict_subtitle),
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = scheme.onErrorContainer,
+                            )
+                            Surface(
+                                onClick = { resolvingConflict = true },
+                                shape = KubusPillShape,
+                                color = scheme.error,
+                                contentColor = scheme.onError,
+                            ) {
+                                Text(
+                                    stringResource(R.string.kubus_resolve_conflict),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            }
+                        }
+                    }
                     MemoContent(
                         memo = memo,
                         selectable = true,
                         detail = true,
-                        checkboxChange = localMemo?.let { editable -> { checked, startOffset, endOffset ->
-                            scope.launch {
-                                val text = memo.content.substring(startOffset, endOffset)
-                                val updated = if (checked) text.replace("[ ]", "[x]") else text.replace("[x]", "[ ]")
-                                memosViewModel.editMemo(
-                                    editable.identifier,
-                                    memo.content.replaceRange(startOffset, endOffset, updated),
-                                    editable.resources,
-                                    memo.visibility,
-                                )
+                        checkboxChange = if (capabilities?.canToggleCheckboxes == true) {
+                            { checked, startOffset, endOffset ->
+                                scope.launch {
+                                    val text = memo.content.substring(startOffset, endOffset)
+                                    val updated = if (checked) text.replace("[ ]", "[x]") else text.replace("[x]", "[ ]")
+                                    val updatedContent = memo.content.replaceRange(startOffset, endOffset, updated)
+                                    if (localMemo != null) {
+                                        memosViewModel.editMemo(
+                                            localMemo.identifier,
+                                            updatedContent,
+                                            localMemo.resources,
+                                            memo.visibility,
+                                        )
+                                    } else if (remoteMemo != null) {
+                                        memosViewModel.updateSpaceMemo(
+                                            remoteId = remoteMemo.remoteId,
+                                            content = updatedContent,
+                                        )
+                                    }
+                                }
                             }
-                        } },
+                        } else null,
                     )
                 }
             }
@@ -325,5 +399,13 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
 
             Spacer(modifier = Modifier.height(innerPadding.calculateBottomPadding()))
         }
+    }
+
+    if (resolvingConflict && spaceEntity != null) {
+        SpaceConflictResolverSheet(
+            entity = spaceEntity,
+            onEditMerged = { id -> rootNavController.navigateToMemoEditor(id) },
+            onClose = { resolvingConflict = false },
+        )
     }
 }

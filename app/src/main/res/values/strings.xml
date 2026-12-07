@@ -225,4 +225,21 @@
     <string name="settings_description">Accounts, sync, app lock, and preferences</string>
     <string name="heatmap_less">Less</string>
     <string name="heatmap_more">More</string>
+    <string name="kubus_sync_conflict">Conflict</string>
+    <string name="kubus_resolve_conflict">Resolve conflict</string>
+    <string name="kubus_conflict_title">Sync conflict</string>
+    <string name="kubus_conflict_subtitle">Edited on the server while you edited offline</string>
+    <string name="kubus_conflict_server">Server</string>
+    <string name="kubus_conflict_mine">Mine</string>
+    <string name="kubus_conflict_both">Both</string>
+    <string name="kubus_conflict_keep_server">Keep server</string>
+    <string name="kubus_conflict_keep_mine">Keep mine</string>
+    <string name="kubus_conflict_keep_both">Keep both</string>
+    <string name="kubus_conflict_edit_merged">Edit merged</string>
+    <string name="kubus_conflict_save_sync">Save &amp; sync</string>
+    <string name="kubus_conflict_preview_result">Merged result</string>
+    <string name="kubus_conflict_hunks_tab">Changes</string>
+    <string name="kubus_conflict_metadata_pinned">Pin status differs: server is %1$s, yours is %2$s</string>
+    <string name="kubus_conflict_section_count">Conflict %1$d of %2$d</string>
+    <string name="kubus_conflict_empty_lines">(removed)</string>
 </resources>

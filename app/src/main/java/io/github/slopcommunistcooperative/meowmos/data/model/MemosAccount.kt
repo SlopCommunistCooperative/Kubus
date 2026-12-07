@@ -13,6 +13,7 @@ data class MemosAccount(
     val defaultVisibility: String = MemoVisibility.PRIVATE.name,
     val accountLabel: String = "",
     val remoteIdentifier: String = "",
+    val role: String = UserRole.UNKNOWN.name,
 )
 
 fun MemosAccount.displayTitle(): String {

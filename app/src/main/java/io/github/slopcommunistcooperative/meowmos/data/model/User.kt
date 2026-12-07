@@ -7,5 +7,6 @@ data class User(
     val name: String,
     val startDate: Instant = Instant.now(),
     val defaultVisibility: MemoVisibility = MemoVisibility.PRIVATE,
-    val avatarUrl: String? = null
+    val avatarUrl: String? = null,
+    val role: UserRole = UserRole.UNKNOWN,
 )

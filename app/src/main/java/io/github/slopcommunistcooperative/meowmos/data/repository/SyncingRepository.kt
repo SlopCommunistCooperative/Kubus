@@ -23,13 +23,17 @@ import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.constant.KubusException
 import io.github.slopcommunistcooperative.meowmos.data.local.FileStorage
 import io.github.slopcommunistcooperative.meowmos.data.local.dao.MemoDao
+import io.github.slopcommunistcooperative.meowmos.data.local.dao.SpaceMemoDao
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoWithResources
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.ResourceEntity
+import io.github.slopcommunistcooperative.meowmos.data.local.entity.SpaceMemoEntity
+import io.github.slopcommunistcooperative.meowmos.data.local.entity.encodeSpaceResources
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.data.model.Memo
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocation
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocationChange
+import io.github.slopcommunistcooperative.meowmos.data.model.MemoSpace
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
 import io.github.slopcommunistcooperative.meowmos.data.model.Resource
 import io.github.slopcommunistcooperative.meowmos.data.model.SyncStatus
@@ -49,6 +53,7 @@ class SyncingRepository(
     private val remoteRepository: RemoteRepository,
     private val account: Account,
     deferredPushDelayMillis: Long = 2000,
+    private val spaceMemoDao: SpaceMemoDao? = null,
     private val onUserSynced: suspend (User) -> Unit = {},
 ) : AbstractMemoRepository() {
     private data class UploadedResourcesResult(
@@ -567,6 +572,10 @@ class SyncingRepository(
             }
         }
 
+        if (!flushPendingSpaceMemos()) {
+            recordFailure()
+        }
+
         return if (hadErrors) {
             ApiResponse.Failure.Exception(
                 Exception(firstErrorMessage ?: R.string.sync_partial_failures.string)
@@ -999,8 +1008,9 @@ class SyncingRepository(
     }
 
     private suspend fun refreshUnsyncedCount() {
-        val count = memoDao.countUnsyncedMemos(accountKey)
-        _syncStatus.update { it.copy(unsyncedCount = count) }
+        val ownCount = memoDao.countUnsyncedMemos(accountKey)
+        val spaceCount = spaceMemoDao?.countUnsyncedSpaceMemos(accountKey) ?: 0
+        _syncStatus.update { it.copy(unsyncedCount = ownCount + spaceCount) }
     }
 
     private fun setSyncing(syncing: Boolean) {
@@ -1061,6 +1071,502 @@ class SyncingRepository(
             is ApiResponse.Failure.Error -> ApiResponse.Failure.Error(this.payload)
             is ApiResponse.Failure.Exception -> ApiResponse.Failure.Exception(this.throwable)
         }
+    }
+
+    fun observeSpaceMemos(space: String): Flow<List<SpaceMemoEntity>> {
+        return spaceMemoDao?.observeSpaceMemos(accountKey, space) ?: kotlinx.coroutines.flow.emptyFlow()
+    }
+
+    suspend fun getSpaceMemo(remoteId: String): SpaceMemoEntity? {
+        return spaceMemoDao?.getByRemoteId(accountKey, remoteId)
+    }
+
+    suspend fun updateSpaceMemo(
+        remoteId: String,
+        content: String? = null,
+        visibility: MemoVisibility? = null,
+        pinned: Boolean? = null,
+        archived: Boolean? = null,
+        location: MemoLocationChange? = null,
+        space: String? = null,
+        resources: List<Resource>? = null,
+    ): ApiResponse<SpaceMemoEntity> {
+        val dao = spaceMemoDao ?: return ApiResponse.Failure.Exception(IllegalStateException("Space cache unavailable"))
+        return try {
+            val existing = dao.getByRemoteId(accountKey, remoteId)
+                ?: return ApiResponse.Failure.Exception(IllegalStateException("Space memo not found: $remoteId"))
+            val nextContent = content ?: existing.content
+            val nextBase = existing.baseContent ?: if (nextContent != existing.content) existing.content else null
+            val updated = existing.copy(
+                content = nextContent,
+                visibility = visibility ?: existing.visibility,
+                pinned = pinned ?: existing.pinned,
+                archived = archived ?: existing.archived,
+                location = if (location != null) location.value else existing.location,
+                space = space ?: existing.space,
+                resourcesJson = if (resources != null) encodeSpaceResources(resources) else existing.resourcesJson,
+                resourcesEdited = existing.resourcesEdited || resources != null,
+                needsSync = true,
+                lastModified = nextSpaceLastModified(existing),
+                baseContent = nextBase,
+                syncError = null,
+            )
+            dao.upsert(updated)
+            refreshUnsyncedCount()
+            enqueuePushSpaceMemo(remoteId)
+            ApiResponse.Success(updated)
+        } catch (e: Exception) {
+            ApiResponse.Failure.Exception(e)
+        }
+    }
+
+    suspend fun resolveSpaceMemoConflict(
+        remoteId: String,
+        resolvedContent: String,
+        visibility: MemoVisibility? = null,
+        pinned: Boolean? = null,
+    ): ApiResponse<SpaceMemoEntity> {
+        val dao = spaceMemoDao ?: return ApiResponse.Failure.Exception(IllegalStateException("Space cache unavailable"))
+        return try {
+            val existing = dao.getByRemoteId(accountKey, remoteId)
+                ?: return ApiResponse.Failure.Exception(IllegalStateException("Space memo not found: $remoteId"))
+            val updated = existing.copy(
+                content = resolvedContent,
+                visibility = visibility ?: existing.visibility,
+                pinned = pinned ?: existing.pinned,
+                baseContent = existing.conflictRemoteContent ?: existing.baseContent,
+                lastSyncedAt = existing.conflictRemoteUpdatedAt ?: existing.lastSyncedAt,
+                hasConflict = false,
+                conflictRemoteContent = null,
+                conflictRemoteUpdatedAt = null,
+                conflictRemoteVisibility = null,
+                conflictRemotePinned = null,
+                syncError = null,
+                needsSync = true,
+                lastModified = nextSpaceLastModified(existing),
+            )
+            dao.upsert(updated)
+            refreshUnsyncedCount()
+            enqueuePushSpaceMemo(remoteId)
+            ApiResponse.Success(updated)
+        } catch (e: Exception) {
+            ApiResponse.Failure.Exception(e)
+        }
+    }
+
+    suspend fun deleteSpaceMemo(remoteId: String): ApiResponse<Unit> {
+        val dao = spaceMemoDao ?: return ApiResponse.Failure.Exception(IllegalStateException("Space cache unavailable"))
+        return try {
+            val existing = dao.getByRemoteId(accountKey, remoteId)
+                ?: return ApiResponse.Success(Unit)
+            val updated = existing.copy(
+                isDeleted = true,
+                needsSync = true,
+                hasConflict = false,
+                conflictRemoteContent = null,
+                conflictRemoteUpdatedAt = null,
+                conflictRemoteVisibility = null,
+                conflictRemotePinned = null,
+                syncError = null,
+                lastModified = nextSpaceLastModified(existing),
+            )
+            dao.upsert(updated)
+            refreshUnsyncedCount()
+            enqueuePushSpaceMemo(remoteId)
+            ApiResponse.Success(Unit)
+        } catch (e: Exception) {
+            ApiResponse.Failure.Exception(e)
+        }
+    }
+
+    suspend fun syncSpace(space: MemoSpace): ApiResponse<Unit> {
+        val dao = spaceMemoDao ?: return ApiResponse.Success(Unit)
+        val v1Repo = remoteRepository as? MemosV1Repository
+            ?: return ApiResponse.Failure.Exception(KubusException.notLogin)
+        return operationMutex.withLock {
+            val response = v1Repo.listSpaceMemos(space)
+            if (response !is ApiResponse.Success) {
+                return@withLock response.mapFailureToUnit()
+            }
+
+            val ownLocalByRemoteId = memoDao.getAllMemosForSync(accountKey)
+                .mapNotNull { it.remoteId }
+                .toHashSet()
+            val remoteMemos = response.data.filterNot { remote ->
+                val remoteId = remoteMemoId(remote)
+                remoteId in ownLocalByRemoteId
+            }
+            val remoteById = remoteMemos.associateBy { remoteMemoId(it) }
+            val cached = dao.getSpaceMemosForSync(accountKey, space.name).associateBy { it.remoteId }
+
+            var hadErrors = false
+            for (remote in remoteMemos) {
+                val remoteId = remoteMemoId(remote)
+                val local = dao.getByRemoteId(accountKey, remoteId)
+                if (!reconcileSpaceMemo(dao, local, remote, space.name)) {
+                    hadErrors = true
+                }
+            }
+
+            for ((remoteId, snapshot) in cached) {
+                if (remoteId in remoteById) continue
+                val local = dao.getByRemoteId(accountKey, remoteId) ?: continue
+                if (!local.needsSync && !local.hasConflict) {
+                    dao.delete(accountKey, remoteId)
+                    continue
+                }
+                if (local.isDeleted) {
+                    dao.delete(accountKey, remoteId)
+                    continue
+                }
+                when (val probed = remoteRepository.getMemo(remoteId)) {
+                    is ApiResponse.Success -> {
+                        if (probed.data.archived || probed.data.space != space.name) {
+                            if (!reconcileSpaceMemo(dao, local, probed.data, probed.data.space ?: space.name)) {
+                                hadErrors = true
+                            }
+                        }
+                    }
+                    is ApiResponse.Failure.Error -> {
+                        if (probed.statusCode == StatusCode.NotFound) {
+                            preserveSpaceEditAsPrivateCopy(local)
+                            dao.delete(accountKey, remoteId)
+                        } else if (probed.statusCode == StatusCode.Forbidden) {
+                            handleSpaceForbidden(dao, local)
+                        } else {
+                            hadErrors = true
+                        }
+                    }
+                    is ApiResponse.Failure.Exception -> hadErrors = true
+                }
+            }
+
+            refreshUnsyncedCount()
+            if (hadErrors) {
+                ApiResponse.Failure.Exception(Exception(R.string.sync_partial_failures.string))
+            } else {
+                ApiResponse.Success(Unit)
+            }
+        }
+    }
+
+    private fun enqueuePushSpaceMemo(remoteId: String) {
+        enqueueOperation(R.string.sync_memo_failed.string) {
+            pushSpaceMemo(remoteId)
+        }
+    }
+
+    private suspend fun flushPendingSpaceMemos(): Boolean {
+        val dao = spaceMemoDao ?: return true
+        val pending = dao.getUnsyncedSpaceMemos(accountKey).filterNot { it.hasConflict }
+        var allSucceeded = true
+        for (snapshot in pending) {
+            if (!pushSpaceMemo(snapshot.remoteId)) {
+                allSucceeded = false
+            }
+        }
+        return allSucceeded
+    }
+
+    private suspend fun pushSpaceMemo(remoteId: String): Boolean {
+        val dao = spaceMemoDao ?: return true
+        val local = dao.getByRemoteId(accountKey, remoteId) ?: return true
+        if (!local.needsSync || local.hasConflict) return true
+
+        // Probe latest server revision before overwriting another user's memo so concurrent edits are never clobbered.
+        val probed = remoteRepository.getMemo(remoteId)
+        return when (probed) {
+            is ApiResponse.Success -> {
+                reconcileSpaceMemo(dao, local, probed.data, local.space)
+            }
+            is ApiResponse.Failure.Error -> {
+                when (probed.statusCode) {
+                    StatusCode.NotFound -> {
+                        if (!local.isDeleted) {
+                            preserveSpaceEditAsPrivateCopy(local)
+                        }
+                        dao.delete(accountKey, remoteId)
+                        true
+                    }
+                    StatusCode.Forbidden -> {
+                        handleSpaceForbidden(dao, local)
+                        false
+                    }
+                    else -> false
+                }
+            }
+            is ApiResponse.Failure.Exception -> {
+                if (probed.throwable is UnsupportedOperationException) {
+                    pushSpaceMemoDirect(dao, local, local.content)
+                } else {
+                    false
+                }
+            }
+        }
+    }
+
+    private suspend fun reconcileSpaceMemo(
+        dao: SpaceMemoDao,
+        local: SpaceMemoEntity?,
+        remote: Memo,
+        spaceName: String,
+    ): Boolean {
+        val remoteId = remoteMemoId(remote)
+        val remoteUpdatedAt = remote.updatedAt ?: remote.date
+        if (local == null) {
+            dao.upsert(spaceEntityFromRemote(remote, spaceName))
+            return true
+        }
+
+        if (!local.needsSync && !local.hasConflict) {
+            dao.upsertIfUnchanged(spaceEntityFromRemote(remote, spaceName, local.lastModified), local.lastModified)
+            return true
+        }
+
+        if (local.hasConflict) {
+            val remoteAdvanced = local.conflictRemoteUpdatedAt != remoteUpdatedAt ||
+                local.conflictRemoteContent != remote.content ||
+                local.parsedConflictVisibility != remote.visibility ||
+                local.conflictRemotePinned != remote.pinned
+            if (!remoteAdvanced) return true
+            val remerge = SpaceMemoConflictMerger.merge(local.baseContent, local.content, remote.content)
+            return if (remerge.isClean) {
+                pushSpaceMemoDirect(dao, local.copy(hasConflict = false), remerge.cleanContent())
+            } else {
+                dao.upsertIfUnchanged(
+                    local.copy(
+                        conflictRemoteContent = remote.content,
+                        conflictRemoteUpdatedAt = remoteUpdatedAt,
+                        conflictRemoteVisibility = remote.visibility.name,
+                        conflictRemotePinned = remote.pinned,
+                        creatorId = remote.creator?.identifier ?: local.creatorId,
+                        creatorName = remote.creator?.name ?: local.creatorName,
+                    ),
+                    local.lastModified,
+                )
+                true
+            }
+        }
+
+        if (local.isDeleted) {
+            if (hasSpaceRemoteChanged(local, remote)) {
+                // Safety-first: a remote edit cancels an offline delete.
+                dao.upsertIfUnchanged(spaceEntityFromRemote(remote, spaceName, local.lastModified), local.lastModified)
+                return true
+            }
+            return when (val deleted = remoteRepository.deleteMemo(remoteId)) {
+                is ApiResponse.Success -> {
+                    dao.delete(accountKey, remoteId)
+                    true
+                }
+                is ApiResponse.Failure.Error -> {
+                    if (deleted.statusCode == StatusCode.NotFound) {
+                        dao.delete(accountKey, remoteId)
+                        true
+                    } else if (deleted.statusCode == StatusCode.Forbidden) {
+                        handleSpaceForbidden(dao, local)
+                        false
+                    } else {
+                        false
+                    }
+                }
+                is ApiResponse.Failure.Exception -> false
+            }
+        }
+
+        if (spaceMemoEquivalent(local, remote)) {
+            dao.upsertIfUnchanged(
+                spaceEntityFromRemote(remote, spaceName, local.lastModified),
+                local.lastModified,
+            )
+            return true
+        }
+
+        if (!hasSpaceRemoteChanged(local, remote)) {
+            return pushSpaceMemoDirect(dao, local, local.content)
+        }
+
+        // Concurrent edit detected: attempt clean 3-way line merge first.
+        val merge = SpaceMemoConflictMerger.merge(local.baseContent, local.content, remote.content)
+        if (merge.isClean) {
+            return pushSpaceMemoDirect(dao, local, merge.cleanContent())
+        }
+
+        // Overlapping conflict: pause auto-push and store latest server snapshot for interactive resolution.
+        dao.upsertIfUnchanged(
+            local.copy(
+                hasConflict = true,
+                conflictRemoteContent = remote.content,
+                conflictRemoteUpdatedAt = remoteUpdatedAt,
+                conflictRemoteVisibility = remote.visibility.name,
+                conflictRemotePinned = remote.pinned,
+                creatorId = remote.creator?.identifier ?: local.creatorId,
+                creatorName = remote.creator?.name ?: local.creatorName,
+            ),
+            local.lastModified,
+        )
+        return true
+    }
+
+    private suspend fun pushSpaceMemoDirect(
+        dao: SpaceMemoDao,
+        local: SpaceMemoEntity,
+        contentToPush: String,
+    ): Boolean {
+        val resourceIds = if (local.resourcesEdited) {
+            local.parsedResources.map { it.remoteId }
+        } else {
+            null
+        }
+        val updated = remoteRepository.updateMemo(
+            remoteId = local.remoteId,
+            content = contentToPush,
+            resourceRemoteIds = resourceIds,
+            visibility = local.visibility,
+            pinned = local.pinned,
+            archived = local.archived,
+            location = MemoLocationChange(local.location),
+            space = local.space,
+        )
+        return when (updated) {
+            is ApiResponse.Success -> {
+                val synced = spaceEntityFromRemote(
+                    remote = updated.data.copy(
+                        archived = local.archived,
+                        creator = updated.data.creator ?: local.creatorName?.let {
+                            User(local.creatorId ?: it, it)
+                        },
+                    ),
+                    spaceName = local.space,
+                    lastModified = local.lastModified,
+                )
+                if (!dao.upsertIfUnchanged(synced, local.lastModified)) {
+                    // User edited again while push was in flight: record new server revision as base.
+                    dao.getByRemoteId(accountKey, local.remoteId)?.let { latest ->
+                        dao.upsertIfUnchanged(
+                            latest.copy(
+                                lastSyncedAt = synced.lastSyncedAt,
+                                baseContent = synced.content,
+                                needsSync = true,
+                            ),
+                            latest.lastModified,
+                        )
+                    }
+                }
+                true
+            }
+            is ApiResponse.Failure.Error -> {
+                if (updated.statusCode == StatusCode.Forbidden) {
+                    handleSpaceForbidden(dao, local)
+                }
+                false
+            }
+            is ApiResponse.Failure.Exception -> false
+        }
+    }
+
+    private suspend fun handleSpaceForbidden(dao: SpaceMemoDao, local: SpaceMemoEntity) {
+        refreshCurrentUserFromRemoteStrict()
+        if (!local.isDeleted && local.content != (local.baseContent ?: "")) {
+            preserveSpaceEditAsPrivateCopy(local)
+        }
+        val remote = (remoteRepository.getMemo(local.remoteId) as? ApiResponse.Success)?.data
+        if (remote != null) {
+            dao.upsert(spaceEntityFromRemote(remote, local.space))
+        } else if (local.baseContent != null) {
+            dao.upsert(
+                local.copy(
+                    content = local.baseContent,
+                    needsSync = false,
+                    isDeleted = false,
+                    hasConflict = false,
+                    conflictRemoteContent = null,
+                    conflictRemoteUpdatedAt = null,
+                    conflictRemoteVisibility = null,
+                    conflictRemotePinned = null,
+                    baseContent = null,
+                    syncError = null,
+                )
+            )
+        } else {
+            dao.delete(accountKey, local.remoteId)
+        }
+    }
+
+    private suspend fun preserveSpaceEditAsPrivateCopy(local: SpaceMemoEntity) {
+        val now = Instant.now()
+        val copy = MemoEntity(
+            identifier = UUID.randomUUID().toString(),
+            remoteId = null,
+            accountKey = accountKey,
+            content = local.content,
+            date = now,
+            visibility = MemoVisibility.PRIVATE,
+            pinned = false,
+            archived = false,
+            needsSync = false,
+            isDeleted = false,
+            lastModified = now,
+            lastSyncedAt = null,
+            location = local.location,
+            space = null,
+        )
+        memoDao.insertMemo(copy)
+    }
+
+    private fun spaceEntityFromRemote(
+        remote: Memo,
+        spaceName: String,
+        lastModified: Instant = Instant.now(),
+    ): SpaceMemoEntity {
+        val syncedAt = remote.updatedAt ?: remote.date
+        return SpaceMemoEntity(
+            accountKey = accountKey,
+            remoteId = remoteMemoId(remote),
+            space = remote.space ?: spaceName,
+            content = remote.content,
+            date = remote.date,
+            visibility = remote.visibility,
+            pinned = remote.pinned,
+            archived = remote.archived,
+            creatorId = remote.creator?.identifier,
+            creatorName = remote.creator?.name,
+            location = remote.location,
+            resourcesJson = encodeSpaceResources(remote.resources),
+            needsSync = false,
+            isDeleted = false,
+            lastModified = lastModified,
+            lastSyncedAt = syncedAt,
+            baseContent = null,
+            resourcesEdited = false,
+            hasConflict = false,
+            conflictRemoteContent = null,
+            conflictRemoteUpdatedAt = null,
+            conflictRemoteVisibility = null,
+            conflictRemotePinned = null,
+            syncError = null,
+        )
+    }
+
+    private fun hasSpaceRemoteChanged(local: SpaceMemoEntity, remote: Memo): Boolean {
+        val remoteUpdated = remote.updatedAt ?: remote.date
+        val lastSynced = local.lastSyncedAt ?: return true
+        return remoteUpdated != lastSynced
+    }
+
+    private fun spaceMemoEquivalent(local: SpaceMemoEntity, remote: Memo): Boolean {
+        return local.content == remote.content &&
+            local.visibility == remote.visibility &&
+            local.pinned == remote.pinned &&
+            local.archived == remote.archived &&
+            local.location == remote.location &&
+            (local.space.ifEmpty { null }) == (remote.space?.ifEmpty { null })
+    }
+
+    private fun nextSpaceLastModified(existing: SpaceMemoEntity): Instant {
+        val now = Instant.now()
+        val minimum = existing.lastModified.plusMillis(1)
+        return if (now.isBefore(minimum)) minimum else now
     }
 
     override fun close() {

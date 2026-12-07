@@ -53,7 +53,9 @@ private fun MemosAccount.toUser(): User {
         identifier = remoteIdentifier,
         name = name,
         startDate = startDate,
-        defaultVisibility = visibility
+        defaultVisibility = visibility,
+        avatarUrl = avatarUrl.ifBlank { null },
+        role = UserRole.fromName(role),
     )
 }
 
@@ -62,7 +64,8 @@ private fun MemosAccount.withUser(user: User): MemosAccount {
         name = user.name,
         startDateEpochSecond = user.startDate.epochSecond,
         defaultVisibility = user.defaultVisibility.name,
-        avatarUrl = user.avatarUrl ?: ""
+        avatarUrl = user.avatarUrl ?: "",
+        role = if (user.role != UserRole.UNKNOWN) user.role.name else role,
     )
 }
 

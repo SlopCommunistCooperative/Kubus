@@ -66,4 +66,132 @@ class UserSettingsTest {
             assertEquals(expected, settings.commentVisibilityFor(parent, inSpace = true))
         }
     }
+
+    @Test
+    fun homeFeedSelectionRoundTripsAndHandlesOldJson() {
+        val legacy = json.decodeFromString<UserSettings>("""{"draft":"x"}""")
+        assertNull(legacy.lastHomeFeed)
+
+        val saved = UserSettings(lastHomeFeed = HomeFeedSelection.space("spaces/family"))
+        assertEquals(saved, json.decodeFromString<UserSettings>(json.encodeToString(saved)))
+
+        val future = json.decodeFromString<UserSettings>("""{"lastHomeFeed":{"kind":"explore_v2","spaceName":null}}""")
+        assertEquals("explore_v2", future.lastHomeFeed?.kind)
+    }
+
+    @Test
+    fun resolveHomeFeedRestoresRememberedSpaceAndRespectsExplicitPersonal() {
+        val family = MemoSpace("spaces/family", "Family")
+        val work = MemoSpace("spaces/work", "Work")
+        val spaces = listOf(family, work)
+
+        val remembered = resolveHomeFeed(
+            remoteAccount = true,
+            availableSpaces = spaces,
+            selection = HomeFeedSelection.space(work.name),
+            lastMemoSpace = family,
+            spacesConfirmedFromServer = false,
+        )
+        assertEquals(work, remembered.selectedSpace)
+        assertTrue(remembered.familyScope)
+        assertFalse(remembered.staleSpaceConfirmedRemoved)
+
+        val personal = resolveHomeFeed(
+            remoteAccount = true,
+            availableSpaces = spaces,
+            selection = HomeFeedSelection.Personal,
+            lastMemoSpace = family,
+            spacesConfirmedFromServer = true,
+        )
+        assertNull(personal.selectedSpace)
+        assertFalse(personal.familyScope)
+        assertFalse(personal.staleSpaceConfirmedRemoved)
+    }
+
+    @Test
+    fun resolveHomeFeedPreservesSpaceOfflineAndFallsBackWhenConfirmedRemoved() {
+        val family = MemoSpace("spaces/family", "Family")
+
+        // Offline / unconfirmed: keep remembered Space placeholder so Room cache can still display.
+        val offline = resolveHomeFeed(
+            remoteAccount = true,
+            availableSpaces = emptyList(),
+            selection = HomeFeedSelection.space("spaces/removed"),
+            lastMemoSpace = null,
+            spacesConfirmedFromServer = false,
+        )
+        assertEquals("spaces/removed", offline.selectedSpace?.name)
+        assertTrue(offline.familyScope)
+        assertFalse(offline.staleSpaceConfirmedRemoved)
+
+        // Server confirmed removal with another Space available -> fall back to first available Space.
+        val confirmedWithFallback = resolveHomeFeed(
+            remoteAccount = true,
+            availableSpaces = listOf(family),
+            selection = HomeFeedSelection.space("spaces/removed"),
+            lastMemoSpace = null,
+            spacesConfirmedFromServer = true,
+        )
+        assertEquals(family, confirmedWithFallback.selectedSpace)
+        assertTrue(confirmedWithFallback.familyScope)
+        assertTrue(confirmedWithFallback.staleSpaceConfirmedRemoved)
+
+        // Server confirmed removal with no Spaces left -> fall back to Personal.
+        val confirmedNoSpaces = resolveHomeFeed(
+            remoteAccount = true,
+            availableSpaces = emptyList(),
+            selection = HomeFeedSelection.space("spaces/removed"),
+            lastMemoSpace = null,
+            spacesConfirmedFromServer = true,
+        )
+        assertNull(confirmedNoSpaces.selectedSpace)
+        assertFalse(confirmedNoSpaces.familyScope)
+        assertTrue(confirmedNoSpaces.staleSpaceConfirmedRemoved)
+    }
+
+    @Test
+    fun resolveHomeFeedDefaultsFirstLaunchAndHandlesLegacyAndFutureKinds() {
+        val family = MemoSpace("spaces/family", "Family")
+        val work = MemoSpace("spaces/work", "Work")
+
+        // First launch (unset) prefers lastMemoSpace if valid, else first available Space.
+        val firstWithEditorSpace = resolveHomeFeed(
+            remoteAccount = true,
+            availableSpaces = listOf(family, work),
+            selection = null,
+            lastMemoSpace = work,
+            spacesConfirmedFromServer = false,
+        )
+        assertEquals(work, firstWithEditorSpace.selectedSpace)
+
+        val unknownFutureKind = resolveHomeFeed(
+            remoteAccount = true,
+            availableSpaces = listOf(family),
+            selection = HomeFeedSelection(kind = "future_feed_mode"),
+            lastMemoSpace = null,
+            spacesConfirmedFromServer = true,
+        )
+        assertEquals(family, unknownFutureKind.selectedSpace)
+        assertTrue(unknownFutureKind.familyScope)
+
+        // Legacy non-Space server remembers Family vs Personal.
+        val legacyPersonal = resolveHomeFeed(
+            remoteAccount = true,
+            availableSpaces = emptyList(),
+            selection = HomeFeedSelection.Personal,
+            lastMemoSpace = null,
+            spacesConfirmedFromServer = true,
+        )
+        assertFalse(legacyPersonal.familyScope)
+
+        val localAccount = resolveHomeFeed(
+            remoteAccount = false,
+            availableSpaces = listOf(family),
+            selection = HomeFeedSelection.space(family.name),
+            lastMemoSpace = family,
+            spacesConfirmedFromServer = true,
+        )
+        assertNull(localAccount.selectedSpace)
+        assertFalse(localAccount.familyScope)
+    }
 }

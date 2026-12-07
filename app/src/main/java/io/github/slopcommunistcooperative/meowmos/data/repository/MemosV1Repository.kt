@@ -36,6 +36,7 @@ import io.github.slopcommunistcooperative.meowmos.data.model.User
 import net.swiftzer.semver.SemVer
 import okhttp3.MediaType
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 
 private const val PAGE_SIZE = 200
 private val COMMENT_PARENT_NAME = Regex("memos/[A-Za-z0-9_-]+")
@@ -51,6 +52,7 @@ class MemosV1Repository(
 
     private val commentRouteMutex = Mutex()
     private var cachedCommentRoute: ApiResponse.Success<CommentRoute>? = null
+    private val userCache = ConcurrentHashMap<String, User>()
 
     private suspend fun resolveCommentRoute(): ApiResponse<CommentRoute> = commentRouteMutex.withLock {
         cachedCommentRoute?.let { return@withLock it }
@@ -242,17 +244,39 @@ class MemosV1Repository(
         return response.mapSuccess { memos to nextPageToken?.ifEmpty { null } }
     }
 
+    private suspend fun resolveUser(creator: String?): User? {
+        val key = creator?.ifEmpty { null } ?: return null
+        userCache[key]?.let { return it }
+        val fetched = memosApi.getUser(getId(key)).getOrNull() ?: return null
+        return User(
+            identifier = fetched.name,
+            name = fetched.displayName ?: fetched.username,
+            startDate = fetched.createTime ?: Instant.now(),
+            avatarUrl = fetched.avatarUrl,
+            role = fetched.role.toUserRole(),
+        ).also { userCache[fetched.name] = it }
+    }
+
     private suspend fun convertMemosWithAuthors(memos: List<MemosV1Memo>): List<Memo> {
         val creators = memos.mapNotNullTo(mutableSetOf()) { it.creator?.ifEmpty { null } }
-        val users = if (creators.isEmpty()) emptyMap() else coroutineScope {
-            creators.map { creator ->
-                async { memosApi.getUser(getId(creator)).getOrNull() }
-            }.awaitAll().filterNotNull().associateBy(
-                keySelector = { it.name },
-                valueTransform = { User(it.name, it.displayName ?: it.username, it.createTime ?: Instant.now()) },
-            )
+        val uncached = creators.filterNot { userCache.containsKey(it) }
+        if (uncached.isNotEmpty()) {
+            coroutineScope {
+                uncached.map { creator ->
+                    async { resolveUser(creator) }
+                }.awaitAll()
+            }
         }
-        return memos.map { convertMemo(it, it.creator?.let(users::get)) }
+        return memos.map { convertMemo(it, it.creator?.let(userCache::get)) }
+    }
+
+    override suspend fun getMemo(remoteId: String): ApiResponse<Memo> {
+        val resp = memosApi.getMemo(getId(remoteId))
+        if (resp !is ApiResponse.Success) {
+            return resp.mapSuccess { convertMemo(this) }
+        }
+        val creator = resolveUser(resp.data.creator)
+        return ApiResponse.Success(convertMemo(resp.data, creator))
     }
 
     override suspend fun createMemo(
@@ -304,8 +328,12 @@ class MemosV1Repository(
             updateMask = if (location != null || space != null) {
                 request.updateMask(includeLocation = location != null, includeSpace = space != null)
             } else null
-        ).mapSuccess { convertMemo(this) }
-        return resp
+        )
+        if (resp !is ApiResponse.Success) {
+            return resp.mapSuccess { convertMemo(this) }
+        }
+        val creator = resp.data.creator?.let { userCache[it] } ?: resolveUser(resp.data.creator)
+        return ApiResponse.Success(convertMemo(resp.data, creator))
     }
 
     override suspend fun deleteMemo(remoteId: String): ApiResponse<Unit> {
@@ -343,20 +371,20 @@ class MemosV1Repository(
                 throw KubusException.notLogin
             }
             User(
-                user.name,
-                user.displayName ?: user.username,
-                user.createTime ?: Instant.now(),
-                avatarUrl = user.avatarUrl
+                identifier = user.name,
+                name = user.displayName ?: user.username,
+                startDate = user.createTime ?: Instant.now(),
+                avatarUrl = user.avatarUrl,
+                role = user.role.toUserRole(),
             )
         }
         if (resp !is ApiResponse.Success) {
             return resp
         }
 
-        return memosApi.getUserSetting(getId(resp.data.identifier)).mapSuccess {
-            resp.data.copy(
-                defaultVisibility = generalSetting?.memoVisibility?.toMemoVisibility() ?: MemoVisibility.PRIVATE
-            )
-        }
+        val settings = memosApi.getUserSetting(getId(resp.data.identifier)).getOrNull()
+        val visibility = settings?.generalSetting?.memoVisibility?.toMemoVisibility()
+            ?: MemoVisibility.PRIVATE
+        return ApiResponse.Success(resp.data.copy(defaultVisibility = visibility))
     }
 }

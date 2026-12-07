@@ -3,6 +3,7 @@ package io.github.slopcommunistcooperative.meowmos.data.api
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
+import io.github.slopcommunistcooperative.meowmos.data.model.UserRole
 
 @Serializable
 enum class MemosRole {
@@ -13,7 +14,14 @@ enum class MemosRole {
     @SerialName("ADMIN")
     ADMIN,
     @SerialName("USER")
-    USER
+    USER;
+
+    fun toUserRole(): UserRole = when (this) {
+        HOST -> UserRole.HOST
+        ADMIN -> UserRole.ADMIN
+        USER -> UserRole.USER
+        ROLE_UNSPECIFIED -> UserRole.UNKNOWN
+    }
 }
 
 @Serializable

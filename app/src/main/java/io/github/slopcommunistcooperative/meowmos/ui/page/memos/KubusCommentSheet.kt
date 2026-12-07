@@ -40,23 +40,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.skydoves.sandwich.ApiResponse
-import dagger.hilt.EntryPoint
-import dagger.hilt.InstallIn
-import dagger.hilt.android.EntryPointAccessors
-import dagger.hilt.components.SingletonComponent
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.model.Memo
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
 import io.github.slopcommunistcooperative.meowmos.data.model.UserSettings
 import io.github.slopcommunistcooperative.meowmos.data.model.commentVisibilityFor
-import io.github.slopcommunistcooperative.meowmos.data.service.AccountService
 import io.github.slopcommunistcooperative.meowmos.ext.titleResource
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusIconButton
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSegments
@@ -89,7 +83,6 @@ internal fun KubusCommentSheet(
     val viewModel = LocalMemos.current
     val host = LocalUserState.current.host
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     val discussion = LocalKubusDiscussionActivity.current
     val settings by produceState<UserSettings?>(null, accountKey) {
         if (edit == null) value = viewModel.commentSettings(accountKey).first()
@@ -123,13 +116,9 @@ internal fun KubusCommentSheet(
             val succeeded = if (edit == null) {
                 viewModel.postMemoComment(accountKey, parent, text.text, visibility, space) is ApiResponse.Success
             } else {
-                val repository = EntryPointAccessors.fromApplication(
-                    context.applicationContext, CommentAccountEntryPoint::class.java,
-                ).accountService().getRemoteRepository()?.takeIf { it.accountKey == accountKey }
                 when {
-                    repository == null -> false
-                    delete -> repository.deleteMemo(edit.remoteId) is ApiResponse.Success
-                    else -> repository.updateMemo(edit.remoteId, content = text.text) is ApiResponse.Success
+                    delete -> viewModel.deleteMemoComment(accountKey, parent, edit.remoteId) is ApiResponse.Success
+                    else -> viewModel.updateMemoComment(accountKey, parent, edit.remoteId, text.text) is ApiResponse.Success
                 }
             }
             posting = false
@@ -277,10 +266,4 @@ internal fun KubusCommentSheet(
             }
         }
     }
-}
-
-@EntryPoint
-@InstallIn(SingletonComponent::class)
-internal interface CommentAccountEntryPoint {
-    fun accountService(): AccountService
 }

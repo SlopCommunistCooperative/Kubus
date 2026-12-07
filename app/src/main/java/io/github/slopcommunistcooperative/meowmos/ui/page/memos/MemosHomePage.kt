@@ -49,6 +49,7 @@ import com.skydoves.sandwich.ApiResponse
 import com.skydoves.sandwich.getOrNull
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
+import io.github.slopcommunistcooperative.meowmos.data.model.HomeFeedSelection
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoSpace
 import io.github.slopcommunistcooperative.meowmos.ext.string
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusFilterChip
@@ -111,17 +112,30 @@ private fun MemosHomePageContent(
     var syncSource by remember { mutableStateOf<SyncSource?>(null) }
     val remoteAccount = currentAccount != null && currentAccount !is Account.Local
     val accountKey = currentAccount?.accountKey()
-    var family by rememberSaveable(accountKey) { mutableStateOf(true) }
     var selectedTag by rememberSaveable(accountKey) { mutableStateOf<String?>(null) }
-    var selectedSpaceName by rememberSaveable(accountKey) { mutableStateOf<String?>(null) }
+    val feedReady = memosViewModel.isHomeFeedReady(accountKey)
     val spaces = memosViewModel.availableSpaces(accountKey)
-    val selectedSpace = spaces.firstOrNull { it.name == selectedSpaceName }
+    val resolvedFeed = memosViewModel.resolvedHomeFeed(accountKey, remoteAccount)
+    val selectedSpace = if (feedReady) resolvedFeed.selectedSpace else null
+    val familyScope = if (feedReady) resolvedFeed.familyScope else false
     val timeline = memosViewModel.spaceTimeline?.takeIf {
         it.accountKey == accountKey && it.space == selectedSpace?.name
     }
-    val spaceMemos = if (selectedSpace == null) null else timeline?.response?.getOrNull().orEmpty()
-    val spaceLoadFailed = timeline?.response is ApiResponse.Failure<*>
-    val familyScope = remoteAccount && if (spaces.isEmpty()) family else selectedSpace != null
+    val cachedSpaceMemos = if (selectedSpace == null) null else {
+        memosViewModel.cachedSpaceEntities
+            .filter { it.accountKey == accountKey && it.space == selectedSpace.name }
+            .map { it.toMemo() }
+    }
+    val spaceMemos = if (selectedSpace == null) null else {
+        cachedSpaceMemos?.ifEmpty { timeline?.response?.getOrNull().orEmpty() }.orEmpty()
+    }
+    val hasOwnSpaceMemos = selectedSpace != null && memosViewModel.memos.any {
+        it.accountKey == accountKey && it.space == selectedSpace.name
+    }
+    val spaceLoadFailed = selectedSpace != null &&
+        timeline?.response is ApiResponse.Failure<*> &&
+        spaceMemos.isNullOrEmpty() &&
+        !hasOwnSpaceMemos
     val tags = remember(accountKey, remoteAccount, familyScope, spaceMemos) {
         derivedStateOf {
             val source = spaceMemos?.asSequence() ?: memosViewModel.memos.asSequence()
@@ -253,8 +267,9 @@ private fun MemosHomePageContent(
                 },
                 refreshEnabled = remoteAccount && !syncInProgress,
                 showComments = true,
-                showInitialPlaceholder = if (selectedSpace == null) waitingForFirstMemos else timeline?.response == null,
+                showInitialPlaceholder = !feedReady || if (selectedSpace == null) waitingForFirstMemos else (timeline?.response == null && spaceMemos.isNullOrEmpty() && !hasOwnSpaceMemos),
                 spaceMemos = spaceMemos,
+                selectedSpaceName = selectedSpace?.name,
                 spaceLoadFailed = spaceLoadFailed,
                 headerContent = {
                     if (hasFilters) item(key = "home:filters") {
@@ -263,8 +278,13 @@ private fun MemosHomePageContent(
                                 HomeSpaceTabs(
                                     spaces = spaces,
                                     selectedSpace = selectedSpace,
-                                    onSelect = {
-                                        selectedSpaceName = it?.name
+                                    onSelect = { space ->
+                                        if (accountKey != null) {
+                                            memosViewModel.selectHomeFeed(
+                                                accountKey,
+                                                space?.let { HomeFeedSelection.space(it.name) } ?: HomeFeedSelection.Personal,
+                                            )
+                                        }
                                         selectedTag = null
                                         listState.requestScrollToItem(0)
                                     },
@@ -275,7 +295,12 @@ private fun MemosHomePageContent(
                                     labels = listOf(stringResource(R.string.kubus_family_space), stringResource(R.string.kubus_personal)),
                                     selectedIndex = if (familyScope) 0 else 1,
                                     onSelect = { index ->
-                                        family = index == 0
+                                        if (accountKey != null) {
+                                            memosViewModel.selectHomeFeed(
+                                                accountKey,
+                                                if (index == 0) HomeFeedSelection.Family else HomeFeedSelection.Personal,
+                                            )
+                                        }
                                         selectedTag = null
                                         listState.requestScrollToItem(0)
                                     },

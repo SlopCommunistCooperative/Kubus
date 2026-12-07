@@ -158,7 +158,8 @@ class AccountService @Inject constructor(
                     database.memoDao(),
                     fileStorage,
                     remote,
-                    account
+                    account,
+                    spaceMemoDao = database.spaceMemoDao(),
                 ) { user ->
                     updateAccountFromSyncedUser(account.accountKey(), user)
                 }
@@ -172,7 +173,8 @@ class AccountService @Inject constructor(
                     database.memoDao(),
                     fileStorage,
                     remote,
-                    account
+                    account,
+                    spaceMemoDao = database.spaceMemoDao(),
                 ) { user ->
                     updateAccountFromSyncedUser(account.accountKey(), user)
                 }
@@ -320,6 +322,7 @@ class AccountService @Inject constructor(
         val memoDao = database.memoDao()
         memoDao.deleteResourcesByAccount(accountKey)
         memoDao.deleteMemosByAccount(accountKey)
+        database.spaceMemoDao().deleteByAccount(accountKey)
         fileStorage.deleteAccountFiles(accountKey)
     }
 
