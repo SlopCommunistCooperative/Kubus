@@ -60,8 +60,9 @@ jobs:
           java-version: "17"
       - name: Build unsigned release APK
         run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-37" "build-tools;$BUILD_TOOLS" "ndk;28.2.13676358"
+            "platforms;android-37.0" "build-tools;$BUILD_TOOLS" "ndk;28.2.13676358"
           ./gradlew :app:assembleRelease
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
