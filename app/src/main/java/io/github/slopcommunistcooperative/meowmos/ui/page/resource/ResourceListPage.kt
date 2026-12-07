@@ -55,6 +55,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.component.MemoImage
 import io.github.slopcommunistcooperative.meowmos.ui.component.isFamilyMemo
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
@@ -155,7 +156,7 @@ fun ResourceListPage(
                     singleLine = true,
                     shape = MaterialTheme.shapes.medium,
                     colors = TextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        focusedContainerColor = KubusTheme.colors.cardSurface,
                         unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                         focusedIndicatorColor = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent,
@@ -214,7 +215,7 @@ fun ResourceListPage(
                     }
                     items(images, key = { it.first.identifier }) { (resource, memoTags) ->
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            color = KubusTheme.colors.cardSurface,
                             shape = KubusCardShape,
                         ) {
                             Column(Modifier.padding(KubusSpacing.Sm), verticalArrangement = Arrangement.spacedBy(KubusSpacing.Xs)) {

@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -63,6 +64,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -71,6 +73,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
@@ -101,6 +104,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.page.memoinput.MemoVisibili
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.MemoFeedPlaceholder
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.MemoListDetailLayout
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
+import io.github.slopcommunistcooperative.meowmos.ui.page.memos.HomeSpaceTabs
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.KubusDestination
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.MemosNavigationScaffold
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.MemoSearchBar
@@ -455,25 +459,76 @@ class UiComponentsTest {
         }
     }
 
-    @Test fun postingSpaceCanBeSelectedAndCleared() {
+    @Test fun postingSpacePickerOnlyOffersAvailableSpaces() {
         val family = MemoSpace("spaces/family", "Family notes and household projects for the coming year")
-        val noSpace = context.getString(R.string.memo_no_space)
+        val friends = MemoSpace("spaces/friends", "Friends")
         val spaces = context.getString(R.string.kubus_spaces)
+        var available by mutableStateOf(emptyList<MemoSpace>())
         compose.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 var selected by remember { mutableStateOf<MemoSpace?>(null) }
                 MemoSpacePicker(
-                    listOf(family), selected?.name, null, active = selected != null,
+                    available, selected?.name, null, active = selected != null,
                     modifier = Modifier.width(156.dp), onSelect = { selected = it },
                 )
             }
         }
         val picker = compose.onNodeWithText(spaces)
-        picker.performClick()
-        compose.onNodeWithText(family.title).performClick().assertIsDisplayed()
+        picker.assertIsNotEnabled()
+        compose.onNode(isPopup()).assertDoesNotExist()
+        compose.runOnIdle { available = listOf(family) }
+        val familyTab = compose.onNodeWithText(family.title)
+        familyTab.performClick().assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
+        compose.onNode(isPopup()).assertDoesNotExist()
+
+        compose.runOnIdle { available = listOf(family, friends) }
+        familyTab.performClick()
+        compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+            .assertCountEquals(2)
+        compose.onNodeWithText(friends.title).performClick().assertIsDisplayed()
+        compose.onNode(isPopup()).assertDoesNotExist()
+    }
+
+    @Test fun homeSpacesCanBeSwitchedWithoutChangingPersonal() {
+        val family = MemoSpace("spaces/family", "Family")
+        val friends = MemoSpace("spaces/friends", "Friends")
+        val spacesLabel = context.getString(R.string.kubus_spaces)
+        val personalLabel = context.getString(R.string.kubus_personal)
+        compose.setContent {
+            KubusTheme(dynamicColor = false) {
+                var selected by remember { mutableStateOf<MemoSpace?>(null) }
+                HomeSpaceTabs(listOf(family, friends), selected, onSelect = { selected = it })
+            }
+        }
+
+        compose.onNodeWithText(spacesLabel).performClick()
         compose.onNodeWithText(family.title).performClick()
-        compose.onNodeWithText(noSpace).performClick()
-        picker.assertIsDisplayed()
+        compose.waitUntil { compose.onAllNodes(isPopup()).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText(family.title).performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.onNodeWithText(friends.title).performClick()
+        compose.waitUntil { compose.onAllNodes(isPopup()).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText(friends.title).assertIsDisplayed()
+        compose.onNodeWithText(personalLabel).performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.onNodeWithText(spacesLabel).assertIsDisplayed()
+        compose.onNodeWithText(friends.title).assertDoesNotExist()
+    }
+
+    @Test fun homeWithOneSpaceSwitchesDirectlyAndKeepsPersonal() {
+        val family = MemoSpace("spaces/family", "Family notes")
+        val personal = context.getString(R.string.kubus_personal)
+        compose.setContent {
+            KubusTheme(dynamicColor = false) {
+                var selected by remember { mutableStateOf<MemoSpace?>(null) }
+                HomeSpaceTabs(listOf(family), selected, onSelect = { selected = it })
+            }
+        }
+
+        compose.onNodeWithText(family.title).performClick()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
+        compose.onNode(isPopup()).assertDoesNotExist()
+        compose.onNodeWithText(personal).performClick()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
+        compose.onNodeWithText(family.title).assertIsDisplayed()
     }
 
     @Test fun backWaitsForTheRememberedSpaceBeforeSaving() {

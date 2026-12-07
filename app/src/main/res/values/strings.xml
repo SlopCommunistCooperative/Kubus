@@ -89,8 +89,7 @@
     <string name="memo_comment_view_all">View all comments</string>
     <string name="memo_comment_load_failed">Could not load comments.</string>
     <string name="memo_comment_post_failed">Could not post your comment. Try again.</string>
-    <string name="memo_no_space">No space</string>
-    <string name="memo_select_space">Choose posting space</string>
+    <string name="memo_select_space">Choose a space</string>
     <string name="memo_space_unavailable">The last space is no longer available. This note is private.</string>
     <string name="view_more">View More</string>
     <string name="accounts">Accounts</string>

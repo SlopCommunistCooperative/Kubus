@@ -2,6 +2,7 @@ package io.github.slopcommunistcooperative.meowmos.ui.page.memos
 
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,21 +45,28 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.skydoves.sandwich.ApiResponse
+import com.skydoves.sandwich.getOrNull
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
+import io.github.slopcommunistcooperative.meowmos.data.model.MemoSpace
 import io.github.slopcommunistcooperative.meowmos.ext.string
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusFilterChip
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusIconButton
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusPageFilterRail
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusPageTopBar
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSegment
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSegmentTrack
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSegments
 import io.github.slopcommunistcooperative.meowmos.ui.component.LocalKubusDiscussionActivity
 import io.github.slopcommunistcooperative.meowmos.ui.component.isFamilyMemo
 import io.github.slopcommunistcooperative.meowmos.ui.component.SyncStatusBadge
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavController
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
+import io.github.slopcommunistcooperative.meowmos.ui.page.memoinput.MemoSpacePicker
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusPillShape
+import io.github.slopcommunistcooperative.meowmos.ui.theme.rememberPressedShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
@@ -96,11 +105,6 @@ private fun MemosHomePageContent(
         (currentAccount != null && currentAccount !is Account.Local &&
             memosViewModel.initialSyncCompletedFor != currentAccount?.accountKey())
 
-    val expandedFab by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex == 0
-        }
-    }
     val snackbar = remember { SnackbarHostState() }
     val retryLabel = stringResource(R.string.retry)
     var syncAlert by remember { mutableStateOf<ManualSyncResult?>(null) }
@@ -109,17 +113,34 @@ private fun MemosHomePageContent(
     val accountKey = currentAccount?.accountKey()
     var family by rememberSaveable(accountKey) { mutableStateOf(true) }
     var selectedTag by rememberSaveable(accountKey) { mutableStateOf<String?>(null) }
-    val familyScope = remoteAccount && family
-    val tags = remember(memosViewModel, accountKey, remoteAccount, familyScope) {
+    var selectedSpaceName by rememberSaveable(accountKey) { mutableStateOf<String?>(null) }
+    val spaces = memosViewModel.availableSpaces(accountKey)
+    val selectedSpace = spaces.firstOrNull { it.name == selectedSpaceName }
+    val timeline = memosViewModel.spaceTimeline?.takeIf {
+        it.accountKey == accountKey && it.space == selectedSpace?.name
+    }
+    val spaceMemos = if (selectedSpace == null) null else timeline?.response?.getOrNull().orEmpty()
+    val spaceLoadFailed = timeline?.response is ApiResponse.Failure<*>
+    val familyScope = remoteAccount && if (spaces.isEmpty()) family else selectedSpace != null
+    val tags = remember(accountKey, remoteAccount, familyScope, spaceMemos) {
         derivedStateOf {
-            memosViewModel.memos.asSequence()
+            val source = spaceMemos?.asSequence() ?: memosViewModel.memos.asSequence()
                 .filter { it.accountKey == accountKey && (!remoteAccount || it.isFamilyMemo() == familyScope) }
-                .flatMap { extractCustomTags(it.content).asSequence() }
-                .toSortedSet()
-                .toList()
+            source.flatMap { extractCustomTags(it.content).asSequence() }.toSortedSet().toList()
         }
     }.value
+
+    LaunchedEffect(accountKey, selectedSpace) {
+        if (accountKey != null && selectedSpace != null) {
+            memosViewModel.loadSpaceTimeline(accountKey, selectedSpace)
+        }
+    }
+
     val activeTag = selectedTag?.takeIf { it in tags }
+    val hasFilters = remoteAccount || tags.isNotEmpty()
+    val expandedFab by remember(hasFilters, listState) {
+        derivedStateOf { listState.firstVisibleItemIndex <= if (hasFilters) 1 else 0 }
+    }
     val user = userStateViewModel.currentUser
     val familyPeople = LocalKubusDiscussionActivity.current?.peopleInLoadedDiscussions(accountKey).orEmpty()
     val shownPeople = if (familyScope) {
@@ -151,78 +172,50 @@ private fun MemosHomePageContent(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            Column {
-                KubusPageTopBar(
-                    title = R.string.app_name,
-                    actions = {
-                        val scheme = MaterialTheme.colorScheme
-                        if (shownPeople.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(KubusSpacing.Xs)) {
-                            shownPeople.forEachIndexed { index, person ->
-                                val (tile, ink) = when (index) {
-                                    0 -> scheme.tertiary to scheme.onTertiary
-                                    1 -> KubusCobalt to androidx.compose.ui.graphics.Color.White
-                                    else -> scheme.inverseSurface to scheme.inverseOnSurface
-                                }
-                                Box(
-                                    Modifier.size(28.dp).background(tile)
-                                        .semantics { contentDescription = person.name },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(person.name.take(1).uppercase(), style = MaterialTheme.typography.labelSmall, color = ink)
-                                }
+            KubusPageTopBar(
+                title = R.string.app_name,
+                actions = {
+                    val scheme = MaterialTheme.colorScheme
+                    if (shownPeople.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(KubusSpacing.Xs)) {
+                        shownPeople.forEachIndexed { index, person ->
+                            val (tile, ink) = when (index) {
+                                0 -> scheme.tertiary to scheme.onTertiary
+                                1 -> KubusCobalt to androidx.compose.ui.graphics.Color.White
+                                else -> scheme.inverseSurface to scheme.inverseOnSurface
+                            }
+                            Box(
+                                Modifier.size(28.dp).background(tile)
+                                    .semantics { contentDescription = person.name },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(person.name.take(1).uppercase(), style = MaterialTheme.typography.labelSmall, color = ink)
                             }
                         }
-                        if (remoteAccount && (syncStatus.unsyncedCount > 0 || syncSource == SyncSource.AppBar)) {
-                            SyncStatusBadge(
-                                syncing = syncInProgress && syncSource != SyncSource.Feed,
-                                enabled = !syncInProgress,
-                                unsyncedCount = syncStatus.unsyncedCount,
-                                onSync = { scope.launch { requestManualSync(SyncSource.AppBar) } },
-                            )
-                        }
-                        KubusIconButton(
-                            onClick = { rootNavController.navigate(RouteName.SEARCH) },
-                        ) {
-                            Icon(ImageVector.vectorResource(R.drawable.symbol_search), contentDescription = stringResource(R.string.search))
-                        }
-                    },
-                )
-                if (remoteAccount) {
-                    KubusSegments(
-                        labels = listOf(stringResource(R.string.kubus_family_space), stringResource(R.string.kubus_personal)),
-                        selectedIndex = if (familyScope) 0 else 1,
-                        onSelect = { index ->
-                            family = index == 0
-                            selectedTag = null
-                            listState.requestScrollToItem(0)
-                        },
-                        modifier = Modifier.padding(horizontal = KubusSpacing.PageInset).padding(top = KubusSpacing.Sm),
-                    )
-                }
-                if (tags.isNotEmpty()) {
-                    KubusPageFilterRail {
-                        item {
-                            KubusFilterChip(stringResource(R.string.all_tags), activeTag == null, {
-                                selectedTag = null
-                                scope.launch { listState.scrollToItem(0) }
-                            })
-                        }
-                        items(tags, key = { it }) { tag ->
-                            KubusFilterChip("#$tag", activeTag == tag, {
-                                selectedTag = tag
-                                scope.launch { listState.scrollToItem(0) }
-                            })
-                        }
                     }
-                }
-            }
+                    if (remoteAccount && (syncStatus.unsyncedCount > 0 || syncSource == SyncSource.AppBar)) {
+                        SyncStatusBadge(
+                            syncing = syncInProgress && syncSource != SyncSource.Feed,
+                            enabled = !syncInProgress,
+                            unsyncedCount = syncStatus.unsyncedCount,
+                            onSync = { scope.launch { requestManualSync(SyncSource.AppBar) } },
+                        )
+                    }
+                    KubusIconButton(
+                        onClick = { rootNavController.navigate(RouteName.SEARCH) },
+                    ) {
+                        Icon(ImageVector.vectorResource(R.drawable.symbol_search), contentDescription = stringResource(R.string.search))
+                    }
+                },
+            )
         },
         floatingActionButton = {
             if (showComposeFab) {
+                val interactionSource = remember { MutableInteractionSource() }
                 ExtendedFloatingActionButton(
                     onClick = { rootNavController.navigate(RouteName.INPUT) },
                     expanded = expandedFab,
-                    shape = KubusPillShape,
+                    shape = rememberPressedShape(interactionSource, KubusPillShape),
+                    interactionSource = interactionSource,
                     containerColor = KubusTheme.colors.wayfindingContainer,
                     contentColor = KubusTheme.colors.onWayfindingContainer,
                     elevation = FloatingActionButtonDefaults.elevation(
@@ -250,14 +243,73 @@ private fun MemosHomePageContent(
                 tag = activeTag,
                 familyScope = if (remoteAccount) familyScope else null,
                 additionalBottomPadding = if (showComposeFab) MemoListFabAvoidancePadding else KubusSpacing.Lg,
-                onRefresh = { requestManualSync(SyncSource.Feed) },
+                onRefresh = {
+                    if (accountKey != null && selectedSpace != null) {
+                        memosViewModel.loadSpaceTimeline(accountKey, selectedSpace)
+                    } else {
+                        if (accountKey != null) memosViewModel.refreshSpaces(accountKey)
+                        requestManualSync(SyncSource.Feed)
+                    }
+                },
                 refreshEnabled = remoteAccount && !syncInProgress,
                 showComments = true,
-                showInitialPlaceholder = waitingForFirstMemos,
+                showInitialPlaceholder = if (selectedSpace == null) waitingForFirstMemos else timeline?.response == null,
+                spaceMemos = spaceMemos,
+                spaceLoadFailed = spaceLoadFailed,
+                headerContent = {
+                    if (hasFilters) item(key = "home:filters") {
+                        Column {
+                            if (spaces.isNotEmpty()) {
+                                HomeSpaceTabs(
+                                    spaces = spaces,
+                                    selectedSpace = selectedSpace,
+                                    onSelect = {
+                                        selectedSpaceName = it?.name
+                                        selectedTag = null
+                                        listState.requestScrollToItem(0)
+                                    },
+                                    modifier = Modifier.padding(horizontal = KubusSpacing.PageInset).padding(top = KubusSpacing.Sm),
+                                )
+                            } else if (remoteAccount) {
+                                KubusSegments(
+                                    labels = listOf(stringResource(R.string.kubus_family_space), stringResource(R.string.kubus_personal)),
+                                    selectedIndex = if (familyScope) 0 else 1,
+                                    onSelect = { index ->
+                                        family = index == 0
+                                        selectedTag = null
+                                        listState.requestScrollToItem(0)
+                                    },
+                                    modifier = Modifier.padding(horizontal = KubusSpacing.PageInset).padding(top = KubusSpacing.Sm),
+                                )
+                            }
+                            if (tags.isNotEmpty()) {
+                                KubusPageFilterRail {
+                                    item {
+                                        KubusFilterChip(stringResource(R.string.all_tags), activeTag == null, {
+                                            selectedTag = null
+                                            scope.launch { listState.scrollToItem(0) }
+                                        })
+                                    }
+                                    items(tags, key = { it }) { tag ->
+                                        KubusFilterChip("#$tag", activeTag == tag, {
+                                            selectedTag = tag
+                                            scope.launch { listState.scrollToItem(0) }
+                                        })
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
                 onTagClick = { tag ->
-                    rootNavController.navigate("${RouteName.TAG}/${Uri.encode(tag)}") {
-                        launchSingleTop = true
-                        restoreState = true
+                    if (selectedSpace != null) {
+                        selectedTag = tag
+                        listState.requestScrollToItem(0)
+                    } else {
+                        rootNavController.navigate("${RouteName.TAG}/${Uri.encode(tag)}") {
+                            launchSingleTop = true
+                            restoreState = true
+                        }
                     }
                 },
             )
@@ -302,6 +354,24 @@ private fun MemosHomePageContent(
                     }
                 },
             )
+        }
+    }
+}
+
+@Composable
+internal fun HomeSpaceTabs(
+    spaces: List<MemoSpace>,
+    selectedSpace: MemoSpace?,
+    onSelect: (MemoSpace?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    KubusSegmentTrack(modifier) {
+        MemoSpacePicker(
+            spaces, selectedSpace?.name, remembered = null, active = selectedSpace != null,
+            modifier = Modifier.weight(1f), onSelect = onSelect,
+        )
+        KubusSegment(selectedSpace == null, { onSelect(null) }, Modifier.weight(1f)) {
+            Text(stringResource(R.string.kubus_personal), style = MaterialTheme.typography.labelLarge)
         }
     }
 }

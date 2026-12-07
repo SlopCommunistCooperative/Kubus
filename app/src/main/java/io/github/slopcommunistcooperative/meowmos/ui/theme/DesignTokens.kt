@@ -34,7 +34,7 @@ internal fun kubusExtendedColorsFor(
     val heatmapEmpty = colorScheme.surfaceContainer
     val heatmapPeak = colorScheme.onSurface
     val cardSurface = if (darkTheme) {
-        colorScheme.surfaceContainerLow
+        colorScheme.surfaceContainerHigh
     } else {
         colorScheme.surfaceContainerLowest
     }

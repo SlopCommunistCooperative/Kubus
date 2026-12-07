@@ -16,6 +16,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -66,13 +67,14 @@ import io.github.slopcommunistcooperative.meowmos.ui.page.memoinput.MemoEditorTe
 import io.github.slopcommunistcooperative.meowmos.ui.page.memoinput.MemoVisibilityPicker
 import io.github.slopcommunistcooperative.meowmos.ui.page.memoinput.applyMarkdownFormatToText
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
-import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusPillShape
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
+import io.github.slopcommunistcooperative.meowmos.ui.theme.kubusButtonShapes
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun KubusCommentSheet(
     accountKey: String,
@@ -153,7 +155,7 @@ internal fun KubusCommentSheet(
     ) {
         Column(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
-                .clip(KubusCardShape).background(scheme.surfaceContainerLowest)
+                .clip(KubusCardShape).background(KubusTheme.colors.cardSurface)
                 .heightIn(max = maxHeight).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -237,7 +239,7 @@ internal fun KubusCommentSheet(
                     onClick = { if (edit == null) onClose() else confirmingDelete = true },
                     enabled = !posting,
                     modifier = Modifier.heightIn(min = 48.dp),
-                    shape = KubusPillShape,
+                    shapes = kubusButtonShapes(),
                     colors = ButtonDefaults.filledTonalButtonColors(
                         containerColor = scheme.surfaceContainerLow, contentColor = scheme.onSurface,
                     ),
@@ -249,7 +251,7 @@ internal fun KubusCommentSheet(
                     onClick = { perform() },
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     enabled = !posting && text.text.isNotBlank() && (edit != null || settings != null),
-                    shape = KubusPillShape,
+                    shapes = kubusButtonShapes(),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.tertiary,
                         contentColor = MaterialTheme.colorScheme.onTertiary,

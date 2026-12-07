@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -52,6 +53,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.component.WayfindingBadge
 import io.github.slopcommunistcooperative.meowmos.ui.component.WayfindingTone
 import io.github.slopcommunistcooperative.meowmos.ui.component.kubusCardColors
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
+import io.github.slopcommunistcooperative.meowmos.ui.theme.rememberPressedShape
 import io.github.slopcommunistcooperative.meowmos.util.archivedSearchResults
 import io.github.slopcommunistcooperative.meowmos.viewmodel.ArchivedMemoListViewModel
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalArchivedMemos
@@ -179,6 +181,7 @@ private fun SearchTagsPanel(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     tags.forEach { tag ->
+                        val interactionSource = remember { MutableInteractionSource() }
                         AssistChip(
                             onClick = { onTagClick(tag) },
                             label = {
@@ -194,7 +197,9 @@ private fun SearchTagsPanel(
                                     modifier = Modifier.size(16.dp),
                                 )
                             },
-                            shape = MaterialTheme.shapes.small,
+                            shape = rememberPressedShape(interactionSource, MaterialTheme.shapes.small,
+                                MaterialTheme.shapes.extraSmall.topStart),
+                            interactionSource = interactionSource,
                             colors = AssistChipDefaults.assistChipColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                                 labelColor = MaterialTheme.colorScheme.onSurface,

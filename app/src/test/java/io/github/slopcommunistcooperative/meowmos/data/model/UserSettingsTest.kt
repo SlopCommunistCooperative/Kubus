@@ -15,6 +15,7 @@ class UserSettingsTest {
         val s = json.decodeFromString<UserSettings>("""{"draft":"x","autosave":true}""")
         assertFalse(s.searchIncludesArchived)
         assertNull(s.lastMemoSpace)
+        assertNull(s.cachedMemoSpaces)
         assertNull(s.lastCommentVisibility)
         assertTrue(s.autosave)
     }
@@ -25,6 +26,7 @@ class UserSettingsTest {
             searchIncludesArchived = true,
             lastMemoSpace = MemoSpace("spaces/family", "Family"),
             lastCommentVisibility = MemoVisibility.SPACE,
+            cachedMemoSpaces = listOf(MemoSpace("spaces/family", "Family")),
         )
         assertEquals(s, json.decodeFromString<UserSettings>(json.encodeToString(s)))
     }

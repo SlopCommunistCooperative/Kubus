@@ -58,18 +58,18 @@ internal fun MemoBrowser(listPane: @Composable ((String) -> Unit) -> Unit) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             if (maxWidth < MemoSplitWidth) {
                 val scene = LocalContainerTransformScene.current
-                val fromCard = scene != null
-                val preparation = LocalPreparedMemoDetail.current.takeIf { fromCard }
+                val preparation = LocalPreparedMemoDetail.current.takeIf { scene != null }
                 val model = LocalMemos.current
                 val scope = rememberCoroutineScope()
                 var opening by remember { mutableStateOf<Job?>(null) }
                 listPane { identifier ->
                     focus.clearFocus()
                     opening?.cancel()
-                    val route = "${RouteName.MEMO_DETAIL}?memoId=${Uri.encode(identifier)}&fromCard=$fromCard"
                     val memo = if (scene != null && preparation != null) {
                         model.memos.firstOrNull { it.identifier == identifier && it.accountKey == account?.accountKey() }
                     } else null
+                    val fromCard = memo != null
+                    val route = "${RouteName.MEMO_DETAIL}?memoId=${Uri.encode(identifier)}&fromCard=$fromCard"
                     if (scene == null || preparation == null || memo == null) {
                         rootNav.navigate(route) { launchSingleTop = true }
                     } else {

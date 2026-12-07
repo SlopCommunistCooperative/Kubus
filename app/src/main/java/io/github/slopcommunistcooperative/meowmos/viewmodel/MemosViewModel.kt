@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
@@ -17,6 +18,7 @@ import com.skydoves.sandwich.getOrNull
 import com.skydoves.sandwich.suspendOnSuccess
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +38,7 @@ import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.ResourceEntity
 import io.github.slopcommunistcooperative.meowmos.data.model.DailyUsageStat
 import io.github.slopcommunistcooperative.meowmos.data.model.Memo
+import io.github.slopcommunistcooperative.meowmos.data.model.MemoSpace
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
 import io.github.slopcommunistcooperative.meowmos.data.model.SyncStatus
 import io.github.slopcommunistcooperative.meowmos.data.model.UserSettings
@@ -43,6 +46,7 @@ import io.github.slopcommunistcooperative.meowmos.data.repository.MemosV1Reposit
 import io.github.slopcommunistcooperative.meowmos.data.repository.RemoteRepository
 import io.github.slopcommunistcooperative.meowmos.data.service.AccountService
 import io.github.slopcommunistcooperative.meowmos.data.service.MemoService
+import io.github.slopcommunistcooperative.meowmos.data.service.MemoSpaceCache
 import io.github.slopcommunistcooperative.meowmos.ext.getErrorMessage
 import io.github.slopcommunistcooperative.meowmos.ext.settingsDataStore
 import io.github.slopcommunistcooperative.meowmos.ext.string
@@ -54,6 +58,15 @@ import java.io.IOException
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import javax.inject.Inject
+import kotlin.coroutines.coroutineContext
+
+internal data class SpaceTimeline(
+    val accountKey: String,
+    val space: String,
+    val response: ApiResponse<List<Memo>>? = null,
+)
+
+internal fun spaceMemoIdentifier(remoteId: String): String = "space:$remoteId"
 
 @HiltViewModel
 class MemosViewModel @Inject constructor(
@@ -93,10 +106,46 @@ class MemosViewModel @Inject constructor(
     internal val commentPreviews = CommentPreviewCache { accountKey, parent ->
         listMemoComments(accountKey, parent, COMMENT_PREVIEW_SIZE, null)
     }
-    private val spaceTitles = mutableStateMapOf<String, String>()
+    private var spaces by mutableStateOf<Pair<String, List<MemoSpace>>?>(null)
+    private val spaceCache = MemoSpaceCache(appContext.settingsDataStore) { accountKey ->
+        (commentRepository(accountKey) as? MemosV1Repository)?.listSpaces()?.getOrNull()
+    }
+    internal var spaceTimeline by mutableStateOf<SpaceTimeline?>(null, referentialEqualityPolicy())
+        private set
+
+    internal fun availableSpaces(accountKey: String?): List<MemoSpace> =
+        spaces?.takeIf { it.first == accountKey }?.second.orEmpty()
 
     fun spaceTitle(spaceName: String?): String? =
-        spaceName?.takeIf { it.isNotBlank() }?.let { spaceTitles[it] }
+        spaces?.second?.firstOrNull { it.name == spaceName }?.title?.takeIf { it.isNotBlank() }
+
+    internal suspend fun spacesForEditor(accountKey: String): List<MemoSpace>? =
+        spaces?.takeIf { it.first == accountKey }?.second ?: spaceCache.forEditor(accountKey)
+
+    internal suspend fun refreshSpaces(accountKey: String) {
+        val available = spaceCache.refresh(accountKey) ?: return
+        coroutineContext.ensureActive()
+        if (accountService.currentAccount.first()?.accountKey() == accountKey) {
+            spaces = accountKey to available
+        }
+    }
+
+    internal suspend fun loadSpaceTimeline(accountKey: String, space: MemoSpace) {
+        val previous = spaceTimeline?.takeIf { it.accountKey == accountKey && it.space == space.name }
+        val request = SpaceTimeline(accountKey, space.name, previous?.response?.takeIf { it is ApiResponse.Success })
+        spaceTimeline = request
+        val repository = commentRepository(accountKey) as? MemosV1Repository
+        val response = repository?.listSpaceMemos(space)
+            ?: ApiResponse.Failure.Exception(KubusException.notLogin)
+        coroutineContext.ensureActive()
+        if (spaceTimeline === request) {
+            spaceTimeline = request.copy(response = response)
+        }
+    }
+
+    internal fun findSpaceMemo(accountKey: String?, identifier: String): Memo? =
+        spaceTimeline?.takeIf { it.accountKey == accountKey }?.response?.getOrNull()
+            ?.firstOrNull { spaceMemoIdentifier(it.remoteId) == identifier }
 
     internal fun commentRevision(accountKey: String, parent: String): Int =
         commentRevisions[accountKey to parent] ?: 0
@@ -173,15 +222,13 @@ class MemosViewModel @Inject constructor(
             accountService.currentAccount
                 .map { it?.accountKey() }
                 .distinctUntilChanged()
-                .collectLatest {
+                .collectLatest { accountKey ->
                     commentPreviews.clear()
-                    spaceTitles.clear()
-                    val repository = accountService.getRemoteRepository() as? MemosV1Repository ?: return@collectLatest
-                    val spaces = repository.listSpaces().getOrNull().orEmpty()
-                    spaces.forEach { space ->
-                        if (space.title.isNotBlank()) {
-                            spaceTitles[space.name] = space.title
-                        }
+                    spaces = null
+                    spaceTimeline = null
+                    if (accountKey != null) {
+                        spaces = spaceCache.cached(accountKey)?.let { accountKey to it }
+                        refreshSpaces(accountKey)
                     }
                 }
         }

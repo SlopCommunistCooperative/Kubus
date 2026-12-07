@@ -23,6 +23,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -69,9 +70,9 @@ import io.github.slopcommunistcooperative.meowmos.ui.page.settings.SettingItem
 import io.github.slopcommunistcooperative.meowmos.ui.page.settings.SettingsGroup
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
-import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusPillShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
+import io.github.slopcommunistcooperative.meowmos.ui.theme.kubusButtonShapes
 import io.github.slopcommunistcooperative.meowmos.ui.util.edgeToEdgeContentPadding
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
@@ -83,7 +84,7 @@ import java.time.format.TextStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MePage() {
     val nav = LocalRootNavController.current
@@ -193,7 +194,7 @@ fun MePage() {
                                 onClick = { sync() },
                                 enabled = !syncing && !status.syncing,
                                 modifier = Modifier.weight(1f),
-                                shape = MaterialTheme.shapes.medium,
+                                shapes = kubusButtonShapes(MaterialTheme.shapes.medium, MaterialTheme.shapes.small),
                                 colors = ButtonDefaults.buttonColors(containerColor = KubusCobalt, contentColor = Color.White),
                             ) {
                                 Icon(ImageVector.vectorResource(R.drawable.symbol_sync), null, Modifier.size(16.dp))
@@ -202,7 +203,7 @@ fun MePage() {
                             FilledTonalButton(
                                 onClick = { action = ProfileDialog.Switch },
                                 modifier = Modifier.weight(1f),
-                                shape = MaterialTheme.shapes.medium,
+                                shapes = kubusButtonShapes(MaterialTheme.shapes.medium, MaterialTheme.shapes.small),
                                 colors = ButtonDefaults.filledTonalButtonColors(containerColor = scheme.surfaceContainerLow, contentColor = scheme.onSurface),
                             ) {
                                 Icon(ImageVector.vectorResource(R.drawable.symbol_swap_horiz), null, Modifier.size(16.dp))
@@ -227,8 +228,8 @@ fun MePage() {
                     if (remote != null) FilledTonalButton(
                         onClick = { action = ProfileDialog.SignOut },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = KubusPillShape,
-                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = scheme.surfaceContainerLowest, contentColor = scheme.onSurface),
+                        shapes = kubusButtonShapes(),
+                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = KubusTheme.colors.cardSurface, contentColor = scheme.onSurface),
                     ) {
                         Icon(ImageVector.vectorResource(R.drawable.symbol_logout), null, Modifier.size(18.dp))
                         Text(stringResource(R.string.sign_out), Modifier.padding(start = KubusSpacing.Sm))
@@ -336,7 +337,7 @@ fun MePage() {
 
 private enum class ProfileDialog { Switch, SignOut, Family }
 
-@OptIn(ExperimentalCoilApi::class)
+@OptIn(ExperimentalCoilApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.ProfileIdentity(account: Account?, user: User?, onEdit: () -> Unit) {
     val remote = account?.getAccountInfo()
@@ -383,7 +384,7 @@ private fun androidx.compose.foundation.layout.RowScope.ProfileIdentity(account:
         if (handle != null) Text("@$handle", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     FilledTonalButton(
-        onClick = onEdit, shape = KubusPillShape,
+        onClick = onEdit, shapes = kubusButtonShapes(),
         colors = ButtonDefaults.filledTonalButtonColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -395,7 +396,7 @@ private fun androidx.compose.foundation.layout.RowScope.ProfileIdentity(account:
 private fun ProfilePanel(content: @Composable () -> Unit) {
     Surface(
         Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        color = KubusTheme.colors.cardSurface,
         shape = KubusCardShape,
     ) {
         Column(Modifier.padding(KubusSpacing.Lg), verticalArrangement = Arrangement.spacedBy(KubusSpacing.Md)) { content() }

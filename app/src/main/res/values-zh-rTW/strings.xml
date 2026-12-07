@@ -77,8 +77,7 @@
     <string name="memo_comment_view_all">查看全部留言</string>
     <string name="memo_comment_load_failed">無法載入留言。</string>
     <string name="memo_comment_post_failed">無法發佈留言，請重試。</string>
-    <string name="memo_no_space">不歸入空間</string>
-    <string name="memo_select_space">選擇發布空間</string>
+    <string name="memo_select_space">選擇空間</string>
     <string name="memo_space_unavailable">上次選擇的空間已無法使用。這則筆記僅自己可見。</string>
     <string name="view_more">查看更多</string>
     <string name="accounts">帳戶</string>

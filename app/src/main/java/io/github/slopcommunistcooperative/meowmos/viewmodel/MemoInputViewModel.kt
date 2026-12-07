@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.skydoves.sandwich.ApiResponse
-import com.skydoves.sandwich.getOrNull
 import com.skydoves.sandwich.suspendOnSuccess
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +25,6 @@ import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocationChange
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoSpace
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
 import io.github.slopcommunistcooperative.meowmos.data.model.UserSettings
-import io.github.slopcommunistcooperative.meowmos.data.repository.MemosV1Repository
 import io.github.slopcommunistcooperative.meowmos.data.service.AccountService
 import io.github.slopcommunistcooperative.meowmos.data.service.MemoService
 import io.github.slopcommunistcooperative.meowmos.ext.settingsDataStore
@@ -61,8 +59,6 @@ class MemoInputViewModel @Inject constructor(
         updateUserSettings(accountKey) { it.copy(lastMemoSpace = space) }
     }
 
-    suspend fun listSpaces(): List<MemoSpace>? =
-        (accountService.getRemoteRepository() as? MemosV1Repository)?.listSpaces()?.getOrNull()
     var uploadResources = mutableStateListOf<ResourceEntity>()
 
     // Identifier of the memo row that autosave writes to; null until the first autosave creates it.

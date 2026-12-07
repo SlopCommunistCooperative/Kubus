@@ -18,6 +18,7 @@ Kubus requires Android 15 (API 35) or later. Download the APK from [Kubus releas
 
 - Back up and restore local notes.
 - Write offline and sync when you're back online.
+- Choose a Space in the Memos feed to see notes you can read from all members of that Space.
 - On servers that support Spaces, use the menu next to Post to choose a space you belong to. Kubus remembers that choice for new notes on the same account. Until you choose a space, new notes have no space. Selecting a space defaults the note's visibility to its members.
 - On supported Memos servers, read comments below a note, or preview them and reply directly from the memo feed. Posting requires a connection. The editor starts with the note's audience or a compatible audience you last selected on that account.
 - Kubus uses Material 3 Expressive and supports themed app icons. To use the Kubus palette instead of system colors, turn off **Material You colors** under Preferences in Settings.

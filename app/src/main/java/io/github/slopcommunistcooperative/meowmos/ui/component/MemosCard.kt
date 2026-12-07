@@ -7,6 +7,8 @@ import android.text.format.DateUtils
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -42,7 +44,9 @@ import kotlinx.coroutines.launch
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
+import io.github.slopcommunistcooperative.meowmos.data.model.Memo
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoEditGesture
+import io.github.slopcommunistcooperative.meowmos.data.model.MemoRepresentable
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
 import io.github.slopcommunistcooperative.meowmos.ext.icon
 import io.github.slopcommunistcooperative.meowmos.ext.navigateToMemoEditor
@@ -53,6 +57,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
 import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerTransform
+import io.github.slopcommunistcooperative.meowmos.ui.theme.rememberPressedShape
 import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
 import java.util.Locale
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
@@ -62,8 +67,8 @@ internal data class MemoCardTransformKey(val accountKey: String, val identifier:
 
 @Composable
 fun MemosCard(
-    memo: MemoEntity,
-    onClick: (MemoEntity) -> Unit,
+    memo: MemoRepresentable,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
     editGesture: MemoEditGesture = MemoEditGesture.NONE,
     previewMode: Boolean = false,
@@ -74,45 +79,35 @@ fun MemosCard(
     val memosViewModel = LocalMemos.current
     val rootNavController = LocalRootNavController.current
     val scope = rememberCoroutineScope()
+    val localMemo = memo as? MemoEntity
+    val edit = localMemo?.let { editable -> { rootNavController.navigateToMemoEditor(editable.identifier) } }
 
-    val container = rememberContainerTransform(MemoCardTransformKey(memo.accountKey, memo.identifier))
+    val container = localMemo?.let { rememberContainerTransform(MemoCardTransformKey(it.accountKey, it.identifier)) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val cardShape = rememberPressedShape(interactionSource, KubusCardShape)
     val cardModifier = modifier
         .padding(horizontal = KubusSpacing.PageInset, vertical = KubusSpacing.Sm)
         .fillMaxWidth()
         .then(container?.bounds(KubusCardShape) ?: Modifier)
-        .clip(KubusCardShape)
+        .clip(cardShape)
         .combinedClickable(
-            onClick = {
-                if (editGesture == MemoEditGesture.SINGLE) {
-                    rootNavController.navigateToMemoEditor(memo.identifier)
-                } else {
-                    onClick(memo)
-                }
-            },
-            onLongClick = if (editGesture == MemoEditGesture.LONG) {
-                {
-                    rootNavController.navigateToMemoEditor(memo.identifier)
-                }
-            } else {
-                null
-            },
-            onDoubleClick = if (editGesture == MemoEditGesture.DOUBLE) {
-                {
-                    rootNavController.navigateToMemoEditor(memo.identifier)
-                }
-            } else {
-                null
-            }
+            interactionSource = interactionSource,
+            indication = LocalIndication.current,
+            onClick = if (editGesture == MemoEditGesture.SINGLE && edit != null) edit else onClick,
+            onLongClick = edit.takeIf { editGesture == MemoEditGesture.LONG },
+            onDoubleClick = edit.takeIf { editGesture == MemoEditGesture.DOUBLE },
         )
 
     val tags = remember(memo.content) { extractCustomTags(memo.content).take(2).toSet() }
     val user = LocalUserState.current.currentUser
-    val author = user?.name?.takeIf { showSyncStatus && it.isNotBlank() }
+    val author = (memo as? Memo)?.creator?.name
+        ?: user?.name?.takeIf { localMemo != null && showSyncStatus && it.isNotBlank() }
     val summary = remember(author, tags) {
         (listOfNotNull(author) + tags.map { "#$it" }).joinToString(" · ")
     }
-    val showPendingSync = showSyncStatus && memo.needsSync
-    val showVisibility = memo.space == null && memo.visibility != (user?.defaultVisibility ?: MemoVisibility.PRIVATE)
+    val showPendingSync = showSyncStatus && localMemo?.needsSync == true
+    val showVisibility = localMemo != null && localMemo.space == null &&
+        memo.visibility != (user?.defaultVisibility ?: MemoVisibility.PRIVATE)
     val timestamp = DateUtils.getRelativeTimeSpanString(
         memo.date.toEpochMilli(), System.currentTimeMillis(), DateUtils.SECOND_IN_MILLIS,
         DateUtils.FORMAT_ABBREV_RELATIVE,
@@ -120,8 +115,8 @@ fun MemosCard(
 
     Card(
         modifier = cardModifier,
-        shape = KubusCardShape,
-        colors = kubusCardColors(MaterialTheme.colorScheme.surfaceContainerLowest),
+        shape = cardShape,
+        colors = kubusCardColors(),
     ) {
         Column(Modifier.padding(top = KubusSpacing.Lg)) {
             if (memo.pinned || summary.isNotEmpty() || showPendingSync || showVisibility) {
@@ -163,7 +158,7 @@ fun MemosCard(
                 memo,
                 previewMode = previewMode,
                 displayedTags = tags,
-                checkboxChange = { checked, startOffset, endOffset ->
+                checkboxChange = localMemo?.let { editable -> { checked, startOffset, endOffset ->
                     scope.launch {
                         var text = memo.content.substring(startOffset, endOffset)
                         text = if (checked) {
@@ -172,16 +167,14 @@ fun MemosCard(
                             text.replace("[x]", "[ ]")
                         }
                         memosViewModel.editMemo(
-                            memo.identifier,
+                            editable.identifier,
                             memo.content.replaceRange(startOffset, endOffset, text),
-                            memo.resources,
+                            editable.resources,
                             memo.visibility
                         )
                     }
-                },
-                onViewMore = {
-                    onClick(memo)
-                },
+                } },
+                onViewMore = onClick,
                 onTagClick = onTagClick,
             )
             Row(
@@ -193,7 +186,7 @@ fun MemosCard(
             ) {
                 KubusMemoTimestamp(timestamp, Modifier.weight(1f))
                 footer?.invoke()
-                MemosCardActionButton(memo)
+                if (localMemo != null) MemosCardActionButton(localMemo)
             }
         }
     }

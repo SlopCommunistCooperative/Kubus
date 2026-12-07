@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +35,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
 import io.github.slopcommunistcooperative.meowmos.ui.media.MediaViewerActivity
 import io.github.slopcommunistcooperative.meowmos.ui.page.memoinput.splitMemoTitle
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusPillShape
+import io.github.slopcommunistcooperative.meowmos.ui.theme.rememberPressedShape
 import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
 import io.github.slopcommunistcooperative.meowmos.util.extractPreviewContent
 import io.github.slopcommunistcooperative.meowmos.util.parseMarkdown
@@ -116,9 +118,11 @@ fun MemoContent(
         ) {
             tags.forEachIndexed { index, tag ->
                 val scheme = MaterialTheme.colorScheme
+                val interactionSource = remember { MutableInteractionSource() }
                 Surface(
                     onClick = { handleTagClick(tag) },
-                    shape = KubusPillShape,
+                    shape = rememberPressedShape(interactionSource, KubusPillShape, MaterialTheme.shapes.small.topStart),
+                    interactionSource = interactionSource,
                     color = if (index == 0) scheme.tertiary else scheme.surfaceContainerLow,
                     contentColor = if (index == 0) scheme.onTertiary else scheme.onSurface,
                 ) {

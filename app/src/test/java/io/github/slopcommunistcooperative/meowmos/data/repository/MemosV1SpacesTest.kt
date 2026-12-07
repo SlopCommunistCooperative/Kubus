@@ -1,5 +1,6 @@
 package io.github.slopcommunistcooperative.meowmos.data.repository
 
+import com.skydoves.sandwich.ApiResponse
 import com.skydoves.sandwich.getOrThrow
 import com.skydoves.sandwich.retrofit.adapters.ApiResponseCallAdapterFactory
 import kotlinx.coroutines.test.runTest
@@ -45,6 +46,55 @@ class MemosV1SpacesTest {
         }
 
         assertEquals(listOf(family, MemoSpace("spaces/friends", "Friends")), repository.listSpaces().getOrThrow())
+    }
+
+    @Test fun spaceTimelineIncludesOtherAuthorsAndFollowsEveryPage() = runTest {
+        val filters = mutableListOf<String?>()
+        val pages = mutableListOf<String?>()
+        val repository = repository("space-timeline") { request ->
+            when (request.url.encodedPath) {
+                "/notes/api/instance/profile" -> 200 to """{"version":"26.11.3"}"""
+                "/notes/api/users/member" -> 200 to
+                    """{"name":"users/member","username":"member","displayName":"Other member"}"""
+                "/notes/api/memos" -> {
+                    filters.add(request.url.queryParameter("filter"))
+                    val page = request.url.queryParameter("pageToken")
+                    pages.add(page)
+                    when (page) {
+                        null -> 200 to """{"memos":[
+                            {"name":"memos/ours","creator":"users/a","space":"spaces/family"},
+                            {"name":"memos/other-space","space":"spaces/friends"},
+                            {"name":"memos/archived","state":"ARCHIVED","space":"spaces/family"},
+                            {"name":"memos/reply","parent":"memos/ours","space":"spaces/family"}],
+                            "nextPageToken":"second"}"""
+                        "second" -> 200 to """{"memos":[
+                            {"name":"memos/theirs","creator":"users/member","space":"spaces/family","visibility":"SPACE"}]}"""
+                        else -> 400 to "{}"
+                    }
+                }
+                else -> 404 to "{}"
+            }
+        }
+
+        val memos = repository.listSpaceMemos(family).getOrThrow()
+        assertEquals(listOf("memos/ours", "memos/theirs"), memos.map { it.remoteId })
+        assertEquals(MemoVisibility.SPACE, memos.last().visibility)
+        assertEquals("Other member", memos.last().creator?.name)
+        assertEquals(listOf(null, "second"), pages)
+        assertEquals(List(2) { """space == "spaces/family"""" }, filters)
+    }
+
+    @Test fun aFailedLaterPageIsNotShownAsACompleteTimeline() = runTest {
+        val repository = repository("space-pagination-failure") { request ->
+            if (!request.url.encodedPath.endsWith("/memos")) {
+                404 to "{}"
+            } else if (request.url.queryParameter("pageToken") == null) {
+                200 to """{"memos":[{"name":"memos/first","space":"spaces/family"}],"nextPageToken":"second"}"""
+            } else {
+                403 to "{}"
+            }
+        }
+        assertTrue(repository.listSpaceMemos(family) is ApiResponse.Failure<*>)
     }
 
     @Test fun olderServerWithoutSpacesStillAllowsPersonalMemos() = runTest {

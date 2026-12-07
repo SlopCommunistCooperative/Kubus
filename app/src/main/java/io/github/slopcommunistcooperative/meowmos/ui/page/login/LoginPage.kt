@@ -15,11 +15,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -64,7 +67,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LoginCompatibility
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LoginPage(
     navController: NavHostController
@@ -180,9 +183,10 @@ fun LoginPage(
                 title = { Text(text = if (userStateViewModel.currentUser != null) R.string.add_account.string else R.string.app_name.string) },
                 navigationIcon = {
                     if (userStateViewModel.currentUser != null) {
-                        IconButton(onClick = {
-                            navController.popBackStackIfLifecycleIsResumed(lifecycleOwner)
-                        }) {
+                        IconButton(
+                            shapes = IconButtonDefaults.shapes(),
+                            onClick = { navController.popBackStackIfLifecycleIsResumed(lifecycleOwner) },
+                        ) {
                             Icon(
                                 ImageVector.vectorResource(R.drawable.symbol_arrow_back),
                                 contentDescription = R.string.back.string
@@ -328,6 +332,7 @@ fun LoginPage(
                     )
 
                     Button(
+                        shapes = ButtonDefaults.shapes(),
                         modifier = Modifier.padding(top = 8.dp),
                         onClick = {
                             val activity = context as? Activity

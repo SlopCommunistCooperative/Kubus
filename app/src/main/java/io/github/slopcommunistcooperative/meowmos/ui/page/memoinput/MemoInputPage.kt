@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.TakePicture
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,6 +30,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -88,8 +91,9 @@ import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSegments
 import io.github.slopcommunistcooperative.meowmos.ui.component.memoPinIcon
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
-import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusPillShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
+import io.github.slopcommunistcooperative.meowmos.ui.theme.kubusButtonShapes
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavController
 import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
@@ -98,6 +102,7 @@ import io.github.slopcommunistcooperative.meowmos.viewmodel.MemoInputViewModel
 
 private const val MaxSelectableImages = 100
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MemoInputPage(
     viewModel: MemoInputViewModel = hiltViewModel(),
@@ -111,7 +116,7 @@ fun MemoInputPage(
     val lifecycleOwner = LocalLifecycleOwner.current
     val memosViewModel = LocalMemos.current
     val userStateViewModel = LocalUserState.current
-    val currentAccount by userStateViewModel.currentAccount.collectAsStateWithLifecycle()
+    var currentAccount by remember { mutableStateOf<Account?>(null) }
     val memo = remember { memosViewModel.memos.toList().find { it.identifier == memoIdentifier } }
     // What the editor was loaded from: `memo`, replaced by the database row once it is read (the list
     // copy above is not refreshed while a push or sync runs, so it can be older).
@@ -351,11 +356,12 @@ fun MemoInputPage(
                 isEditMode = memoIdentifier != null,
                 initialized = initialized,
                 onClose = { handleExit() },
-                mode = { if (!stackHeader) modeSelector() },
+                mode = { if (initialized && !stackHeader) modeSelector() },
             )
         },
-        bottomBar = {
-            Column(Modifier.fillMaxWidth().background(scheme.surfaceContainerLowest).navigationBarsPadding()) {
+        bottomBar = bottomBar@{
+            if (!initialized) return@bottomBar
+            Column(Modifier.fillMaxWidth().background(KubusTheme.colors.cardSurface).navigationBarsPadding()) {
                 MemoInputBottomBar(
                     currentAccount = currentAccount,
                     currentVisibility = currentVisibility,
@@ -378,7 +384,7 @@ fun MemoInputPage(
                             }
                         }
                     },
-                    showLocation = initialized && (currentAccount is Account.Local || currentAccount is Account.MemosV1),
+                    showLocation = currentAccount is Account.Local || currentAccount is Account.MemosV1,
                     onLocationClick = { showLocationDialog = true },
                     onFormat = { text = applyMarkdownFormatToText(text, it) },
                 )
@@ -389,7 +395,7 @@ fun MemoInputPage(
                 ) {
                     FilledTonalButton(
                         onClick = { pinOverride = !pinned },
-                        shape = KubusPillShape,
+                        shapes = kubusButtonShapes(),
                         modifier = Modifier.heightIn(min = 48.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(
                             containerColor = if (pinned) KubusCobalt else scheme.surfaceContainerLow,
@@ -403,7 +409,7 @@ fun MemoInputPage(
                         onClick = { submit() },
                         enabled = canSubmit,
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        shape = KubusPillShape,
+                        shapes = kubusButtonShapes(),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.tertiary,
                             contentColor = MaterialTheme.colorScheme.onTertiary,
@@ -424,6 +430,12 @@ fun MemoInputPage(
             SnackbarHost(hostState = snackbarState)
         }
     ) { innerPadding ->
+        if (!initialized) {
+            Box(Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            return@Scaffold
+        }
         BoxWithConstraints(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
             val editorHeight = maxOf(maxHeight, 256.dp)
             Column(
@@ -434,7 +446,7 @@ fun MemoInputPage(
                         modeSelector()
                     }
                 }
-                if (initialized && currentAccount != null && currentAccount !is Account.Local) {
+                if (currentAccount != null && currentAccount !is Account.Local) {
                     val personal = {
                         selectSpace(null)
                         currentVisibility = MemoVisibility.PRIVATE
@@ -466,7 +478,7 @@ fun MemoInputPage(
                     modifier = Modifier.weight(1f)
                         .padding(horizontal = KubusSpacing.PageInset)
                         .padding(top = KubusSpacing.Sm, bottom = KubusSpacing.PageInset)
-                        .clip(KubusCardShape).background(scheme.surfaceContainerLowest),
+                        .clip(KubusCardShape).background(KubusTheme.colors.cardSurface),
                     text = text,
                     onTextChange = { updated ->
                         if (
@@ -595,29 +607,26 @@ fun MemoInputPage(
         if (account is Account.MemosV1) {
             val accountKey = account.accountKey()
             val lastSpace = viewModel.lastMemoSpace(accountKey)
+            val available = memosViewModel.spacesForEditor(accountKey)
+            spaces = available.orEmpty()
             rememberedSpace = lastSpace
             if (!editorRestored && memoIdentifier == null && initialRow == null && lastSpace != null) {
                 currentSpace = lastSpace.name
                 currentVisibility = MemoVisibility.SPACE
-                val available = viewModel.listSpaces()
-                if (available != null) {
-                    spaces = available
-                    if (available.none { it.name == lastSpace.name }) {
-                        currentSpace = null
-                        currentVisibility = MemoVisibility.PRIVATE
-                        rememberedSpace = null
-                        viewModel.rememberMemoSpace(accountKey, null)
-                        launch {
-                            snackbarState.showSnackbar(navController.context.getString(R.string.memo_space_unavailable))
-                        }
+                if (available != null && available.none { it.name == lastSpace.name }) {
+                    currentSpace = null
+                    currentVisibility = MemoVisibility.PRIVATE
+                    rememberedSpace = null
+                    viewModel.rememberMemoSpace(accountKey, null)
+                    launch {
+                        snackbarState.showSnackbar(navController.context.getString(R.string.memo_space_unavailable))
                     }
                 }
-            } else {
-                launch { spaces = viewModel.listSpaces().orEmpty() }
             }
         }
         if (!editorRestored) initialVisibility = currentVisibility
         editorRestored = true
+        currentAccount = account
         initialized = true
         delay(300)
         if (!preview) focusRequester.requestFocus()

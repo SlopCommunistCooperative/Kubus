@@ -30,13 +30,14 @@ import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusInsetItemShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 
 @Composable
 internal fun SettingsGroup(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Surface(
         modifier.fillMaxWidth(),
         shape = KubusCardShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        color = KubusTheme.colors.cardSurface,
     ) {
         Column(Modifier.padding(KubusSpacing.Sm)) { content() }
     }

@@ -11,6 +11,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonPrimitive
 import io.github.slopcommunistcooperative.meowmos.data.api.ListMemosResponse
 import io.github.slopcommunistcooperative.meowmos.data.api.MemosV1Api
 import io.github.slopcommunistcooperative.meowmos.data.api.MemosV1CreateMemoRequest
@@ -169,6 +170,25 @@ class MemosV1Repository(
         return listCurrentUserMemos(MemosV1State.ARCHIVED)
     }
 
+    internal suspend fun listSpaceMemos(space: MemoSpace): ApiResponse<List<Memo>> {
+        val filter = "space == ${JsonPrimitive(space.name)}"
+        val memos = mutableListOf<MemosV1Memo>()
+        var nextPageToken: String? = null
+        do {
+            when (val response = memosApi.listMemos(PAGE_SIZE, nextPageToken, MemosV1State.NORMAL, filter)) {
+                is ApiResponse.Success -> {
+                    response.data.memos.filterTo(memos) {
+                        it.parent.isNullOrEmpty() && it.space == space.name && it.state != MemosV1State.ARCHIVED
+                    }
+                    nextPageToken = response.data.nextPageToken?.ifEmpty { null }
+                }
+                is ApiResponse.Failure.Error -> return response
+                is ApiResponse.Failure.Exception -> return response
+            }
+        } while (nextPageToken != null)
+        return ApiResponse.Success(convertMemosWithAuthors(memos.distinctBy { it.name }))
+    }
+
     internal override suspend fun listComments(
         parent: String,
         pageSize: Int,
@@ -218,7 +238,11 @@ class MemosV1Repository(
         if (response !is ApiResponse.Success) {
             return response.mapSuccess { emptyList<Memo>() to null }
         }
-        val memos = response.data.memos
+        val memos = convertMemosWithAuthors(response.data.memos)
+        return response.mapSuccess { memos to nextPageToken?.ifEmpty { null } }
+    }
+
+    private suspend fun convertMemosWithAuthors(memos: List<MemosV1Memo>): List<Memo> {
         val creators = memos.mapNotNullTo(mutableSetOf()) { it.creator?.ifEmpty { null } }
         val users = if (creators.isEmpty()) emptyMap() else coroutineScope {
             creators.map { creator ->
@@ -228,10 +252,7 @@ class MemosV1Repository(
                 valueTransform = { User(it.name, it.displayName ?: it.username, it.createTime ?: Instant.now()) },
             )
         }
-
-        return response.mapSuccess {
-            memos.map { convertMemo(it, it.creator?.let(users::get)) } to nextPageToken?.ifEmpty { null }
-        }
+        return memos.map { convertMemo(it, it.creator?.let(users::get)) }
     }
 
     override suspend fun createMemo(

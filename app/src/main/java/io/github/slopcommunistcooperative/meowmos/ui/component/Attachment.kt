@@ -46,6 +46,7 @@ import io.github.slopcommunistcooperative.meowmos.data.model.ResourceRepresentab
 import io.github.slopcommunistcooperative.meowmos.ext.string
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
 import okhttp3.OkHttpClient
@@ -119,7 +120,7 @@ fun Attachment(
         },
         enabled = !opening,
         shape = if (gallery) KubusCardShape else MaterialTheme.shapes.medium,
-        color = if (gallery) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.surfaceContainerLow,
+        color = if (gallery) KubusTheme.colors.cardSurface else MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Row(

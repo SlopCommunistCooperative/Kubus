@@ -176,8 +176,7 @@
     <string name="memo_comment_view_all">查看全部评论</string>
     <string name="memo_comment_load_failed">无法加载评论。</string>
     <string name="memo_comment_post_failed">无法发布评论，请重试。</string>
-    <string name="memo_no_space">不归入空间</string>
-    <string name="memo_select_space">选择发布空间</string>
+    <string name="memo_select_space">选择空间</string>
     <string name="memo_space_unavailable">上次选择的空间已不可用。这条笔记仅自己可见。</string>
     <string name="search_include_archived">搜索包含归档</string>
     <string name="search_include_archived_summary">搜索结果也显示匹配的归档 MEMO</string>

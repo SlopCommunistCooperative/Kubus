@@ -4,6 +4,8 @@ import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
@@ -49,6 +51,8 @@ import io.github.slopcommunistcooperative.meowmos.ui.component.MemoContent
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusPillShape
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
+import io.github.slopcommunistcooperative.meowmos.ui.theme.rememberPressedShape
 import io.github.slopcommunistcooperative.meowmos.viewmodel.COMMENT_PREVIEW_SIZE
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
@@ -137,15 +141,18 @@ internal fun MemoComments(
                             nextPage != null -> stringResource(R.string.kubus_more_comments, comments.size)
                             else -> commentCount
                         }
+                        val interactionSource = remember { MutableInteractionSource() }
                         Surface(
                             modifier = Modifier.combinedClickable(
+                                interactionSource = interactionSource,
+                                indication = LocalIndication.current,
                                 role = Role.Button,
                                 onClick = onViewAll,
                                 onLongClickLabel = replyLabel,
                                 onLongClick = if (memo.archived) null else ({ replying = true }),
                             ),
-                            shape = KubusPillShape,
-                            color = if (unread > 0) scheme.tertiary else scheme.surfaceContainerLowest,
+                            shape = rememberPressedShape(interactionSource, KubusPillShape, MaterialTheme.shapes.small.topStart),
+                            color = if (unread > 0) scheme.tertiary else KubusTheme.colors.cardSurface,
                             contentColor = if (unread > 0) scheme.onTertiary else scheme.onSurfaceVariant,
                         ) {
                             Row(
@@ -260,7 +267,7 @@ private fun CommentBody(comment: Memo, onEdit: (() -> Unit)?) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         shape = KubusCardShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        color = KubusTheme.colors.cardSurface,
     ) {
         Column {
             Row(

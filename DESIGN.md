@@ -201,67 +201,18 @@ components:
 
 # Kubus Design System
 
-## Overview
-
-**Creative North Star: "Bauhaus Industrial"**
-
-Kubus pairs the geometric rigor of Bauhaus poster grids with industrial neutrals and high-voltage accents. Memo cards, space filters and comment states should read at a glance without visual clutter.
-
-Imported from the Google Stitch export `kubus_design_system.md`. This is the design target, not a description of the current Android implementation. Where an exported screen differs from the system document, the system document takes precedence.
-
-**Key Characteristics:**
-- Untinted neutral surfaces, Cobalt for structure and Chartreuse for action.
-- Sarasa Mono for interface and memo text, including metadata and code.
-- Rounded interactive controls and square informational elements.
-
-## Colors
-
-- **Electric Cobalt** anchors primary navigation, the active space, pinned markers and structural focus. Use the active scheme's `primary` and `on-primary` together.
-- **Neon Chartreuse** highlights the New Memo action, active board filters and unread comments. It is `neon-lime` in the export and maps to `tertiary` in both schemes, with dark ink on top.
-- **Untinted neutrals** separate the canvas, memo cards and Markdown blocks. Match each scheme's surface roles with the corresponding ink roles; do not invert light colors to make dark mode.
-
-The `light-` and `dark-` prefixes distinguish the two imported Material role sets. Stitch does not specify how these static schemes interact with Kubus's Material You preference.
-
-## Typography
-
-Use **Sarasa Mono** throughout the app. Use SC by default, TC for Traditional Chinese, and J for Japanese, following the app's effective locale. Android supplies missing glyphs, including emoji. Use the mobile variants for compact display and large headlines. Interpret type measurements as scalable `sp` in Android, not fixed pixels.
-
-Font source: [Sarasa Gothic 1.0.44](https://github.com/be5invis/Sarasa-Gothic/releases/tag/v1.0.44), unhinted TTCs. The bundled Regular and Bold collections retain the SC, TC, and J faces (upstream indices 13, 14, and 16, repacked as 0, 1, and 2) and share their unchanged OpenType tables.
-
-## Layout
-
-The mobile reference is 390 px wide, with a 4/8 px grid, 16 px page margins and 12–16 px card gutters. Align headers, filter rails and cards to the same grid. Translate spatial values to `dp`; the mock width is a reference, not a breakpoint. See the [app-shell brief](.impeccable/surfaces/app-shell.md) for adaptive Android behavior.
-
-## Elevation & Depth
-
-Separate the canvas (`surface`), cards (`surface-container-lowest`) and embedded Markdown blocks (`surface-container-low`) through neutral tonal steps. Use high-contrast color blocks for emphasis. Cards, chips, buttons and navigation bars do not need decorative outlines or drop shadows.
-
-## Shapes
-
-Interactive controls, including buttons, tabs, filter chips, tappable cards and the compose FAB, use G2 squircle smoothing. Nest radii concentrically: inner radius = outer radius − padding, such as a 12 px track with 4 px padding around 8 px tabs. Informational badges, member initial tiles, Markdown blocks and read-only cards use square corners.
-
-## Motion & Micro-interaction
-
-Button presses and tab switches use `state-change`: 120 ms, `ease-out`. FAB expansions and sheet entries use `surface-enter`: 240 ms, `cubic-bezier(0.2, 0, 0, 1)`. Surface exits use `surface-exit`: 160 ms, `cubic-bezier(0.3, 0, 1, 1)`. All three have zero delay. No decorative looping or pulsing. Respect Android's reduced-motion setting.
-
-## Voice & Content Strategy
-
-- Write direct, practical, warm copy. Use sentence case for memo titles, board names and notifications; reserve uppercase monospace for compact labels such as `MD`, `PINNED` and `3 NEW`.
-- Name actions with verbs, such as “Reply” or “Pin to board.” Use tabular numerals for timestamps and counts.
-
-## Components
-
-- **Buttons:** Rounded interactive silhouettes. The extended New Memo FAB uses Chartreuse with dark ink and an edit icon; avoid making secondary actions compete with it.
-- **Tabs and navigation:** Cobalt marks the active destination or space. Use a neutral track for the space switcher and nest its selected tab with concentric corners.
-- **Chips:** Use Chartreuse for selected board filters and neutral fill for inactive ones. A filter chip selects a filter; a static metadata tag is square and does not behave like a control.
-- **Memo cards:** Tappable cards have rounded corners, a neutral fill and square status badges or Markdown blocks. Use square cards for read-only displays.
-- **Badges and comment actions:** Use square labels for informational pin, privacy and unread states. The feed mockup shows a distinct rounded Chartreuse control when an unread count also opens the comments.
-
-Component treatments above use the Stitch system and its exported feed examples. The separate `components/` sticker sheets mentioned in the source were not included in the export. Impeccable previews are design references only.
-
-## Do's and Don'ts
-
-- **Do** distinguish actions from status with shape, and convey state with more than color alone.
-- **Do** maintain at least 48 × 48 dp touch targets and verify text contrast in both themes.
-- **Don't** use decorative borders, shadows or motion where tone, shape or color already communicates hierarchy.
-- **Don't** treat mockup navigation, sample data or prototype interactions as changes to Kubus product behavior.
+<!-- impeccable:design-map -->
+Name: Kubus — Bauhaus Industrial M3 Expressive
+Colors: primary: electric-cobalt #0047FF; tertiary: neon-lime #B8FD4B; neutral: light-surface #EAEAEA; neutral: dark-surface #121212
+Fonts: Sarasa Mono (display-lg, display-lg-mobile, headline-lg, headline-lg-mobile, headline-md, title-md, body-lg, body-md, label-lg, label-sm, mono-md)
+Spacing: gutter-xs 4px, gutter-sm 8px, gutter-md 12px, gutter-lg 16px, gutter-xl 24px, section 32px, page-margin 16px
+Radius: none 0px, sm 4px, DEFAULT 8px, md 12px, lg 20px, xl 28px, full 9999px
+North Star: "Bauhaus Industrial"
+Don't:
+- Don't use decorative borders, shadows or motion where tone, shape or color already communicates hierarchy.
+- Don't treat mockup navigation, sample data or prototype interactions as changes to Kubus product behavior.
+Do:
+- Do distinguish actions from status with shape, and convey state with more than color alone.
+- Do maintain at least 48 × 48 dp touch targets and verify text contrast in both themes.
+Map: .impeccable/surfaces/app-shell.md
+Full: .impeccable/design-full.md (read a section when you need its detail)

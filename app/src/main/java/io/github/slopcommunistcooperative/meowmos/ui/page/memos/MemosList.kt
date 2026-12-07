@@ -1,7 +1,9 @@
 package io.github.slopcommunistcooperative.meowmos.ui.page.memos
 
 import android.net.Uri
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -37,13 +39,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
+import io.github.slopcommunistcooperative.meowmos.data.model.Memo
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoEditGesture
 import io.github.slopcommunistcooperative.meowmos.data.model.Settings
+import io.github.slopcommunistcooperative.meowmos.data.model.MemoRepresentable
 import io.github.slopcommunistcooperative.meowmos.ext.settingsDataStore
 import io.github.slopcommunistcooperative.meowmos.ext.string
 import io.github.slopcommunistcooperative.meowmos.ui.component.ArchivedMemoCard
@@ -60,6 +65,7 @@ import io.github.slopcommunistcooperative.meowmos.util.memoMatchesSearch
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
 import io.github.slopcommunistcooperative.meowmos.viewmodel.ManualSyncResult
+import io.github.slopcommunistcooperative.meowmos.viewmodel.spaceMemoIdentifier
 import timber.log.Timber
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -78,6 +84,8 @@ fun MemosList(
     showInitialPlaceholder: Boolean = false,
     refreshEnabled: Boolean = true,
     familyScope: Boolean? = null,
+    spaceMemos: List<Memo>? = null,
+    spaceLoadFailed: Boolean = false,
     headerContent: (LazyListScope.() -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -95,27 +103,24 @@ fun MemosList(
     var isRefreshing by remember { mutableStateOf(false) }
     var syncAlert by remember { mutableStateOf<PullRefreshSyncAlert?>(null) }
     val accountKey = currentAccount?.accountKey()
-    val filteredMemos = remember(viewModel.memos.toList(), accountKey, tag, searchString, familyScope) {
-        val (pinned, unpinned) = viewModel.memos.asSequence()
-            .filter { it.accountKey == accountKey && (familyScope == null || it.isFamilyMemo() == familyScope) }
-            .partition { it.pinned }
-        var fullList = pinned + unpinned
-
-        tag?.let { tag ->
-            fullList = fullList.filter { memo ->
-                hasCustomTag(memo.content, tag)
+    val localMemos = viewModel.memos.toList()
+    val filteredMemos = remember(localMemos, accountKey, tag, searchString, familyScope, spaceMemos) {
+        val accountMemos = localMemos.asSequence().filter { it.accountKey == accountKey }
+        val source: Sequence<MemoRepresentable> = if (spaceMemos == null) {
+            val (pinned, unpinned) = accountMemos
+                .filter { familyScope == null || it.isFamilyMemo() == familyScope }
+                .partition { it.pinned }
+            (pinned + unpinned).asSequence()
+        } else {
+            val localByRemoteId = accountMemos.filter { it.remoteId != null }.associateBy { it.remoteId }
+            spaceMemos.asSequence().map { remote ->
+                localByRemoteId[remote.remoteId]?.takeIf { it.space == remote.space } ?: remote
             }
         }
-
-        searchString?.let { searchString ->
-            if (searchString.isNotEmpty()) {
-                fullList = fullList.filter { memo ->
-                    memoMatchesSearch(memo.content, searchString)
-                }
-            }
-        }
-
-        fullList
+        source.filter { memo ->
+            (tag == null || hasCustomTag(memo.content, tag)) &&
+                (searchString.isNullOrEmpty() || memoMatchesSearch(memo.content, searchString))
+        }.toList()
     }
     var listTopId: String? by rememberSaveable {
         mutableStateOf(null)
@@ -125,7 +130,7 @@ fun MemosList(
         additionalBottomPadding
     )
     val loading = showInitialPlaceholder && filteredMemos.isEmpty() &&
-        (accountKey == null || viewModel.memos.none { it.accountKey == accountKey })
+        (spaceMemos != null || accountKey == null || localMemos.none { it.accountKey == accountKey })
     val arrival = key(accountKey) {
         rememberMemoFeedReveal(loading, filteredMemos.isNotEmpty())
     }
@@ -176,6 +181,15 @@ fun MemosList(
             headerContent?.invoke(this)
             if (loading) {
                 item(key = "loading") { MemoFeedPlaceholder() }
+            } else if (spaceLoadFailed) {
+                item(key = "space-error") {
+                    Column(Modifier.padding(horizontal = KubusSpacing.PageInset, vertical = KubusSpacing.Sm)) {
+                        Text(stringResource(R.string.kubus_space_load_failed))
+                        if (onRefresh != null) TextButton(onClick = { scope.launch { onRefresh() } }) {
+                            Text(stringResource(R.string.retry))
+                        }
+                    }
+                }
             } else if (filteredMemos.isEmpty() && archivedResults.isEmpty()) {
                 item(key = "empty") {
                     KubusEmptyState(
@@ -185,24 +199,30 @@ fun MemosList(
                     )
                 }
             }
-            items(filteredMemos, key = { it.identifier }) { memo ->
+            items(filteredMemos, key = { it.feedIdentifier() }) { memo ->
+                val identifier = memo.feedIdentifier()
+                val memoSpace = when (memo) {
+                    is MemoEntity -> memo.space
+                    is Memo -> memo.space
+                    else -> null
+                }
                 val openMemo = {
                     if (onMemoClick != null) {
-                        onMemoClick(memo.identifier)
+                        onMemoClick(identifier)
                     } else navController.navigate(
-                        "${RouteName.MEMO_DETAIL}?memoId=${Uri.encode(memo.identifier)}"
+                        "${RouteName.MEMO_DETAIL}?memoId=${Uri.encode(identifier)}"
                     )
                 }
                 MemosCard(
                     memo = memo,
-                    onClick = { openMemo() },
+                    onClick = openMemo,
                     modifier = Modifier.memoArrival(arrival),
                     editGesture = editGesture ?: MemoEditGesture.NONE,
                     previewMode = true,
                     showSyncStatus = currentAccount !is Account.Local,
                     onTagClick = onTagClick,
-                    footer = if (showComments && currentAccount !is Account.Local && memo.remoteId != null) {
-                        { MemoComments(memo, memo.accountKey, memo.space, onViewAll = openMemo, previewModifier = Modifier) }
+                    footer = if (showComments && currentAccount !is Account.Local && memo.remoteId != null && accountKey != null) {
+                        { MemoComments(memo, accountKey, memoSpace, onViewAll = openMemo, previewModifier = Modifier) }
                     } else null,
                 )
             }
@@ -218,8 +238,13 @@ fun MemosList(
             }
         }
         if (arrival != null) {
+            val firstMemoKey = filteredMemos.first().feedIdentifier()
             MemoFeedPlaceholder(
-                modifier = Modifier.padding(top = listContentPadding.calculateTopPadding())
+                modifier = Modifier.offset {
+                    val layout = lazyListState.layoutInfo
+                    val first = layout.visibleItemsInfo.firstOrNull { it.key == firstMemoKey }
+                    IntOffset(0, (first?.offset ?: 0) - layout.viewportStartOffset)
+                }
                     .memoPlaceholderExit(arrival) {
                         lazyListState.firstVisibleItemIndex == 0 && lazyListState.firstVisibleItemScrollOffset == 0
                     },
@@ -234,12 +259,12 @@ fun MemosList(
         }
     }
 
-    LaunchedEffect(filteredMemos.firstOrNull()?.identifier) {
-        if (listTopId != null && filteredMemos.isNotEmpty() && listTopId != filteredMemos.first().identifier) {
+    LaunchedEffect(filteredMemos.firstOrNull()?.feedIdentifier()) {
+        val firstId = filteredMemos.firstOrNull()?.feedIdentifier()
+        if (listTopId != null && firstId != null && listTopId != firstId) {
             lazyListState.scrollToItem(0)
         }
-
-        listTopId = filteredMemos.firstOrNull()?.identifier
+        listTopId = firstId
     }
 
     when (val alert = syncAlert) {
@@ -305,6 +330,9 @@ fun MemosList(
         }
     }
 }
+
+private fun MemoRepresentable.feedIdentifier(): String =
+    if (this is MemoEntity) identifier else spaceMemoIdentifier(requireNotNull(remoteId))
 
 private sealed class PullRefreshSyncAlert {
     data class Blocked(val message: String) : PullRefreshSyncAlert()

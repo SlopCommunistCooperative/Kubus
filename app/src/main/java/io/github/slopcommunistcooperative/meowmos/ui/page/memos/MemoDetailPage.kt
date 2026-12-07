@@ -2,6 +2,7 @@ package io.github.slopcommunistcooperative.meowmos.ui.page.memos
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Icon
@@ -36,6 +38,8 @@ import io.github.slopcommunistcooperative.meowmos.ui.component.memoPinIcon
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusPillShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
+import io.github.slopcommunistcooperative.meowmos.ui.theme.rememberPressedShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -93,7 +97,7 @@ fun MemoDetailPage(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
     val layoutDirection = LocalLayoutDirection.current
@@ -101,16 +105,22 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
     val userStateViewModel = LocalUserState.current
     val currentAccount by userStateViewModel.currentAccount.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val memo = remember(memosViewModel.memos.toList(), memoIdentifier) {
-        memosViewModel.memos.firstOrNull { it.identifier == memoIdentifier }
+    val accountKey = currentAccount?.accountKey()
+    val localMemos = memosViewModel.memos.toList()
+    val localMemo = remember(localMemos, memoIdentifier, accountKey) {
+        localMemos.firstOrNull { it.identifier == memoIdentifier && it.accountKey == accountKey }
     }
+    val remoteMemo = if (localMemo == null) memosViewModel.findSpaceMemo(accountKey, memoIdentifier) else null
+    val memo = localMemo ?: remoteMemo
+    val memoSpace = localMemo?.space ?: remoteMemo?.space
+    val familyMemo = localMemo?.isFamilyMemo() ?: (memoSpace != null)
     var hadMemo by rememberSaveable(memoIdentifier) { mutableStateOf(false) }
     var replying by rememberSaveable(memoIdentifier) { mutableStateOf(false) }
-    val canReply = memo != null && memo.remoteId != null && !memo.archived &&
-        currentAccount != null && currentAccount !is Account.Local && currentAccount?.accountKey() == memo.accountKey
+    val canReply = memo != null && memo.remoteId != null && !memo.archived && accountKey != null &&
+        currentAccount !is Account.Local
     val rootNavController = LocalRootNavController.current
 
-    LaunchedEffect(memo?.identifier) {
+    LaunchedEffect(memoIdentifier, memo != null) {
         when {
             memo != null -> hadMemo = true
             hadMemo -> onBack()
@@ -118,9 +128,9 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
     }
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    val spaceLabel = memosViewModel.spaceTitle(memo?.space)
+    val spaceLabel = memosViewModel.spaceTitle(memoSpace)
     val scheme = MaterialTheme.colorScheme
-    val container = memo?.let { rememberContainerTransform(MemoCardTransformKey(it.accountKey, it.identifier)) }
+    val container = localMemo?.let { rememberContainerTransform(MemoCardTransformKey(it.accountKey, it.identifier)) }
     val chromeOpacity = rememberContainerChromeOpacity()
     val chrome = if (chromeOpacity == null) Modifier else Modifier.graphicsLayer { alpha = chromeOpacity.value }
 
@@ -145,7 +155,7 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                     }
                 },
                 actions = {
-                    memo?.let {
+                    localMemo?.let {
                         KubusIconButton(onClick = {
                             scope.launch { memosViewModel.updateMemoPinned(it.identifier, !it.pinned) }
                         }) {
@@ -170,25 +180,28 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
         },
         bottomBar = {
             if (canReply) {
-                Surface(modifier = chrome, color = MaterialTheme.colorScheme.surfaceContainerLowest) {
+                Surface(modifier = chrome, color = KubusTheme.colors.cardSurface) {
                     Row(
                         modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        val replyInteraction = remember { MutableInteractionSource() }
                         Surface(
                             onClick = { replying = true },
                             modifier = Modifier.weight(1f),
-                            shape = KubusPillShape,
+                            shape = rememberPressedShape(replyInteraction, KubusPillShape),
+                            interactionSource = replyInteraction,
                             color = scheme.surfaceContainerLow,
                             contentColor = scheme.onSurfaceVariant,
                         ) {
                             Box(Modifier.heightIn(min = 44.dp).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
-                                Text(stringResource(if (memo.isFamilyMemo()) R.string.kubus_reply_to_family else R.string.memo_comment_write))
+                                Text(stringResource(if (familyMemo) R.string.kubus_reply_to_family else R.string.memo_comment_write))
                             }
                         }
                         FilledIconButton(
                             onClick = { replying = true },
+                            shapes = IconButtonDefaults.shapes(),
                             colors = IconButtonDefaults.filledIconButtonColors(
                                 containerColor = scheme.tertiary,
                                 contentColor = scheme.onTertiary,
@@ -231,7 +244,7 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
                     .then(container?.bounds(KubusCardShape) ?: Modifier),
                 shape = KubusCardShape,
-                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                color = KubusTheme.colors.cardSurface,
             ) {
                 Column {
                     Row(
@@ -250,12 +263,12 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                                 memo.date.toEpochMilli(), System.currentTimeMillis(), DateUtils.SECOND_IN_MILLIS,
                                 DateUtils.FORMAT_ABBREV_RELATIVE,
                             ).toString()
-                            val author = userStateViewModel.currentUser?.name?.takeIf {
-                                currentAccount !is Account.Local && it.isNotBlank()
+                            val author = remoteMemo?.creator?.name ?: userStateViewModel.currentUser?.name?.takeIf {
+                                localMemo != null && currentAccount !is Account.Local && it.isNotBlank()
                             }
                             KubusMemoTimestamp(listOfNotNull(author, timestamp).joinToString(" · "))
                         }
-                        if (memo.isFamilyMemo()) {
+                        if (familyMemo) {
                             Surface(color = scheme.surfaceContainerLow, contentColor = scheme.onSurfaceVariant) {
                                 Text(
                                     (spaceLabel ?: stringResource(R.string.kubus_family_space)).uppercase(Locale.ROOT),
@@ -264,7 +277,7 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                                 )
                             }
                         }
-                        if (currentAccount !is Account.Local && memo.needsSync) {
+                        if (currentAccount !is Account.Local && localMemo?.needsSync == true) {
                             Icon(
                                 imageVector = ImageVector.vectorResource(R.drawable.symbol_cloud_off),
                                 contentDescription = R.string.memo_sync_pending.string,
@@ -285,28 +298,30 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                         memo = memo,
                         selectable = true,
                         detail = true,
-                        checkboxChange = { checked, startOffset, endOffset ->
+                        checkboxChange = localMemo?.let { editable -> { checked, startOffset, endOffset ->
                             scope.launch {
                                 val text = memo.content.substring(startOffset, endOffset)
                                 val updated = if (checked) text.replace("[ ]", "[x]") else text.replace("[x]", "[ ]")
                                 memosViewModel.editMemo(
-                                    memo.identifier,
+                                    editable.identifier,
                                     memo.content.replaceRange(startOffset, endOffset, updated),
-                                    memo.resources,
+                                    editable.resources,
                                     memo.visibility,
                                 )
                             }
-                        },
+                        } },
                     )
                 }
             }
 
-            MemoComments(
-                memo, memo.accountKey, memo.space,
-                showNewReply = replying,
-                onCloseNewReply = { replying = false },
-                modifier = chrome,
-            )
+            if (accountKey != null) {
+                MemoComments(
+                    memo, accountKey, memoSpace,
+                    showNewReply = replying,
+                    onCloseNewReply = { replying = false },
+                    modifier = chrome,
+                )
+            }
 
             Spacer(modifier = Modifier.height(innerPadding.calculateBottomPadding()))
         }

@@ -2,6 +2,7 @@ package io.github.slopcommunistcooperative.meowmos.ui.page.memos
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -48,6 +49,8 @@ import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavCon
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusPillShape
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
+import io.github.slopcommunistcooperative.meowmos.ui.theme.rememberPressedShape
 
 internal enum class KubusDestination(
     val route: String,
@@ -138,13 +141,15 @@ internal fun MemosNavigationScaffold(
     if (useRail) {
         Row(Modifier.fillMaxSize()) {
             NavigationRail(
-                containerColor = scheme.surfaceContainerLowest,
+                containerColor = KubusTheme.colors.cardSurface,
                 contentColor = scheme.onSurface,
                 header = if (selectedRoute != RouteName.MEMOS) null else ({
                     Spacer(Modifier.height(8.dp))
+                    val interactionSource = remember { MutableInteractionSource() }
                     FloatingActionButton(
                         onClick = onCompose,
-                        shape = KubusPillShape,
+                        shape = rememberPressedShape(interactionSource, KubusPillShape),
+                        interactionSource = interactionSource,
                         containerColor = scheme.tertiaryContainer,
                         contentColor = scheme.onTertiaryContainer,
                         elevation = FloatingActionButtonDefaults.elevation(
@@ -201,7 +206,7 @@ internal fun MemosNavigationScaffold(
             containerColor = MaterialTheme.colorScheme.surface,
             bottomBar = {
                 ShortNavigationBar(
-                    containerColor = scheme.surfaceContainerLowest,
+                    containerColor = KubusTheme.colors.cardSurface,
                     contentColor = scheme.onSurface,
                 ) {
                     destinations.forEach { destination ->

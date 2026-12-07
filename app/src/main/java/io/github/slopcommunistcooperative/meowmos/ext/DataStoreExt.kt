@@ -15,8 +15,13 @@ val Context.settingsDataStore: DataStore<Settings> by dataStore(
 internal suspend fun Context.updateUserSettings(
     accountKey: String?,
     transform: (UserSettings) -> UserSettings,
+) = settingsDataStore.updateUserSettings(accountKey, transform)
+
+internal suspend fun DataStore<Settings>.updateUserSettings(
+    accountKey: String?,
+    transform: (UserSettings) -> UserSettings,
 ) {
-    settingsDataStore.updateData { settings ->
+    updateData { settings ->
         val index = settings.usersList.indexOfFirst { it.accountKey == (accountKey ?: settings.currentUser) }
         if (index == -1) return@updateData settings
         val users = settings.usersList.toMutableList()

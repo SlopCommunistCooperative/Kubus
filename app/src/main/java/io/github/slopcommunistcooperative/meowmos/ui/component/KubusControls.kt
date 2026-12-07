@@ -2,6 +2,7 @@ package io.github.slopcommunistcooperative.meowmos.ui.component
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -26,6 +28,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -40,6 +43,8 @@ import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusPillShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSquircle
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
+import io.github.slopcommunistcooperative.meowmos.ui.theme.rememberPressedShape
 
 private val SpaceInsetShape = KubusSquircle(12.dp)
 private val ModeInsetShape = KubusSquircle(8.dp)
@@ -96,6 +101,7 @@ internal fun KubusPageFilterRail(content: LazyListScope.() -> Unit) {
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun KubusIconButton(
     onClick: () -> Unit,
@@ -109,9 +115,9 @@ internal fun KubusIconButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier,
-        shape = CircleShape,
+        shapes = IconButtonDefaults.shapes(shape = CircleShape),
         colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = if (tonal) scheme.surfaceContainerLow else scheme.surfaceContainerLowest,
+            containerColor = if (tonal) scheme.surfaceContainerLow else KubusTheme.colors.cardSurface,
             contentColor = scheme.onSurface,
             disabledContainerColor = scheme.surfaceContainerLow,
             disabledContentColor = scheme.onSurfaceVariant,
@@ -173,17 +179,22 @@ internal fun KubusSegment(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) = CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
     val scheme = MaterialTheme.colorScheme
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         selected = selected,
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier,
-        shape = if (compact) ModeInsetShape else SpaceInsetShape,
+        shape = rememberPressedShape(interactionSource, if (compact) ModeInsetShape else SpaceInsetShape,
+            MaterialTheme.shapes.extraSmall.topStart),
+        interactionSource = interactionSource,
         color = when {
             !selected -> Color.Transparent
-            compact -> scheme.surfaceContainerLowest
+            compact -> KubusTheme.colors.cardSurface
             else -> KubusCobalt
         },
         contentColor = when {
@@ -203,13 +214,15 @@ internal fun KubusFilterChip(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
-    unselectedColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
+    unselectedColor: Color = KubusTheme.colors.cardSurface,
 ) = CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
     val scheme = MaterialTheme.colorScheme
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         selected = selected,
         onClick = onClick,
-        shape = KubusPillShape,
+        shape = rememberPressedShape(interactionSource, KubusPillShape, MaterialTheme.shapes.small.topStart),
+        interactionSource = interactionSource,
         color = if (selected) scheme.tertiary else unselectedColor,
         contentColor = if (selected) scheme.onTertiary else scheme.onSurface,
     ) {

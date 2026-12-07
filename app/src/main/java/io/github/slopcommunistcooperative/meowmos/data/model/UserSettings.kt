@@ -20,6 +20,7 @@ data class UserSettings(
     val searchIncludesArchived: Boolean = false,
     val lastMemoSpace: MemoSpace? = null,
     val lastCommentVisibility: MemoVisibility? = null,
+    val cachedMemoSpaces: List<MemoSpace>? = null,
 )
 
 internal fun UserSettings.commentVisibilityFor(parent: MemoVisibility, inSpace: Boolean): MemoVisibility {

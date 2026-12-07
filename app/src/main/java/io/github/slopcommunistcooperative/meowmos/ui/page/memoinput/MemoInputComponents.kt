@@ -100,7 +100,10 @@ import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSegment
 import io.github.slopcommunistcooperative.meowmos.ui.component.InputImage
 import io.github.slopcommunistcooperative.meowmos.ui.component.MemoLocationRow
 import io.github.slopcommunistcooperative.meowmos.ui.component.Markdown
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusInsetItemShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
+import io.github.slopcommunistcooperative.meowmos.ui.theme.rememberPressedShape
 import io.github.slopcommunistcooperative.meowmos.viewmodel.MemoInputViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -159,9 +162,11 @@ private fun EditorOptionsMenu(
         properties = if (aboveAnchor) PopupProperties(focusable = false) else MenuDefaults.DefaultMenuProperties,
     ) {
         DropdownMenuGroup(
-            shapes = MenuDefaults.groupShapes(),
+            shapes = MenuDefaults.groupShapes(shape = KubusCardShape, inactiveShape = KubusCardShape),
             modifier = Modifier.verticalScroll(rememberScrollState()),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            // Material 3 1.5 already insets selectable rows by 4 dp horizontally and 2 dp vertically.
+            contentPadding = PaddingValues(horizontal = KubusSpacing.Xs, vertical = KubusSpacing.Sm - 2.dp),
         ) { content() }
     }
 }
@@ -174,10 +179,18 @@ internal fun MemoSpacePicker(
     remembered: MemoSpace?,
     active: Boolean,
     modifier: Modifier = Modifier,
-    onSelect: (MemoSpace?) -> Unit,
+    onSelect: (MemoSpace) -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    val noSpace = stringResource(R.string.memo_no_space)
+    val onlySpace = spaces.singleOrNull()
+    if (onlySpace != null) {
+        KubusSegment(selected == onlySpace.name, { onSelect(onlySpace) }, modifier) {
+            SpaceTabLabel(onlySpace.title, Modifier.padding(horizontal = KubusSpacing.Sm))
+        }
+        return
+    }
+
+    val canSelect = spaces.isNotEmpty()
+    var expanded by remember(canSelect) { mutableStateOf(false) }
     val label = selected?.let { name ->
         spaces.find { it.name == name }?.title
             ?: remembered?.takeIf { it.name == name }?.title
@@ -185,22 +198,13 @@ internal fun MemoSpacePicker(
     } ?: stringResource(R.string.kubus_spaces)
 
     Box(modifier) {
-        KubusSegment(active, { expanded = !expanded }, Modifier.fillMaxWidth()) {
+        KubusSegment(active, { expanded = !expanded }, Modifier.fillMaxWidth(), enabled = canSelect) {
             Row(
                 Modifier.padding(horizontal = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                var clipped by remember(label) { mutableStateOf(false) }
-                Text(
-                    label,
-                    Modifier.weight(1f, fill = false).then(if (clipped) Modifier.fadeSpaceName() else Modifier),
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Clip,
-                    onTextLayout = { clipped = it.didOverflowWidth },
-                )
+                SpaceTabLabel(label, Modifier.weight(1f, fill = false))
                 Icon(
                     ImageVector.vectorResource(R.drawable.symbol_arrow_drop_down),
                     contentDescription = stringResource(R.string.memo_select_space),
@@ -208,13 +212,13 @@ internal fun MemoSpacePicker(
                 )
             }
         }
-        EditorOptionsMenu(expanded, onDismissRequest = { expanded = false }) {
-            val options = listOf(null) + spaces
-            options.forEachIndexed { index, space ->
+        EditorOptionsMenu(expanded && canSelect, onDismissRequest = { expanded = false }) {
+            val shapes = MenuDefaults.itemShapes(shape = KubusInsetItemShape, selectedShape = KubusInsetItemShape)
+            spaces.forEach { space ->
                 SelectableDropdownMenuItem(
-                    selected = space?.name == selected,
-                    shapes = MenuDefaults.itemShape(index, options.size),
-                    text = { Text(space?.title ?: noSpace) },
+                    selected = space.name == selected,
+                    shapes = shapes,
+                    text = { Text(space.title) },
                     onClick = {
                         expanded = false
                         onSelect(space)
@@ -223,6 +227,20 @@ internal fun MemoSpacePicker(
             }
         }
     }
+}
+
+@Composable
+private fun SpaceTabLabel(name: String, modifier: Modifier = Modifier) {
+    var clipped by remember(name) { mutableStateOf(false) }
+    Text(
+        name,
+        modifier.then(if (clipped) Modifier.fadeSpaceName() else Modifier),
+        style = MaterialTheme.typography.labelLarge,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Clip,
+        onTextLayout = { clipped = it.didOverflowWidth },
+    )
 }
 
 private fun Modifier.fadeSpaceName(): Modifier = graphicsLayer {
@@ -259,10 +277,11 @@ internal fun MemoVisibilityPicker(
             aboveAnchor = true,
         ) {
             val options = if (showSpaceVisibility) MemoVisibility.entries else NonSpaceVisibilities
-            options.forEachIndexed { index, visibility ->
+            val shapes = MenuDefaults.itemShapes(shape = KubusInsetItemShape, selectedShape = KubusInsetItemShape)
+            options.forEach { visibility ->
                 SelectableDropdownMenuItem(
                     selected = currentVisibility == visibility,
-                    shapes = MenuDefaults.itemShape(index, options.size),
+                    shapes = shapes,
                     text = { Text(stringResource(visibility.titleResource)) },
                     onClick = {
                         onVisibilitySelected(visibility)
@@ -317,10 +336,13 @@ internal fun MarkdownFormattingButtons(
     val formats = if (comment) CommentFormats else MemoFormats
     formats.forEach { format ->
         CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+            val interactionSource = remember { MutableInteractionSource() }
             Surface(
                 onClick = { onFormat(format) },
                 modifier = Modifier.semantics { contentDescription = format.label },
-                shape = MaterialTheme.shapes.small,
+                shape = rememberPressedShape(interactionSource, MaterialTheme.shapes.small,
+                    MaterialTheme.shapes.extraSmall.topStart),
+                interactionSource = interactionSource,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 contentColor = MaterialTheme.colorScheme.onSurface,
             ) {
