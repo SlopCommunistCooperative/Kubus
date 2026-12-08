@@ -19,8 +19,10 @@ import coil3.annotation.ExperimentalCoilApi
 import coil3.compose.AsyncImage
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import kotlinx.coroutines.launch
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
+import io.github.slopcommunistcooperative.meowmos.ext.toPlatformUri
+import io.github.slopcommunistcooperative.meowmos.ui.util.currentAccountHttpClient
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalMemos
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
 import timber.log.Timber
 import java.io.File
 
@@ -37,12 +39,13 @@ fun MemoImage(
     val userStateViewModel = LocalUserState.current
     val memosViewModel = LocalMemos.current
     val scope = rememberCoroutineScope()
-    val imageLoader = remember(context, userStateViewModel.okHttpClient) {
+    val okHttpClient = currentAccountHttpClient()
+    val imageLoader = remember(context, okHttpClient) {
         ImageLoader.Builder(context)
             .components {
                 add(
                     OkHttpNetworkFetcherFactory(
-                        callFactory = { userStateViewModel.okHttpClient }
+                        callFactory = { okHttpClient }
                     )
                 )
             }
@@ -99,7 +102,7 @@ fun MemoImage(
                     modelUri.scheme != "file"
                 if (shouldPersistDownloadedFile) {
                     scope.launch {
-                        memosViewModel.cacheResourceFile(resourceIdentifier, Uri.fromFile(downloadedFile))
+                        memosViewModel.cacheResourceFile(resourceIdentifier, Uri.fromFile(downloadedFile).toPlatformUri())
                     }
                 }
             }

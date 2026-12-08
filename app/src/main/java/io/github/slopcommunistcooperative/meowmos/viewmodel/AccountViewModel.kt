@@ -1,12 +1,9 @@
 package io.github.slopcommunistcooperative.meowmos.viewmodel
 
-import android.net.Uri
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.skydoves.sandwich.getOrNull
+import io.github.slopcommunistcooperative.meowmos.data.api.safeApiCall
+import io.github.slopcommunistcooperative.meowmos.data.model.getOrNull
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -15,29 +12,33 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.api.MemosProfile
 import io.github.slopcommunistcooperative.meowmos.data.api.MemosV0Api
 import io.github.slopcommunistcooperative.meowmos.data.api.MemosV1Api
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
+import io.github.slopcommunistcooperative.meowmos.data.model.PlatformUri
+import io.github.slopcommunistcooperative.meowmos.data.platform.AppStrings
 import io.github.slopcommunistcooperative.meowmos.data.service.AccountService
 import io.github.slopcommunistcooperative.meowmos.data.service.LocalBackupService
 import io.github.slopcommunistcooperative.meowmos.data.service.LocalImportPreview
 import io.github.slopcommunistcooperative.meowmos.data.service.LocalImportResult
 import io.github.slopcommunistcooperative.meowmos.data.service.PreparedLocalImport
-import io.github.slopcommunistcooperative.meowmos.ext.string
 
 @HiltViewModel(assistedFactory = AccountViewModel.AccountViewModelFactory::class)
 class AccountViewModel @AssistedInject constructor(
     @Assisted val selectedAccountKey: String,
     private val accountService: AccountService,
     private val localBackupService: LocalBackupService,
+    private val strings: AppStrings,
 ): ViewModel() {
     sealed class RemoteApi {
         class MemosV0(val api: MemosV0Api): RemoteApi()
@@ -68,64 +69,69 @@ class AccountViewModel @AssistedInject constructor(
         }
     }
 
-    var instanceProfile: MemosProfile? by mutableStateOf(null)
-        private set
+    private val _instanceProfile = MutableStateFlow<MemosProfile?>(null)
+    val instanceProfile: StateFlow<MemosProfile?> = _instanceProfile.asStateFlow()
 
     suspend fun loadInstanceProfile() = withContext(viewModelScope.coroutineContext) {
         when (val memosApi = memosApi.firstOrNull()) {
             is RemoteApi.MemosV0 -> {
-                val profile = memosApi.api.status().getOrNull()?.profile
-                instanceProfile = profile
+                val profile = safeApiCall { memosApi.api.status() }.getOrNull()?.profile
+                _instanceProfile.value = profile
             }
             is RemoteApi.MemosV1 -> {
-                val profile = memosApi.api.getProfile().getOrNull()
-                instanceProfile = profile
+                val profile = safeApiCall { memosApi.api.getProfile() }.getOrNull()
+                _instanceProfile.value = profile
             }
             else -> {
-                instanceProfile = null
+                _instanceProfile.value = null
             }
         }
     }
 
     suspend fun transferLocalMemos(targetAccountKey: String): Result<Int> = withContext(viewModelScope.coroutineContext + Dispatchers.IO) {
         if (selectedAccountKey != Account.Local().accountKey()) {
-            return@withContext Result.failure(IllegalStateException(R.string.transfer_local_account_only.string))
+            return@withContext Result.failure(IllegalStateException(strings.transferLocalAccountOnly))
         }
         runCatching {
             accountService.copyLocalMemosToAccount(targetAccountKey)
         }
     }
 
-    var backupBusy by mutableStateOf(false)
-        private set
-    var importPreview: LocalImportPreview? by mutableStateOf(null)
-        private set
-    var importResult: LocalImportResult? by mutableStateOf(null)
-        private set
-    var backupError: String? by mutableStateOf(null)
-        private set
-    var exportSucceeded by mutableStateOf(false)
-        private set
+    private val _backupBusy = MutableStateFlow(false)
+    val backupBusy: StateFlow<Boolean> = _backupBusy.asStateFlow()
+
+    private val _importPreview = MutableStateFlow<LocalImportPreview?>(null)
+    val importPreview: StateFlow<LocalImportPreview?> = _importPreview.asStateFlow()
+
+    private val _importResult = MutableStateFlow<LocalImportResult?>(null)
+    val importResult: StateFlow<LocalImportResult?> = _importResult.asStateFlow()
+
+    private val _backupError = MutableStateFlow<String?>(null)
+    val backupError: StateFlow<String?> = _backupError.asStateFlow()
+
+    private val _exportSucceeded = MutableStateFlow(false)
+    val exportSucceeded: StateFlow<Boolean> = _exportSucceeded.asStateFlow()
+
     private var preparedImport: PreparedLocalImport? = null
 
-    fun exportLocalAccount(destinationUri: Uri) = backupOperation {
+    fun exportLocalAccount(destinationUri: PlatformUri) = backupOperation {
         localBackupService.export(destinationUri)
-        exportSucceeded = true
+        _exportSucceeded.value = true
     }
 
-    fun prepareLocalImport(sourceUri: Uri) = backupOperation {
+    fun prepareLocalImport(sourceUri: PlatformUri) = backupOperation {
         dismissImportPreview()
         val prepared = localBackupService.prepareImport(sourceUri)
         preparedImport = prepared
-        importPreview = prepared.preview
+        _importPreview.value = prepared.preview
     }
 
     fun restoreLocalImport() = backupOperation {
         val prepared = preparedImport ?: return@backupOperation
         preparedImport = null
-        importPreview = null
+        _importPreview.value = null
         try {
-            importResult = localBackupService.restore(prepared)
+            _importResult.value = localBackupService.restore(prepared)
         } finally {
             withContext(NonCancellable + Dispatchers.IO) { prepared.close() }
         }
@@ -134,19 +140,19 @@ class AccountViewModel @AssistedInject constructor(
     fun dismissImportPreview() {
         val prepared = preparedImport
         preparedImport = null
-        importPreview = null
+        _importPreview.value = null
         if (prepared != null) CoroutineScope(Dispatchers.IO).launch { prepared.close() }
     }
 
     fun clearBackupMessage() {
-        backupError = null
-        importResult = null
-        exportSucceeded = false
+        _backupError.value = null
+        _importResult.value = null
+        _exportSucceeded.value = false
     }
 
     private fun backupOperation(action: suspend () -> Unit) {
-        if (backupBusy || selectedAccountKey != Account.Local().accountKey()) return
-        backupBusy = true
+        if (_backupBusy.value || selectedAccountKey != Account.Local().accountKey()) return
+        _backupBusy.value = true
         clearBackupMessage()
         viewModelScope.launch {
             try {
@@ -154,9 +160,9 @@ class AccountViewModel @AssistedInject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                backupError = error.localizedMessage ?: R.string.local_backup_read_write_failed.string
+                _backupError.value = error.localizedMessage ?: strings.localBackupReadWriteFailed
             } finally {
-                backupBusy = false
+                _backupBusy.value = false
             }
         }
     }

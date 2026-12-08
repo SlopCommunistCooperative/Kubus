@@ -1,7 +1,6 @@
 package io.github.slopcommunistcooperative.meowmos.data.constant
 
-import android.content.Context
-import io.github.slopcommunistcooperative.meowmos.R
+import io.github.slopcommunistcooperative.meowmos.data.platform.AppStrings
 import net.swiftzer.semver.SemVer
 
 object MemosVersionSupport {
@@ -20,12 +19,11 @@ object MemosVersionSupport {
     val MEMOS_CALVER_MAX_VERSION = SemVer(26, 11, 2)
     internal val MEMOS_COMMENT_PARENT_MIN_VERSION = SemVer(26, 11, 2)
 
-    fun supportedVersionsMessage(context: Context): String {
-        return context.getString(
-            R.string.memos_supported_versions,
-            MEMOS_V0_MIN_VERSION_NAME,
-            MEMOS_V1_MIN_VERSION_NAME,
-            "$MEMOS_V1_MAX_VERSION_NAME / $MEMOS_CALVER_MAX_VERSION_NAME",
+    fun supportedVersionsMessage(strings: AppStrings): String {
+        return strings.memosSupportedVersions(
+            v0Min = MEMOS_V0_MIN_VERSION_NAME,
+            v1Min = MEMOS_V1_MIN_VERSION_NAME,
+            maxRange = "$MEMOS_V1_MAX_VERSION_NAME / $MEMOS_CALVER_MAX_VERSION_NAME",
         )
     }
 }

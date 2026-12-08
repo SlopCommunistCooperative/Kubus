@@ -55,7 +55,7 @@ import coil3.ImageLoader
 import coil3.annotation.ExperimentalCoilApi
 import coil3.compose.AsyncImage
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
-import com.skydoves.sandwich.ApiResponse
+import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.data.model.User
@@ -74,8 +74,9 @@ import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import io.github.slopcommunistcooperative.meowmos.ui.theme.kubusButtonShapes
 import io.github.slopcommunistcooperative.meowmos.ui.util.edgeToEdgeContentPadding
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
+import io.github.slopcommunistcooperative.meowmos.ui.util.currentAccountHttpClient
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalMemos
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
 import io.github.slopcommunistcooperative.meowmos.viewmodel.ManualSyncResult
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -94,7 +95,8 @@ fun MePage() {
     val accounts by userState.accounts.collectAsStateWithLifecycle()
     val accountKey = account?.accountKey()
     val remote = account?.getAccountInfo()
-    val user = userState.currentUser
+    val user by userState.currentUser.collectAsStateWithLifecycle()
+    val localMemos by memos.memos.collectAsStateWithLifecycle()
     val status by memos.syncStatus.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -109,7 +111,7 @@ fun MePage() {
         if (accountKey == null) nav.navigate(RouteName.ADD_ACCOUNT)
         else nav.navigate("${RouteName.ACCOUNT}?accountKey=${Uri.encode(accountKey)}")
     }
-    val lastMemoSync = memos.memos.asSequence().filter { it.accountKey == accountKey }.mapNotNull { it.lastSyncedAt }.maxOrNull()
+    val lastMemoSync = localMemos.asSequence().filter { it.accountKey == accountKey }.mapNotNull { it.lastSyncedAt }.maxOrNull()
 
     fun sync(version: String? = null) {
         if (syncing || memos.syncStatus.value.syncing) return
@@ -178,7 +180,7 @@ fun MePage() {
                             if (lastMemoSync != null) Text(
                                 stringResource(
                                     R.string.kubus_last_memo_sync,
-                                    DateUtils.getRelativeTimeSpanString(lastMemoSync.toEpochMilli()),
+                                    DateUtils.getRelativeTimeSpanString(lastMemoSync.toEpochMilliseconds()),
                                 ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = scheme.onSurfaceVariant,
@@ -257,7 +259,7 @@ fun MePage() {
                             TextButton(onClick = {
                                 action = null
                                 scope.launch {
-                                    if (userState.switchAccount(target.accountKey()) !is ApiResponse.Success) {
+                                    if (userState.switchAccount(target.accountKey()) !is ApiResult.Success) {
                                         snackbar.showSnackbar(switchFailed)
                                     }
                                 }
@@ -367,7 +369,7 @@ private fun androidx.compose.foundation.layout.RowScope.ProfileIdentity(account:
                 val userState = LocalUserState.current
                 val loader = remember(context, userState) {
                     ImageLoader.Builder(context).components {
-                        add(OkHttpNetworkFetcherFactory(callFactory = { userState.okHttpClient }))
+                        add(OkHttpNetworkFetcherFactory(callFactory = { context.currentAccountHttpClient() }))
                     }.build()
                 }
                 AsyncImage(

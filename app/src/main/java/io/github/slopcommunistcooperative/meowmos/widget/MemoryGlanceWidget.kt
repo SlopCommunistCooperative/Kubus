@@ -28,7 +28,7 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import com.skydoves.sandwich.suspendOnSuccess
+import io.github.slopcommunistcooperative.meowmos.data.model.suspendOnSuccess
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -41,7 +41,7 @@ import io.github.slopcommunistcooperative.meowmos.data.service.MemoService
 import io.github.slopcommunistcooperative.meowmos.ext.settingsDataStore
 import io.github.slopcommunistcooperative.meowmos.util.AppLanguage
 import timber.log.Timber
-import java.time.Instant
+import kotlin.time.Clock
 
 class MemoryGlanceWidget : GlanceAppWidget() {
 
@@ -143,8 +143,8 @@ class MemoryGlanceWidget : GlanceAppWidget() {
                     ) {
                         Text(
                             text = DateUtils.getRelativeTimeSpanString(
-                                loadedMemo.date.toEpochMilli(),
-                                Instant.now().toEpochMilli(),
+                                loadedMemo.date.toEpochMilliseconds(),
+                                Clock.System.now().toEpochMilliseconds(),
                                 DateUtils.MINUTE_IN_MILLIS
                             ).toString(),
                             style = TextStyle(

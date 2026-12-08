@@ -51,7 +51,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.security.AppLockSession
 import io.github.slopcommunistcooperative.meowmos.ui.security.findFragmentActivity
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
 import io.github.slopcommunistcooperative.meowmos.util.AppLanguage
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
 import io.github.slopcommunistcooperative.meowmos.widget.WidgetUpdater
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -1,11 +1,10 @@
 package io.github.slopcommunistcooperative.meowmos.data.repository
 
-import com.skydoves.sandwich.ApiResponse
-import com.skydoves.sandwich.StatusCode
-import com.skydoves.sandwich.getOrNull
-import com.skydoves.sandwich.mapSuccess
-import com.skydoves.sandwich.onSuccess
-import com.skydoves.sandwich.retrofit.statusCode
+import io.github.slopcommunistcooperative.meowmos.data.api.safeApiCall
+import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
+import io.github.slopcommunistcooperative.meowmos.data.model.getOrNull
+import io.github.slopcommunistcooperative.meowmos.data.model.mapSuccess
+import io.github.slopcommunistcooperative.meowmos.data.model.onSuccess
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -35,7 +34,8 @@ import io.github.slopcommunistcooperative.meowmos.data.model.Resource
 import io.github.slopcommunistcooperative.meowmos.data.model.User
 import net.swiftzer.semver.SemVer
 import okhttp3.MediaType
-import java.time.Instant
+import kotlin.time.Clock
+import kotlin.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 
 private const val PAGE_SIZE = 200
@@ -51,13 +51,13 @@ class MemosV1Repository(
     private enum class CommentRoute { NESTED, PARENT_FIELD }
 
     private val commentRouteMutex = Mutex()
-    private var cachedCommentRoute: ApiResponse.Success<CommentRoute>? = null
+    private var cachedCommentRoute: ApiResult.Success<CommentRoute>? = null
     private val userCache = ConcurrentHashMap<String, User>()
 
-    private suspend fun resolveCommentRoute(): ApiResponse<CommentRoute> = commentRouteMutex.withLock {
+    private suspend fun resolveCommentRoute(): ApiResult<CommentRoute> = commentRouteMutex.withLock {
         cachedCommentRoute?.let { return@withLock it }
-        when (val profile = memosApi.getProfile()) {
-            is ApiResponse.Success -> {
+        when (val profile = safeApiCall { memosApi.getProfile() }) {
+            is ApiResult.Success -> {
                 val version = SemVer.parseOrNull(profile.data.version.trim().removePrefix("v"))
                 val route = when {
                     version == null -> null
@@ -68,28 +68,28 @@ class MemosV1Repository(
                     else -> null
                 }
                 if (route == null) {
-                    ApiResponse.Failure.Exception(IllegalStateException("Unsupported Memos comments API version"))
+                    ApiResult.Failure.Exception(IllegalStateException("Unsupported Memos comments API version"))
                 } else {
-                    ApiResponse.Success(route).also { cachedCommentRoute = it }
+                    ApiResult.Success(route).also { cachedCommentRoute = it }
                 }
             }
-            is ApiResponse.Failure.Error -> profile
-            is ApiResponse.Failure.Exception -> profile
+            is ApiResult.Failure.Error -> profile
+            is ApiResult.Failure.Exception -> profile
         }
     }
 
-    private suspend inline fun <T> withCommentRoute(block: (CommentRoute) -> ApiResponse<T>): ApiResponse<T> {
+    private suspend inline fun <T> withCommentRoute(block: (CommentRoute) -> ApiResult<T>): ApiResult<T> {
         return when (val response = resolveCommentRoute()) {
-            is ApiResponse.Success -> block(response.data)
-            is ApiResponse.Failure.Error -> response
-            is ApiResponse.Failure.Exception -> response
+            is ApiResult.Success -> block(response.data)
+            is ApiResult.Failure.Error -> response
+            is ApiResult.Failure.Exception -> response
         }
     }
 
     private fun convertResource(resource: MemosV1Resource): Resource {
         return Resource(
             remoteId = requireNotNull(resource.name),
-            date = resource.createTime ?: Instant.now(),
+            date = resource.createTime ?: Clock.System.now(),
             filename = resource.filename ?: "",
             uri = resource.uri(account.info.host).toString(),
             mimeType = resource.type
@@ -100,7 +100,7 @@ class MemosV1Repository(
         return Memo(
             remoteId = memo.name,
             content = memo.content ?: "",
-            date = memo.createTime ?: Instant.now(),
+            date = memo.createTime ?: Clock.System.now(),
             pinned = memo.pinned ?: false,
             visibility = memo.visibility?.toMemoVisibility() ?: MemoVisibility.PRIVATE,
             resources = memo.attachments?.map { convertResource(it) } ?: emptyList(),
@@ -113,43 +113,43 @@ class MemosV1Repository(
         )
     }
 
-    private suspend fun listMemosByFilter(state: MemosV1State, filter: String): ApiResponse<List<Memo>> {
+    private suspend fun listMemosByFilter(state: MemosV1State, filter: String): ApiResult<List<Memo>> {
         var nextPageToken = ""
         val memos = arrayListOf<Memo>()
 
         do {
-            val resp = memosApi.listMemos(PAGE_SIZE, nextPageToken, state, filter)
+            val resp = safeApiCall { memosApi.listMemos(PAGE_SIZE, nextPageToken, state, filter) }
                 .onSuccess { nextPageToken = data.nextPageToken.orEmpty() }
                 .mapSuccess { this.memos.filter { it.parent.isNullOrEmpty() }.map { convertMemo(it) } }
-            if (resp is ApiResponse.Success) {
+            if (resp is ApiResult.Success) {
                 memos.addAll(resp.data)
             } else {
                 return resp
             }
         } while (nextPageToken.isNotEmpty())
-        return ApiResponse.Success(memos)
+        return ApiResult.Success(memos)
     }
 
-    suspend fun listSpaces(): ApiResponse<List<MemoSpace>> {
+    suspend fun listSpaces(): ApiResult<List<MemoSpace>> {
         val spaces = mutableListOf<MemoSpace>()
         var nextPageToken: String? = null
         do {
-            when (val response = memosApi.listSpaces(PAGE_SIZE, nextPageToken)) {
-                is ApiResponse.Success -> {
+            when (val response = safeApiCall { memosApi.listSpaces(PAGE_SIZE, nextPageToken) }) {
+                is ApiResult.Success -> {
                     spaces.addAll(response.data.spaces)
                     nextPageToken = response.data.nextPageToken?.ifEmpty { null }
                 }
                 else -> {
-                    if (nextPageToken == null && response is ApiResponse.Failure.Error &&
-                        response.statusCode == StatusCode.NotFound
+                    if (nextPageToken == null && response is ApiResult.Failure.Error &&
+                        response.statusCode == ApiResult.HTTP_NOT_FOUND
                     ) {
-                        return ApiResponse.Success(emptyList())
+                        return ApiResult.Success(emptyList())
                     }
                     return response.mapSuccess { this.spaces }
                 }
             }
         } while (nextPageToken != null)
-        return ApiResponse.Success(spaces)
+        return ApiResult.Success(spaces)
     }
 
     private fun getId(identifier: String): String {
@@ -160,50 +160,50 @@ class MemosV1Repository(
         return identifier.substringBefore('|')
     }
 
-    private suspend fun listCurrentUserMemos(state: MemosV1State): ApiResponse<List<Memo>> {
+    private suspend fun listCurrentUserMemos(state: MemosV1State): ApiResult<List<Memo>> {
         return listMemosByFilter(state, "creator == \"$remoteUserIdentifier\"")
     }
 
-    override suspend fun listMemos(): ApiResponse<List<Memo>> {
+    override suspend fun listMemos(): ApiResult<List<Memo>> {
         return listCurrentUserMemos(MemosV1State.NORMAL)
     }
 
-    override suspend fun listArchivedMemos(): ApiResponse<List<Memo>> {
+    override suspend fun listArchivedMemos(): ApiResult<List<Memo>> {
         return listCurrentUserMemos(MemosV1State.ARCHIVED)
     }
 
-    internal suspend fun listSpaceMemos(space: MemoSpace): ApiResponse<List<Memo>> {
+    internal suspend fun listSpaceMemos(space: MemoSpace): ApiResult<List<Memo>> {
         val filter = "space == ${JsonPrimitive(space.name)}"
         val memos = mutableListOf<MemosV1Memo>()
         var nextPageToken: String? = null
         do {
-            when (val response = memosApi.listMemos(PAGE_SIZE, nextPageToken, MemosV1State.NORMAL, filter)) {
-                is ApiResponse.Success -> {
+            when (val response = safeApiCall { memosApi.listMemos(PAGE_SIZE, nextPageToken, MemosV1State.NORMAL, filter) }) {
+                is ApiResult.Success -> {
                     response.data.memos.filterTo(memos) {
                         it.parent.isNullOrEmpty() && it.space == space.name && it.state != MemosV1State.ARCHIVED
                     }
                     nextPageToken = response.data.nextPageToken?.ifEmpty { null }
                 }
-                is ApiResponse.Failure.Error -> return response
-                is ApiResponse.Failure.Exception -> return response
+                is ApiResult.Failure.Error -> return response
+                is ApiResult.Failure.Exception -> return response
             }
         } while (nextPageToken != null)
-        return ApiResponse.Success(convertMemosWithAuthors(memos.distinctBy { it.name }))
+        return ApiResult.Success(convertMemosWithAuthors(memos.distinctBy { it.name }))
     }
 
     internal override suspend fun listComments(
         parent: String,
         pageSize: Int,
         pageToken: String?,
-    ): ApiResponse<Pair<List<Memo>, String?>> {
+    ): ApiResult<Pair<List<Memo>, String?>> {
         val parentName = getName(parent)
         if (!COMMENT_PARENT_NAME.matches(parentName)) {
-            return ApiResponse.Failure.Exception(IllegalArgumentException("Invalid Memos comment parent"))
+            return ApiResult.Failure.Exception(IllegalArgumentException("Invalid Memos comment parent"))
         }
         return withCommentRoute { route ->
             val response = when (route) {
-                CommentRoute.NESTED -> memosApi.listComments(getId(parentName), pageSize, pageToken)
-                CommentRoute.PARENT_FIELD -> memosApi.listMemos(pageSize, pageToken, filter = "parent == \"$parentName\"")
+                CommentRoute.NESTED -> safeApiCall { memosApi.listComments(getId(parentName), pageSize, pageToken) }
+                CommentRoute.PARENT_FIELD -> safeApiCall { memosApi.listMemos(pageSize, pageToken, filter = "parent == \"$parentName\"") }
             }
             convertMemoPage(response)
         }
@@ -214,10 +214,10 @@ class MemosV1Repository(
         content: String,
         visibility: MemoVisibility,
         space: String?,
-    ): ApiResponse<Memo> {
+    ): ApiResult<Memo> {
         val parentName = getName(parent)
         if (!COMMENT_PARENT_NAME.matches(parentName)) {
-            return ApiResponse.Failure.Exception(IllegalArgumentException("Invalid Memos comment parent"))
+            return ApiResult.Failure.Exception(IllegalArgumentException("Invalid Memos comment parent"))
         }
         return withCommentRoute { route ->
             val request = MemosV1CreateMemoRequest(
@@ -228,16 +228,16 @@ class MemosV1Repository(
                 parent = if (route == CommentRoute.PARENT_FIELD) parentName else null,
             )
             when (route) {
-                CommentRoute.NESTED -> memosApi.createComment(getId(parentName), request)
-                CommentRoute.PARENT_FIELD -> memosApi.createMemo(request)
+                CommentRoute.NESTED -> safeApiCall { memosApi.createComment(getId(parentName), request) }
+                CommentRoute.PARENT_FIELD -> safeApiCall { memosApi.createMemo(request) }
             }.mapSuccess { convertMemo(this) }
         }
     }
 
     private suspend fun convertMemoPage(
-        response: ApiResponse<ListMemosResponse>,
-    ): ApiResponse<Pair<List<Memo>, String?>> {
-        if (response !is ApiResponse.Success) {
+        response: ApiResult<ListMemosResponse>,
+    ): ApiResult<Pair<List<Memo>, String?>> {
+        if (response !is ApiResult.Success) {
             return response.mapSuccess { emptyList<Memo>() to null }
         }
         val memos = convertMemosWithAuthors(response.data.memos)
@@ -247,11 +247,11 @@ class MemosV1Repository(
     private suspend fun resolveUser(creator: String?): User? {
         val key = creator?.ifEmpty { null } ?: return null
         userCache[key]?.let { return it }
-        val fetched = memosApi.getUser(getId(key)).getOrNull() ?: return null
+        val fetched = safeApiCall { memosApi.getUser(getId(key)) }.getOrNull() ?: return null
         return User(
             identifier = fetched.name,
             name = fetched.displayName ?: fetched.username,
-            startDate = fetched.createTime ?: Instant.now(),
+            startDate = fetched.createTime ?: Clock.System.now(),
             avatarUrl = fetched.avatarUrl,
             role = fetched.role.toUserRole(),
         ).also { userCache[fetched.name] = it }
@@ -270,13 +270,13 @@ class MemosV1Repository(
         return memos.map { convertMemo(it, it.creator?.let(userCache::get)) }
     }
 
-    override suspend fun getMemo(remoteId: String): ApiResponse<Memo> {
-        val resp = memosApi.getMemo(getId(remoteId))
-        if (resp !is ApiResponse.Success) {
+    override suspend fun getMemo(remoteId: String): ApiResult<Memo> {
+        val resp = safeApiCall { memosApi.getMemo(getId(remoteId)) }
+        if (resp !is ApiResult.Success) {
             return resp.mapSuccess { convertMemo(this) }
         }
         val creator = resolveUser(resp.data.creator)
-        return ApiResponse.Success(convertMemo(resp.data, creator))
+        return ApiResult.Success(convertMemo(resp.data, creator))
     }
 
     override suspend fun createMemo(
@@ -287,17 +287,19 @@ class MemosV1Repository(
         createdAt: Instant?,
         location: MemoLocation?,
         space: String?,
-    ): ApiResponse<Memo> {
-        val resp = memosApi.createMemo(
-            MemosV1CreateMemoRequest(
-                content = content,
-                visibility = MemosVisibility.fromMemoVisibility(visibility),
-                attachments = resourceRemoteIds.map { MemosV1Resource(name = getName(it)) },
-                createTime = createdAt,
-                location = location,
-                space = space,
+    ): ApiResult<Memo> {
+        val resp = safeApiCall {
+            memosApi.createMemo(
+                MemosV1CreateMemoRequest(
+                    content = content,
+                    visibility = MemosVisibility.fromMemoVisibility(visibility),
+                    attachments = resourceRemoteIds.map { MemosV1Resource(name = getName(it)) },
+                    createTime = createdAt,
+                    location = location,
+                    space = space,
+                )
             )
-        )
+        }
             .mapSuccess { convertMemo(this) }
         return resp
     }
@@ -312,36 +314,38 @@ class MemosV1Repository(
         archived: Boolean?,
         location: MemoLocationChange?,
         space: String?,
-    ): ApiResponse<Memo> {
+    ): ApiResult<Memo> {
         val request = UpdateMemoRequest(
             content = content,
             visibility = visibility?.let { MemosVisibility.fromMemoVisibility(it) },
             pinned = pinned,
             state = archived?.let { isArchived -> if (isArchived) MemosV1State.ARCHIVED else MemosV1State.NORMAL },
-            updateTime = Instant.now(),
+            updateTime = Clock.System.now(),
             attachments = resourceRemoteIds?.map { MemosV1Resource(name = getName(it)) },
             location = location?.value,
             space = space?.ifEmpty { null },
         )
-        val resp = memosApi.updateMemo(
-            getId(remoteId), request,
-            updateMask = if (location != null || space != null) {
-                request.updateMask(includeLocation = location != null, includeSpace = space != null)
-            } else null
-        )
-        if (resp !is ApiResponse.Success) {
+        val resp = safeApiCall {
+            memosApi.updateMemo(
+                getId(remoteId), request,
+                updateMask = if (location != null || space != null) {
+                    request.updateMask(includeLocation = location != null, includeSpace = space != null)
+                } else null
+            )
+        }
+        if (resp !is ApiResult.Success) {
             return resp.mapSuccess { convertMemo(this) }
         }
         val creator = resp.data.creator?.let { userCache[it] } ?: resolveUser(resp.data.creator)
-        return ApiResponse.Success(convertMemo(resp.data, creator))
+        return ApiResult.Success(convertMemo(resp.data, creator))
     }
 
-    override suspend fun deleteMemo(remoteId: String): ApiResponse<Unit> {
-        return memosApi.deleteMemo(getId(remoteId))
+    override suspend fun deleteMemo(remoteId: String): ApiResult<Unit> {
+        return safeApiCall { memosApi.deleteMemo(getId(remoteId)) }
     }
 
-    override suspend fun listResources(): ApiResponse<List<Resource>> {
-        return memosApi.listResources().mapSuccess { this.attachments.map { convertResource(it) } }
+    override suspend fun listResources(): ApiResult<List<Resource>> {
+        return safeApiCall { memosApi.listResources() }.mapSuccess { this.attachments.map { convertResource(it) } }
     }
 
     override suspend fun createResource(
@@ -350,7 +354,7 @@ class MemosV1Repository(
         contentLength: Long?,
         openInputStream: () -> java.io.InputStream,
         memoRemoteId: String?
-    ): ApiResponse<Resource> {
+    ): ApiResult<Resource> {
         val requestBody = StreamingBase64JsonRequestBody(
             filename = filename,
             type = type?.toString() ?: "application/octet-stream",
@@ -358,33 +362,30 @@ class MemosV1Repository(
             contentLength = contentLength,
             openInputStream = openInputStream
         )
-        return memosApi.createResource(requestBody).mapSuccess { convertResource(this) }
+        return safeApiCall { memosApi.createResource(requestBody) }.mapSuccess { convertResource(this) }
     }
 
-    override suspend fun deleteResource(remoteId: String): ApiResponse<Unit> {
-        return memosApi.deleteResource(getId(remoteId))
+    override suspend fun deleteResource(remoteId: String): ApiResult<Unit> {
+        return safeApiCall { memosApi.deleteResource(getId(remoteId)) }
     }
 
-    override suspend fun getCurrentUser(): ApiResponse<User> {
-        val resp = memosApi.getCurrentUser().mapSuccess {
-            if (user == null) {
-                throw KubusException.notLogin
-            }
-            User(
-                identifier = user.name,
-                name = user.displayName ?: user.username,
-                startDate = user.createTime ?: Instant.now(),
-                avatarUrl = user.avatarUrl,
-                role = user.role.toUserRole(),
-            )
+    override suspend fun getCurrentUser(): ApiResult<User> {
+        val currentUserResp = safeApiCall { memosApi.getCurrentUser() }
+        if (currentUserResp !is ApiResult.Success) {
+            return currentUserResp as ApiResult.Failure
         }
-        if (resp !is ApiResponse.Success) {
-            return resp
-        }
+        val user = currentUserResp.data.user ?: return ApiResult.Failure.Exception(KubusException.notLogin)
+        val baseUser = User(
+            identifier = user.name,
+            name = user.displayName ?: user.username,
+            startDate = user.createTime ?: Clock.System.now(),
+            avatarUrl = user.avatarUrl,
+            role = user.role.toUserRole(),
+        )
 
-        val settings = memosApi.getUserSetting(getId(resp.data.identifier)).getOrNull()
+        val settings = safeApiCall { memosApi.getUserSetting(getId(baseUser.identifier)) }.getOrNull()
         val visibility = settings?.generalSetting?.memoVisibility?.toMemoVisibility()
             ?: MemoVisibility.PRIVATE
-        return ApiResponse.Success(resp.data.copy(defaultVisibility = visibility))
+        return ApiResult.Success(baseUser.copy(defaultVisibility = visibility))
     }
 }

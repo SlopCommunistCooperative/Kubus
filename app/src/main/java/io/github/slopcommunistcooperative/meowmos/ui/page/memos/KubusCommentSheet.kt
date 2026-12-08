@@ -45,7 +45,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.skydoves.sandwich.ApiResponse
+import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.model.Memo
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
@@ -63,8 +63,9 @@ import io.github.slopcommunistcooperative.meowmos.ui.page.memoinput.applyMarkdow
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import io.github.slopcommunistcooperative.meowmos.ui.theme.kubusButtonShapes
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalMemos
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -81,7 +82,7 @@ internal fun KubusCommentSheet(
     onClose: () -> Unit,
 ) {
     val viewModel = LocalMemos.current
-    val host = LocalUserState.current.host
+    val host by LocalUserState.current.host.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val discussion = LocalKubusDiscussionActivity.current
     val settings by produceState<UserSettings?>(null, accountKey) {
@@ -114,11 +115,11 @@ internal fun KubusCommentSheet(
         failed = false
         scope.launch {
             val succeeded = if (edit == null) {
-                viewModel.postMemoComment(accountKey, parent, text.text, visibility, space) is ApiResponse.Success
+                viewModel.postMemoComment(accountKey, parent, text.text, visibility, space) is ApiResult.Success
             } else {
                 when {
-                    delete -> viewModel.deleteMemoComment(accountKey, parent, edit.remoteId) is ApiResponse.Success
-                    else -> viewModel.updateMemoComment(accountKey, parent, edit.remoteId, text.text) is ApiResponse.Success
+                    delete -> viewModel.deleteMemoComment(accountKey, parent, edit.remoteId) is ApiResult.Success
+                    else -> viewModel.updateMemoComment(accountKey, parent, edit.remoteId, text.text) is ApiResult.Success
                 }
             }
             posting = false

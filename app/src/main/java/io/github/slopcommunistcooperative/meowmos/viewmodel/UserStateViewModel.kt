@@ -1,22 +1,21 @@
 package io.github.slopcommunistcooperative.meowmos.viewmodel
 
-import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.skydoves.sandwich.ApiResponse
-import com.skydoves.sandwich.mapSuccess
-import com.skydoves.sandwich.suspendOnSuccess
+import io.github.slopcommunistcooperative.meowmos.data.api.safeApiCall
+import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
+import io.github.slopcommunistcooperative.meowmos.data.model.mapSuccess
+import io.github.slopcommunistcooperative.meowmos.data.model.suspendOnSuccess
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.api.MemosV0User
 import io.github.slopcommunistcooperative.meowmos.data.api.MemosV1User
 import io.github.slopcommunistcooperative.meowmos.data.constant.KubusException
@@ -26,10 +25,8 @@ import io.github.slopcommunistcooperative.meowmos.data.model.MemosAccount
 import io.github.slopcommunistcooperative.meowmos.data.model.User
 import io.github.slopcommunistcooperative.meowmos.data.model.UserData
 import io.github.slopcommunistcooperative.meowmos.data.service.AccountService
-import io.github.slopcommunistcooperative.meowmos.ext.string
 import io.github.slopcommunistcooperative.meowmos.ext.suspendOnNotLogin
-import okhttp3.OkHttpClient
-import java.time.Instant
+import kotlin.time.Clock
 import javax.inject.Inject
 
 @HiltViewModel
@@ -37,20 +34,19 @@ class UserStateViewModel @Inject constructor(
     private val accountService: AccountService
 ) : ViewModel() {
 
-    var currentUser: User? by mutableStateOf(null)
-        private set
+    private val _currentUser = MutableStateFlow<User?>(null)
+    val currentUser: StateFlow<User?> = _currentUser.asStateFlow()
 
-    var host: String by mutableStateOf("")
-        private set
-    val okHttpClient: OkHttpClient get() = accountService.httpClient
+    private val _host = MutableStateFlow("")
+    val host: StateFlow<String> = _host.asStateFlow()
     val accounts = accountService.accounts.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
     val currentAccount = accountService.currentAccount.stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     init {
         viewModelScope.launch {
             accountService.currentAccount.collectLatest {
-                currentUser = it?.toUser()
-                host = when(it) {
+                _currentUser.value = it?.toUser()
+                _host.value = when(it) {
                     is Account.MemosV0 -> it.info.host
                     is Account.MemosV1 -> it.info.host
                     else -> ""
@@ -59,11 +55,11 @@ class UserStateViewModel @Inject constructor(
         }
     }
 
-    suspend fun loadCurrentUser(): ApiResponse<User> = withContext(viewModelScope.coroutineContext) {
+    suspend fun loadCurrentUser(): ApiResult<User> = withContext(viewModelScope.coroutineContext) {
         accountService.getRepository().getCurrentUser().suspendOnSuccess {
-            currentUser = data
+            _currentUser.value = data
         }.suspendOnNotLogin {
-            currentUser = null
+            _currentUser.value = null
         }
     }
 
@@ -88,16 +84,16 @@ class UserStateViewModel @Inject constructor(
         accessToken: String,
         accountLabel: String = "",
         allowHigherV1Version: Boolean = false,
-    ): ApiResponse<Unit> = withContext(viewModelScope.coroutineContext) {
+    ): ApiResult<Unit> = withContext(viewModelScope.coroutineContext) {
         try {
             val compatibility = accountService.checkLoginCompatibility(host, allowHigherV1Version)
             val accountCase = when (compatibility) {
                 is AccountService.LoginCompatibility.Supported -> compatibility.accountCase
                 is AccountService.LoginCompatibility.Unsupported -> {
-                    return@withContext ApiResponse.exception(KubusException(compatibility.message))
+                    return@withContext ApiResult.exception(KubusException(compatibility.message))
                 }
                 is AccountService.LoginCompatibility.RequiresConfirmation -> {
-                    return@withContext ApiResponse.exception(KubusException(compatibility.message))
+                    return@withContext ApiResult.exception(KubusException(compatibility.message))
                 }
             }
             when (accountCase) {
@@ -106,7 +102,7 @@ class UserStateViewModel @Inject constructor(
                 else -> throw KubusException.invalidServer
             }
         } catch (e: Throwable) {
-            ApiResponse.exception(e)
+            ApiResult.exception(e)
         }
     }
 
@@ -114,17 +110,17 @@ class UserStateViewModel @Inject constructor(
         host: String,
         accessToken: String,
         accountLabel: String,
-    ): ApiResponse<Unit> = withContext(viewModelScope.coroutineContext) {
+    ): ApiResult<Unit> = withContext(viewModelScope.coroutineContext) {
         try {
-            val resp = accountService.createMemosV0Client(host, accessToken).second.me()
-            if (resp !is ApiResponse.Success) {
+            val resp = safeApiCall { accountService.createMemosV0Client(host, accessToken).second.me() }
+            if (resp !is ApiResult.Success) {
                 return@withContext resp.mapSuccess {}
             }
             accountService.addAccount(getAccount(host, accessToken, accountLabel, resp.data))
-            currentUser = resp.data.toUser()
-            ApiResponse.Success(Unit)
+            _currentUser.value = resp.data.toUser()
+            ApiResult.Success(Unit)
         } catch (e: Throwable) {
-            ApiResponse.exception(e)
+            ApiResult.exception(e)
         }
     }
 
@@ -132,26 +128,26 @@ class UserStateViewModel @Inject constructor(
         host: String,
         accessToken: String,
         accountLabel: String,
-    ): ApiResponse<Unit> = withContext(viewModelScope.coroutineContext) {
+    ): ApiResult<Unit> = withContext(viewModelScope.coroutineContext) {
         try {
-            val resp = accountService.createMemosV1Client(host, accessToken).second.getCurrentUser()
-            if (resp !is ApiResponse.Success) {
+            val resp = safeApiCall { accountService.createMemosV1Client(host, accessToken).second.getCurrentUser() }
+            if (resp !is ApiResult.Success) {
                 return@withContext resp.mapSuccess {}
             }
             val user = resp.data.user
             if (user == null) {
-                return@withContext ApiResponse.exception(KubusException.notLogin)
+                return@withContext ApiResult.exception(KubusException.notLogin)
             }
             accountService.addAccount(getAccount(host, accessToken, accountLabel, user))
             loadCurrentUser().mapSuccess {}
         } catch (e: Throwable) {
-            ApiResponse.exception(e)
+            ApiResult.exception(e)
         }
     }
 
     suspend fun logout(accountKey: String) = withContext(viewModelScope.coroutineContext) {
         if (currentAccount.first()?.accountKey() == accountKey) {
-            currentUser = null
+            _currentUser.value = null
         }
         accountService.removeAccount(accountKey)
     }
@@ -161,16 +157,16 @@ class UserStateViewModel @Inject constructor(
         loadCurrentUser()
     }
 
-    suspend fun addLocalAccount(): ApiResponse<Unit> = withContext(viewModelScope.coroutineContext) {
+    suspend fun addLocalAccount(): ApiResult<Unit> = withContext(viewModelScope.coroutineContext) {
         try {
             accountService.addAccount(
                 Account.Local(
-                    LocalAccount(startDateEpochSecond = Instant.now().epochSecond)
+                    LocalAccount(startDateEpochSecond = Clock.System.now().epochSeconds)
                 )
             )
             loadCurrentUser().mapSuccess {}
         } catch (e: Throwable) {
-            ApiResponse.exception(e)
+            ApiResult.exception(e)
         }
     }
 
@@ -194,7 +190,7 @@ class UserStateViewModel @Inject constructor(
             accessToken = accessToken,
             name = user.username,
             avatarUrl = user.avatarUrl ?: "",
-            startDateEpochSecond = user.createTime?.epochSecond ?: 0L,
+            startDateEpochSecond = user.createTime?.epochSeconds ?: 0L,
             accountLabel = accountLabel.trim(),
             remoteIdentifier = user.name,
             role = user.role.toUserRole().name,
@@ -207,6 +203,3 @@ sealed class LoginCompatibility {
     data class Unsupported(val message: String) : LoginCompatibility()
     data class RequiresConfirmation(val message: String) : LoginCompatibility()
 }
-
-val LocalUserState =
-    compositionLocalOf<UserStateViewModel> { error(R.string.user_state_not_found.string) }

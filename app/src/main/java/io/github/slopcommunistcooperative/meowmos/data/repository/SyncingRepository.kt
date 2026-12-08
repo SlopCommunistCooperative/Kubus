@@ -2,10 +2,8 @@ package io.github.slopcommunistcooperative.meowmos.data.repository
 
 import android.net.Uri
 import androidx.core.net.toUri
-import com.skydoves.sandwich.ApiResponse
-import com.skydoves.sandwich.StatusCode
-import com.skydoves.sandwich.getOrNull
-import com.skydoves.sandwich.retrofit.statusCode
+import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
+import io.github.slopcommunistcooperative.meowmos.data.model.getOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,7 +17,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.constant.KubusException
 import io.github.slopcommunistcooperative.meowmos.data.local.FileStorage
 import io.github.slopcommunistcooperative.meowmos.data.local.dao.MemoDao
@@ -35,17 +32,21 @@ import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocation
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocationChange
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoSpace
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
+import io.github.slopcommunistcooperative.meowmos.data.model.PlatformUri
 import io.github.slopcommunistcooperative.meowmos.data.model.Resource
 import io.github.slopcommunistcooperative.meowmos.data.model.SyncStatus
 import io.github.slopcommunistcooperative.meowmos.data.model.User
+import io.github.slopcommunistcooperative.meowmos.data.platform.AppStrings
+import io.github.slopcommunistcooperative.meowmos.data.platform.DefaultAppStrings
 import io.github.slopcommunistcooperative.meowmos.ext.getErrorMessage
-import io.github.slopcommunistcooperative.meowmos.ext.string
+import io.github.slopcommunistcooperative.meowmos.ext.toAndroidUri
 import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
-import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import java.io.File
-import java.time.Instant
-import java.util.UUID
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
+import kotlin.uuid.Uuid
 
 class SyncingRepository(
     private val memoDao: MemoDao,
@@ -54,6 +55,7 @@ class SyncingRepository(
     private val account: Account,
     deferredPushDelayMillis: Long = 2000,
     private val spaceMemoDao: SpaceMemoDao? = null,
+    private val strings: AppStrings = DefaultAppStrings,
     private val onUserSynced: suspend (User) -> Unit = {},
 ) : AbstractMemoRepository() {
     private data class UploadedResourcesResult(
@@ -86,12 +88,12 @@ class SyncingRepository(
         }
     }
 
-    override suspend fun listMemos(): ApiResponse<List<MemoEntity>> {
+    override suspend fun listMemos(): ApiResult<List<MemoEntity>> {
         return try {
             val memos = memoDao.getAllMemos(accountKey).map { withResources(it) }
-            ApiResponse.Success(memos)
+            ApiResult.Success(memos)
         } catch (e: Exception) {
-            ApiResponse.Failure.Exception(e)
+            ApiResult.Failure.Exception(e)
         }
     }
 
@@ -99,14 +101,14 @@ class SyncingRepository(
         return memoDao.getMemoById(identifier, accountKey)?.let { withResources(it) }
     }
 
-    override suspend fun listArchivedMemos(): ApiResponse<List<MemoEntity>> {
+    override suspend fun listArchivedMemos(): ApiResult<List<MemoEntity>> {
         return try {
             val memos = memoDao.getArchivedMemos(accountKey)
                 .filterNot { it.isDeleted }
                 .map { withResources(it) }
-            ApiResponse.Success(memos)
+            ApiResult.Success(memos)
         } catch (e: Exception) {
-            ApiResponse.Failure.Exception(e)
+            ApiResult.Failure.Exception(e)
         }
     }
 
@@ -118,11 +120,11 @@ class SyncingRepository(
         deferPush: Boolean,
         location: MemoLocation?,
         space: String?,
-    ): ApiResponse<MemoEntity> {
+    ): ApiResult<MemoEntity> {
         return try {
-            val now = Instant.now()
+            val now = Clock.System.now()
             val localMemo = MemoEntity(
-                identifier = UUID.randomUUID().toString(),
+                identifier = Uuid.random().toString(),
                 remoteId = null,
                 accountKey = accountKey,
                 content = content,
@@ -149,9 +151,9 @@ class SyncingRepository(
             } else {
                 enqueuePushMemo(localMemo.identifier)
             }
-            ApiResponse.Success(withResources(localMemo))
+            ApiResult.Success(withResources(localMemo))
         } catch (e: Exception) {
-            ApiResponse.Failure.Exception(e)
+            ApiResult.Failure.Exception(e)
         }
     }
 
@@ -165,14 +167,14 @@ class SyncingRepository(
         deferPush: Boolean,
         location: MemoLocationChange?,
         space: String?,
-    ): ApiResponse<MemoEntity> {
+    ): ApiResult<MemoEntity> {
         return try {
             var updatedMemo: MemoEntity
             // Compare-and-set so a push reconcile landing between the read and the write (it records
             // remoteId) is not overwritten with the stale copy, which would re-create the memo remotely.
             do {
                 val existingMemo = memoDao.getMemoById(identifier, accountKey)
-                    ?: return ApiResponse.Failure.Exception(Exception(R.string.memo_not_found.string))
+                    ?: return ApiResult.Failure.Exception(Exception(strings.memoNotFound))
 
                 updatedMemo = existingMemo.copy(
                     content = content ?: existingMemo.content,
@@ -207,9 +209,9 @@ class SyncingRepository(
             } else {
                 enqueuePushMemo(updatedMemo.identifier)
             }
-            ApiResponse.Success(withResources(updatedMemo))
+            ApiResult.Success(withResources(updatedMemo))
         } catch (e: Exception) {
-            ApiResponse.Failure.Exception(e)
+            ApiResult.Failure.Exception(e)
         }
     }
 
@@ -217,65 +219,65 @@ class SyncingRepository(
         deferredPushes.flush(identifier)
     }
 
-    override suspend fun deleteMemo(identifier: String): ApiResponse<Unit> {
+    override suspend fun deleteMemo(identifier: String): ApiResult<Unit> {
         return try {
             val memo = memoDao.getMemoById(identifier, accountKey)
-                ?: return ApiResponse.Failure.Exception(Exception(R.string.memo_not_found.string))
+                ?: return ApiResult.Failure.Exception(Exception(strings.memoNotFound))
             memoDao.insertMemo(
                 memo.copy(
                     isDeleted = true,
                     needsSync = true,
-                    lastModified = Instant.now()
+                    lastModified = Clock.System.now()
                 )
             )
             refreshUnsyncedCount()
             deferredPushes.cancel(identifier)
             enqueuePushMemo(identifier)
-            ApiResponse.Success(Unit)
+            ApiResult.Success(Unit)
         } catch (e: Exception) {
-            ApiResponse.Failure.Exception(e)
+            ApiResult.Failure.Exception(e)
         }
     }
 
-    override suspend fun archiveMemo(identifier: String): ApiResponse<Unit> {
+    override suspend fun archiveMemo(identifier: String): ApiResult<Unit> {
         return try {
             val memo = memoDao.getMemoById(identifier, accountKey)
-                ?: return ApiResponse.Failure.Exception(Exception(R.string.memo_not_found.string))
+                ?: return ApiResult.Failure.Exception(Exception(strings.memoNotFound))
             memoDao.insertMemo(
                 memo.copy(
                     archived = true,
                     needsSync = true,
-                    lastModified = Instant.now()
+                    lastModified = Clock.System.now()
                 )
             )
             refreshUnsyncedCount()
             enqueuePushMemo(identifier)
-            ApiResponse.Success(Unit)
+            ApiResult.Success(Unit)
         } catch (e: Exception) {
-            ApiResponse.Failure.Exception(e)
+            ApiResult.Failure.Exception(e)
         }
     }
 
-    override suspend fun restoreMemo(identifier: String): ApiResponse<Unit> {
+    override suspend fun restoreMemo(identifier: String): ApiResult<Unit> {
         return try {
             val memo = memoDao.getMemoById(identifier, accountKey)
-                ?: return ApiResponse.Failure.Exception(Exception(R.string.memo_not_found.string))
+                ?: return ApiResult.Failure.Exception(Exception(strings.memoNotFound))
             memoDao.insertMemo(
                 memo.copy(
                     archived = false,
                     needsSync = true,
-                    lastModified = Instant.now()
+                    lastModified = Clock.System.now()
                 )
             )
             refreshUnsyncedCount()
             enqueuePushMemo(identifier)
-            ApiResponse.Success(Unit)
+            ApiResult.Success(Unit)
         } catch (e: Exception) {
-            ApiResponse.Failure.Exception(e)
+            ApiResult.Failure.Exception(e)
         }
     }
 
-    override suspend fun listTags(): ApiResponse<List<String>> {
+    override suspend fun listTags(): ApiResult<List<String>> {
         return try {
             val tags = memoDao.getAllMemos(accountKey)
                 .asSequence()
@@ -283,42 +285,42 @@ class SyncingRepository(
                 .filter { it.isNotBlank() }
                 .toSet()
                 .sorted()
-            ApiResponse.Success(tags)
+            ApiResult.Success(tags)
         } catch (e: Exception) {
-            ApiResponse.Failure.Exception(e)
+            ApiResult.Failure.Exception(e)
         }
     }
 
-    override suspend fun listResources(): ApiResponse<List<ResourceEntity>> {
+    override suspend fun listResources(): ApiResult<List<ResourceEntity>> {
         return try {
             val resources = memoDao.getAllResources(accountKey)
-            ApiResponse.Success(resources)
+            ApiResult.Success(resources)
         } catch (e: Exception) {
-            ApiResponse.Failure.Exception(e)
+            ApiResult.Failure.Exception(e)
         }
     }
 
     override suspend fun createResource(
         filename: String,
-        type: MediaType?,
-        contentUri: Uri,
+        mimeType: String?,
+        contentUri: PlatformUri,
         memoIdentifier: String?
-    ): ApiResponse<ResourceEntity> {
+    ): ApiResult<ResourceEntity> {
         return try {
             val uri = fileStorage.saveFile(
                 accountKey = accountKey,
-                sourceUri = contentUri,
-                filename = UUID.randomUUID().toString() + "_" + filename
+                sourceUri = contentUri.toAndroidUri(),
+                filename = Uuid.random().toString() + "_" + filename
             )
             val resource = ResourceEntity(
-                identifier = UUID.randomUUID().toString(),
+                identifier = Uuid.random().toString(),
                 remoteId = null,
                 accountKey = accountKey,
-                date = Instant.now(),
+                date = Clock.System.now(),
                 filename = filename,
                 uri = uri.toString(),
                 localUri = uri.toString(),
-                mimeType = type?.toString(),
+                mimeType = mimeType,
                 memoId = memoIdentifier
             )
             memoDao.insertResource(resource)
@@ -327,7 +329,7 @@ class SyncingRepository(
                     memoDao.insertMemo(
                         memo.copy(
                             needsSync = true,
-                            lastModified = Instant.now()
+                            lastModified = Clock.System.now()
                         )
                     )
                 }
@@ -336,16 +338,16 @@ class SyncingRepository(
                 enqueuePushResource(resource.identifier)
             }
             refreshUnsyncedCount()
-            ApiResponse.Success(resource)
+            ApiResult.Success(resource)
         } catch (e: Exception) {
-            ApiResponse.Failure.Exception(e)
+            ApiResult.Failure.Exception(e)
         }
     }
 
-    override suspend fun deleteResource(identifier: String): ApiResponse<Unit> {
+    override suspend fun deleteResource(identifier: String): ApiResult<Unit> {
         return try {
             val resource = memoDao.getResourceById(identifier, accountKey)
-                ?: return ApiResponse.Failure.Exception(Exception(R.string.resource_not_found.string))
+                ?: return ApiResult.Failure.Exception(Exception(strings.resourceNotFound))
 
             val memoId = resource.memoId
             deleteLocalFile(resource)
@@ -356,7 +358,7 @@ class SyncingRepository(
                     memoDao.insertMemo(
                         memo.copy(
                             needsSync = true,
-                            lastModified = Instant.now()
+                            lastModified = Clock.System.now()
                         )
                     )
                 }
@@ -369,25 +371,25 @@ class SyncingRepository(
                 enqueuePushMemo(memoId)
             }
             refreshUnsyncedCount()
-            ApiResponse.Success(Unit)
+            ApiResult.Success(Unit)
         } catch (e: Exception) {
-            ApiResponse.Failure.Exception(e)
+            ApiResult.Failure.Exception(e)
         }
     }
 
-    override suspend fun cacheResourceFile(identifier: String, downloadedUri: Uri): ApiResponse<Unit> {
+    override suspend fun cacheResourceFile(identifier: String, downloadedUri: PlatformUri): ApiResult<Unit> {
         return try {
             val resource = memoDao.getResourceById(identifier, accountKey)
-                ?: return ApiResponse.Failure.Exception(Exception(R.string.resource_not_found.string))
+                ?: return ApiResult.Failure.Exception(Exception(strings.resourceNotFound))
             val existingLocal = existingLocalUri(resource)
             if (existingLocal != null) {
-                return ApiResponse.Success(Unit)
+                return ApiResult.Success(Unit)
             }
 
-            val sourcePath = downloadedUri.path ?: return ApiResponse.Failure.Exception(Exception(R.string.invalid_downloaded_file.string))
+            val sourcePath = downloadedUri.toAndroidUri().path ?: return ApiResult.Failure.Exception(Exception(strings.invalidDownloadedFile))
             val sourceFile = File(sourcePath)
             if (!sourceFile.exists()) {
-                return ApiResponse.Failure.Exception(Exception(R.string.downloaded_file_not_exist.string))
+                return ApiResult.Failure.Exception(Exception(strings.downloadedFileNotExist))
             }
 
             val canonical = fileStorage.saveFile(
@@ -414,23 +416,23 @@ class SyncingRepository(
                     localUri = canonical
                 )
             )
-            ApiResponse.Success(Unit)
+            ApiResult.Success(Unit)
         } catch (e: Exception) {
-            ApiResponse.Failure.Exception(e)
+            ApiResult.Failure.Exception(e)
         }
     }
 
-    override suspend fun getCurrentUser(): ApiResponse<User> {
-        return ApiResponse.Success(currentUser)
+    override suspend fun getCurrentUser(): ApiResult<User> {
+        return ApiResult.Success(currentUser)
     }
 
-    override suspend fun sync(): ApiResponse<Unit> {
+    override suspend fun sync(): ApiResult<Unit> {
         return operationMutex.withLock {
             setSyncing(true)
             pendingDetailedSyncError = null
             try {
                 val result = syncInternal()
-                if (result is ApiResponse.Success) {
+                if (result is ApiResult.Success) {
                     setSyncError(null)
                 } else {
                     setSyncError(result.getErrorMessage())
@@ -438,7 +440,7 @@ class SyncingRepository(
                 refreshUnsyncedCount()
                 result
             } catch (e: Throwable) {
-                val failure = ApiResponse.Failure.Exception(e)
+                val failure = ApiResult.Failure.Exception(e)
                 setSyncError(failure.getErrorMessage())
                 refreshUnsyncedCount()
                 failure
@@ -448,19 +450,19 @@ class SyncingRepository(
         }
     }
 
-    private suspend fun syncInternal(): ApiResponse<Unit> {
+    private suspend fun syncInternal(): ApiResult<Unit> {
         val currentUserSync = refreshCurrentUserFromRemoteStrict()
-        if (currentUserSync !is ApiResponse.Success) {
+        if (currentUserSync !is ApiResult.Success) {
             return currentUserSync
         }
 
         val remoteNormal = remoteRepository.listMemos()
-        if (remoteNormal !is ApiResponse.Success) {
+        if (remoteNormal !is ApiResult.Success) {
             return remoteNormal.mapFailureToUnit()
         }
 
         val remoteArchived = remoteRepository.listArchivedMemos()
-        if (remoteArchived !is ApiResponse.Success) {
+        if (remoteArchived !is ApiResult.Success) {
             return remoteArchived.mapFailureToUnit()
         }
 
@@ -503,7 +505,7 @@ class SyncingRepository(
                     applyRemoteMemo(remoteMemo, local.identifier, expectedLastModified = local.lastModified)
                 } else {
                     val deleted = remoteRepository.deleteMemo(remoteId)
-                    if (deleted is ApiResponse.Success) {
+                    if (deleted is ApiResult.Success) {
                         permanentlyDeleteMemo(local.identifier)
                     } else {
                         recordFailure()
@@ -577,39 +579,39 @@ class SyncingRepository(
         }
 
         return if (hadErrors) {
-            ApiResponse.Failure.Exception(
-                Exception(firstErrorMessage ?: R.string.sync_partial_failures.string)
+            ApiResult.Failure.Exception(
+                Exception(firstErrorMessage ?: strings.syncPartialFailures)
             )
         } else {
-            ApiResponse.Success(Unit)
+            ApiResult.Success(Unit)
         }
     }
 
-    private suspend fun refreshCurrentUserFromRemoteStrict(): ApiResponse<Unit> {
+    private suspend fun refreshCurrentUserFromRemoteStrict(): ApiResult<Unit> {
         val remoteUser = try {
             remoteRepository.getCurrentUser()
         } catch (e: Throwable) {
-            return ApiResponse.Failure.Exception(e)
+            return ApiResult.Failure.Exception(e)
         }
 
         return when (remoteUser) {
-            is ApiResponse.Success -> {
+            is ApiResult.Success -> {
                 currentUser = remoteUser.data
                 try {
                     onUserSynced(remoteUser.data)
-                    ApiResponse.Success(Unit)
+                    ApiResult.Success(Unit)
                 } catch (e: Throwable) {
-                    ApiResponse.Failure.Exception(e)
+                    ApiResult.Failure.Exception(e)
                 }
             }
-            is ApiResponse.Failure.Error -> {
-                if (remoteUser.statusCode == StatusCode.Forbidden || remoteUser.statusCode == StatusCode.Unauthorized) {
-                    ApiResponse.Failure.Exception(KubusException.accessTokenInvalid)
+            is ApiResult.Failure.Error -> {
+                if (remoteUser.statusCode == ApiResult.HTTP_FORBIDDEN || remoteUser.statusCode == ApiResult.HTTP_UNAUTHORIZED) {
+                    ApiResult.Failure.Exception(KubusException.accessTokenInvalid)
                 } else {
                     remoteUser.mapFailureToUnit()
                 }
             }
-            is ApiResponse.Failure.Exception -> remoteUser.mapFailureToUnit()
+            is ApiResult.Failure.Exception -> remoteUser.mapFailureToUnit()
         }
     }
 
@@ -620,7 +622,7 @@ class SyncingRepository(
         if (local.isDeleted) {
             return if (local.remoteId != null) {
                 val deleted = remoteRepository.deleteMemo(local.remoteId)
-                if (deleted is ApiResponse.Success) {
+                if (deleted is ApiResult.Success) {
                     permanentlyDeleteMemo(local.identifier)
                     true
                 } else {
@@ -634,7 +636,7 @@ class SyncingRepository(
 
         val uploadedResources = ensureUploadedResources(local)
         if (uploadedResources.failedUploads > 0) {
-            pendingDetailedSyncError = ATTACHMENT_UPLOAD_FAILED_MESSAGE
+            pendingDetailedSyncError = strings.attachmentUploadFailed
             return false
         }
         val remoteResourceIds = uploadedResources.remoteResourceIds
@@ -650,7 +652,7 @@ class SyncingRepository(
                 location = MemoLocationChange(local.location),
                 space = local.space,
             )
-            if (updated is ApiResponse.Success) {
+            if (updated is ApiResult.Success) {
                 reconcileServerCreatedMemo(
                     local,
                     updated.data.copy(archived = local.archived)
@@ -669,7 +671,7 @@ class SyncingRepository(
                 location = local.location,
                 space = local.space?.ifEmpty { null },
             )
-            if (created !is ApiResponse.Success) {
+            if (created !is ApiResult.Success) {
                 return false
             }
 
@@ -687,7 +689,7 @@ class SyncingRepository(
                     archived = local.archived,
                     location = MemoLocationChange(local.location)
                 )
-                if (updated !is ApiResponse.Success) {
+                if (updated !is ApiResult.Success) {
                     // Keep the server linkage and needsSync: the next push is an update and retries
                     reconcileServerCreatedMemo(local, remoteMemo, keepLocal = true)
                     return false
@@ -702,19 +704,19 @@ class SyncingRepository(
 
     private suspend fun duplicateConflict(local: MemoEntity, remoteMemo: Memo): Boolean {
         val duplicateLocal = local.copy(
-            identifier = UUID.randomUUID().toString(),
+            identifier = Uuid.random().toString(),
             remoteId = null,
             needsSync = true,
             isDeleted = false,
             lastSyncedAt = null,
-            lastModified = Instant.now()
+            lastModified = Clock.System.now()
         )
 
         memoDao.insertMemo(duplicateLocal)
         memoDao.getMemoResources(local.identifier, accountKey).forEach { resource ->
             memoDao.insertResource(
                 resource.copy(
-                    identifier = UUID.randomUUID().toString(),
+                    identifier = Uuid.random().toString(),
                     memoId = duplicateLocal.identifier
                 )
             )
@@ -823,7 +825,7 @@ class SyncingRepository(
         val current = memoDao.getMemoByRemoteId(remoteId, accountKey)
             ?: preferredLocalIdentifier?.let { memoDao.getMemoById(it, accountKey) }
 
-        val localIdentifier = current?.identifier ?: UUID.randomUUID().toString()
+        val localIdentifier = current?.identifier ?: Uuid.random().toString()
         val remoteUpdatedAt = remoteMemo.updatedAt ?: remoteMemo.date
 
         val remoteEntity = MemoEntity(
@@ -865,7 +867,7 @@ class SyncingRepository(
         remoteMemo.resources.forEach { resource ->
             val remoteResourceId = remoteResourceId(resource)
             val existing = currentResources.firstOrNull { it.remoteId == remoteResourceId }
-            val localResourceIdentifier = existing?.identifier ?: UUID.randomUUID().toString()
+            val localResourceIdentifier = existing?.identifier ?: Uuid.random().toString()
             val preferredLocalUri = when {
                 existing?.localUri != null && File(existing.localUri.toUri().path ?: "").exists() -> existing.localUri
                 existing != null && existing.uri.toUri().scheme == "file" && File(existing.uri.toUri().path ?: "").exists() -> existing.uri
@@ -951,27 +953,27 @@ class SyncingRepository(
         val local = memoDao.getResourceById(identifier, accountKey) ?: return true
         val ensured = ensureUploadedResource(local, memoRemoteId = null)
             ?: run {
-                pendingDetailedSyncError = ATTACHMENT_UPLOAD_FAILED_MESSAGE
+                pendingDetailedSyncError = strings.attachmentUploadFailed
                 return false
             }
         return ensured.remoteId != null
     }
 
     private fun enqueuePushMemo(identifier: String, forceCreate: Boolean = false) {
-        enqueueOperation(R.string.sync_memo_failed.string) {
+        enqueueOperation(strings.syncMemoFailed) {
             pushLocalMemo(identifier, forceCreate)
         }
     }
 
     private fun enqueuePushResource(identifier: String) {
-        enqueueOperation(R.string.sync_resource_failed.string) {
+        enqueueOperation(strings.syncResourceFailed) {
             pushLocalResource(identifier)
         }
     }
 
     private fun enqueueDeleteRemoteResource(remoteId: String) {
-        enqueueOperation(R.string.sync_delete_resource_failed.string) {
-            remoteRepository.deleteResource(remoteId) is ApiResponse.Success
+        enqueueOperation(strings.syncDeleteResourceFailed) {
+            remoteRepository.deleteResource(remoteId) is ApiResult.Success
         }
     }
 
@@ -1002,9 +1004,9 @@ class SyncingRepository(
     // Strictly after the stored value, so a compare-and-set on lastModified sees every local write
     // even when two land in the same millisecond (the column keeps millisecond precision).
     private fun nextLastModified(existing: MemoEntity): Instant {
-        val now = Instant.now()
-        val minimum = existing.lastModified.plusMillis(1)
-        return if (now.isBefore(minimum)) minimum else now
+        val now = Clock.System.now()
+        val minimum = existing.lastModified + 1.milliseconds
+        return if (now < minimum) minimum else now
     }
 
     private suspend fun refreshUnsyncedCount() {
@@ -1065,11 +1067,10 @@ class SyncingRepository(
             ?: throw IllegalStateException("RemoteRepository must return resources with non-empty remoteId")
     }
 
-    private fun <T> ApiResponse<T>.mapFailureToUnit(): ApiResponse<Unit> {
+    private fun <T> ApiResult<T>.mapFailureToUnit(): ApiResult<Unit> {
         return when (this) {
-            is ApiResponse.Success -> ApiResponse.Success(Unit)
-            is ApiResponse.Failure.Error -> ApiResponse.Failure.Error(this.payload)
-            is ApiResponse.Failure.Exception -> ApiResponse.Failure.Exception(this.throwable)
+            is ApiResult.Success -> ApiResult.Success(Unit)
+            is ApiResult.Failure -> this
         }
     }
 
@@ -1090,11 +1091,11 @@ class SyncingRepository(
         location: MemoLocationChange? = null,
         space: String? = null,
         resources: List<Resource>? = null,
-    ): ApiResponse<SpaceMemoEntity> {
-        val dao = spaceMemoDao ?: return ApiResponse.Failure.Exception(IllegalStateException("Space cache unavailable"))
+    ): ApiResult<SpaceMemoEntity> {
+        val dao = spaceMemoDao ?: return ApiResult.Failure.Exception(IllegalStateException("Space cache unavailable"))
         return try {
             val existing = dao.getByRemoteId(accountKey, remoteId)
-                ?: return ApiResponse.Failure.Exception(IllegalStateException("Space memo not found: $remoteId"))
+                ?: return ApiResult.Failure.Exception(IllegalStateException("Space memo not found: $remoteId"))
             val nextContent = content ?: existing.content
             val nextBase = existing.baseContent ?: if (nextContent != existing.content) existing.content else null
             val updated = existing.copy(
@@ -1114,9 +1115,9 @@ class SyncingRepository(
             dao.upsert(updated)
             refreshUnsyncedCount()
             enqueuePushSpaceMemo(remoteId)
-            ApiResponse.Success(updated)
+            ApiResult.Success(updated)
         } catch (e: Exception) {
-            ApiResponse.Failure.Exception(e)
+            ApiResult.Failure.Exception(e)
         }
     }
 
@@ -1125,11 +1126,11 @@ class SyncingRepository(
         resolvedContent: String,
         visibility: MemoVisibility? = null,
         pinned: Boolean? = null,
-    ): ApiResponse<SpaceMemoEntity> {
-        val dao = spaceMemoDao ?: return ApiResponse.Failure.Exception(IllegalStateException("Space cache unavailable"))
+    ): ApiResult<SpaceMemoEntity> {
+        val dao = spaceMemoDao ?: return ApiResult.Failure.Exception(IllegalStateException("Space cache unavailable"))
         return try {
             val existing = dao.getByRemoteId(accountKey, remoteId)
-                ?: return ApiResponse.Failure.Exception(IllegalStateException("Space memo not found: $remoteId"))
+                ?: return ApiResult.Failure.Exception(IllegalStateException("Space memo not found: $remoteId"))
             val updated = existing.copy(
                 content = resolvedContent,
                 visibility = visibility ?: existing.visibility,
@@ -1148,17 +1149,17 @@ class SyncingRepository(
             dao.upsert(updated)
             refreshUnsyncedCount()
             enqueuePushSpaceMemo(remoteId)
-            ApiResponse.Success(updated)
+            ApiResult.Success(updated)
         } catch (e: Exception) {
-            ApiResponse.Failure.Exception(e)
+            ApiResult.Failure.Exception(e)
         }
     }
 
-    suspend fun deleteSpaceMemo(remoteId: String): ApiResponse<Unit> {
-        val dao = spaceMemoDao ?: return ApiResponse.Failure.Exception(IllegalStateException("Space cache unavailable"))
+    suspend fun deleteSpaceMemo(remoteId: String): ApiResult<Unit> {
+        val dao = spaceMemoDao ?: return ApiResult.Failure.Exception(IllegalStateException("Space cache unavailable"))
         return try {
             val existing = dao.getByRemoteId(accountKey, remoteId)
-                ?: return ApiResponse.Success(Unit)
+                ?: return ApiResult.Success(Unit)
             val updated = existing.copy(
                 isDeleted = true,
                 needsSync = true,
@@ -1173,19 +1174,19 @@ class SyncingRepository(
             dao.upsert(updated)
             refreshUnsyncedCount()
             enqueuePushSpaceMemo(remoteId)
-            ApiResponse.Success(Unit)
+            ApiResult.Success(Unit)
         } catch (e: Exception) {
-            ApiResponse.Failure.Exception(e)
+            ApiResult.Failure.Exception(e)
         }
     }
 
-    suspend fun syncSpace(space: MemoSpace): ApiResponse<Unit> {
-        val dao = spaceMemoDao ?: return ApiResponse.Success(Unit)
+    suspend fun syncSpace(space: MemoSpace): ApiResult<Unit> {
+        val dao = spaceMemoDao ?: return ApiResult.Success(Unit)
         val v1Repo = remoteRepository as? MemosV1Repository
-            ?: return ApiResponse.Failure.Exception(KubusException.notLogin)
+            ?: return ApiResult.Failure.Exception(KubusException.notLogin)
         return operationMutex.withLock {
             val response = v1Repo.listSpaceMemos(space)
-            if (response !is ApiResponse.Success) {
+            if (response !is ApiResult.Success) {
                 return@withLock response.mapFailureToUnit()
             }
 
@@ -1220,38 +1221,38 @@ class SyncingRepository(
                     continue
                 }
                 when (val probed = remoteRepository.getMemo(remoteId)) {
-                    is ApiResponse.Success -> {
+                    is ApiResult.Success -> {
                         if (probed.data.archived || probed.data.space != space.name) {
                             if (!reconcileSpaceMemo(dao, local, probed.data, probed.data.space ?: space.name)) {
                                 hadErrors = true
                             }
                         }
                     }
-                    is ApiResponse.Failure.Error -> {
-                        if (probed.statusCode == StatusCode.NotFound) {
+                    is ApiResult.Failure.Error -> {
+                        if (probed.statusCode == ApiResult.HTTP_NOT_FOUND) {
                             preserveSpaceEditAsPrivateCopy(local)
                             dao.delete(accountKey, remoteId)
-                        } else if (probed.statusCode == StatusCode.Forbidden) {
+                        } else if (probed.statusCode == ApiResult.HTTP_FORBIDDEN) {
                             handleSpaceForbidden(dao, local)
                         } else {
                             hadErrors = true
                         }
                     }
-                    is ApiResponse.Failure.Exception -> hadErrors = true
+                    is ApiResult.Failure.Exception -> hadErrors = true
                 }
             }
 
             refreshUnsyncedCount()
             if (hadErrors) {
-                ApiResponse.Failure.Exception(Exception(R.string.sync_partial_failures.string))
+                ApiResult.Failure.Exception(Exception(strings.syncPartialFailures))
             } else {
-                ApiResponse.Success(Unit)
+                ApiResult.Success(Unit)
             }
         }
     }
 
     private fun enqueuePushSpaceMemo(remoteId: String) {
-        enqueueOperation(R.string.sync_memo_failed.string) {
+        enqueueOperation(strings.syncMemoFailed) {
             pushSpaceMemo(remoteId)
         }
     }
@@ -1276,26 +1277,26 @@ class SyncingRepository(
         // Probe latest server revision before overwriting another user's memo so concurrent edits are never clobbered.
         val probed = remoteRepository.getMemo(remoteId)
         return when (probed) {
-            is ApiResponse.Success -> {
+            is ApiResult.Success -> {
                 reconcileSpaceMemo(dao, local, probed.data, local.space)
             }
-            is ApiResponse.Failure.Error -> {
+            is ApiResult.Failure.Error -> {
                 when (probed.statusCode) {
-                    StatusCode.NotFound -> {
+                    ApiResult.HTTP_NOT_FOUND -> {
                         if (!local.isDeleted) {
                             preserveSpaceEditAsPrivateCopy(local)
                         }
                         dao.delete(accountKey, remoteId)
                         true
                     }
-                    StatusCode.Forbidden -> {
+                    ApiResult.HTTP_FORBIDDEN -> {
                         handleSpaceForbidden(dao, local)
                         false
                     }
                     else -> false
                 }
             }
-            is ApiResponse.Failure.Exception -> {
+            is ApiResult.Failure.Exception -> {
                 if (probed.throwable is UnsupportedOperationException) {
                     pushSpaceMemoDirect(dao, local, local.content)
                 } else {
@@ -1355,22 +1356,22 @@ class SyncingRepository(
                 return true
             }
             return when (val deleted = remoteRepository.deleteMemo(remoteId)) {
-                is ApiResponse.Success -> {
+                is ApiResult.Success -> {
                     dao.delete(accountKey, remoteId)
                     true
                 }
-                is ApiResponse.Failure.Error -> {
-                    if (deleted.statusCode == StatusCode.NotFound) {
+                is ApiResult.Failure.Error -> {
+                    if (deleted.statusCode == ApiResult.HTTP_NOT_FOUND) {
                         dao.delete(accountKey, remoteId)
                         true
-                    } else if (deleted.statusCode == StatusCode.Forbidden) {
+                    } else if (deleted.statusCode == ApiResult.HTTP_FORBIDDEN) {
                         handleSpaceForbidden(dao, local)
                         false
                     } else {
                         false
                     }
                 }
-                is ApiResponse.Failure.Exception -> false
+                is ApiResult.Failure.Exception -> false
             }
         }
 
@@ -1429,7 +1430,7 @@ class SyncingRepository(
             space = local.space,
         )
         return when (updated) {
-            is ApiResponse.Success -> {
+            is ApiResult.Success -> {
                 val synced = spaceEntityFromRemote(
                     remote = updated.data.copy(
                         archived = local.archived,
@@ -1455,13 +1456,13 @@ class SyncingRepository(
                 }
                 true
             }
-            is ApiResponse.Failure.Error -> {
-                if (updated.statusCode == StatusCode.Forbidden) {
+            is ApiResult.Failure.Error -> {
+                if (updated.statusCode == ApiResult.HTTP_FORBIDDEN) {
                     handleSpaceForbidden(dao, local)
                 }
                 false
             }
-            is ApiResponse.Failure.Exception -> false
+            is ApiResult.Failure.Exception -> false
         }
     }
 
@@ -1470,7 +1471,7 @@ class SyncingRepository(
         if (!local.isDeleted && local.content != (local.baseContent ?: "")) {
             preserveSpaceEditAsPrivateCopy(local)
         }
-        val remote = (remoteRepository.getMemo(local.remoteId) as? ApiResponse.Success)?.data
+        val remote = (remoteRepository.getMemo(local.remoteId) as? ApiResult.Success)?.data
         if (remote != null) {
             dao.upsert(spaceEntityFromRemote(remote, local.space))
         } else if (local.baseContent != null) {
@@ -1494,9 +1495,9 @@ class SyncingRepository(
     }
 
     private suspend fun preserveSpaceEditAsPrivateCopy(local: SpaceMemoEntity) {
-        val now = Instant.now()
+        val now = Clock.System.now()
         val copy = MemoEntity(
-            identifier = UUID.randomUUID().toString(),
+            identifier = Uuid.random().toString(),
             remoteId = null,
             accountKey = accountKey,
             content = local.content,
@@ -1517,7 +1518,7 @@ class SyncingRepository(
     private fun spaceEntityFromRemote(
         remote: Memo,
         spaceName: String,
-        lastModified: Instant = Instant.now(),
+        lastModified: Instant = Clock.System.now(),
     ): SpaceMemoEntity {
         val syncedAt = remote.updatedAt ?: remote.date
         return SpaceMemoEntity(
@@ -1564,9 +1565,9 @@ class SyncingRepository(
     }
 
     private fun nextSpaceLastModified(existing: SpaceMemoEntity): Instant {
-        val now = Instant.now()
-        val minimum = existing.lastModified.plusMillis(1)
-        return if (now.isBefore(minimum)) minimum else now
+        val now = Clock.System.now()
+        val minimum = existing.lastModified + 1.milliseconds
+        return if (now < minimum) minimum else now
     }
 
     override fun close() {
@@ -1575,8 +1576,6 @@ class SyncingRepository(
 
     companion object {
         private const val MAX_RECONCILE_ATTEMPTS = 5
-        private val ATTACHMENT_UPLOAD_FAILED_MESSAGE: String
-            get() = R.string.attachment_upload_failed.string
     }
 
 }

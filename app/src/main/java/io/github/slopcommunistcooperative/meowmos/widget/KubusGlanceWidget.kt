@@ -49,7 +49,7 @@ import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import com.skydoves.sandwich.suspendOnSuccess
+import io.github.slopcommunistcooperative.meowmos.data.model.suspendOnSuccess
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -64,7 +64,7 @@ import io.github.slopcommunistcooperative.meowmos.ext.settingsDataStore
 import io.github.slopcommunistcooperative.meowmos.util.AppLanguage
 import io.github.slopcommunistcooperative.meowmos.util.hasCustomTag
 import timber.log.Timber
-import java.time.Instant
+import kotlin.time.Clock
 
 class KubusGlanceWidget : GlanceAppWidget() {
 
@@ -294,8 +294,8 @@ class KubusGlanceWidget : GlanceAppWidget() {
                     // Date
                     Text(
                         text = DateUtils.getRelativeTimeSpanString(
-                            memo.date.toEpochMilli(),
-                            Instant.now().toEpochMilli(),
+                            memo.date.toEpochMilliseconds(),
+                            Clock.System.now().toEpochMilliseconds(),
                             DateUtils.MINUTE_IN_MILLIS
                         ).toString(),
                         style = TextStyle(

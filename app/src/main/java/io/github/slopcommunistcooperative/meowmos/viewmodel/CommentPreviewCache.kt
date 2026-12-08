@@ -1,30 +1,31 @@
 package io.github.slopcommunistcooperative.meowmos.viewmodel
 
 import androidx.collection.LruCache
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
-import com.skydoves.sandwich.ApiResponse
+import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
 import io.github.slopcommunistcooperative.meowmos.data.model.Memo
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 internal const val COMMENT_PREVIEW_SIZE = 3
 
 internal class CommentPreviewCache(
-    private val read: suspend (accountKey: String, parent: String) -> ApiResponse<Pair<List<Memo>, String?>>,
+    private val read: suspend (accountKey: String, parent: String) -> ApiResult<Pair<List<Memo>, String?>>,
 ) {
     private val pages = LruCache<Pair<String, String>, Pair<List<Memo>, String?>>(64)
     private var writeEpoch = 0
-    var generation by mutableIntStateOf(0)
-        private set
+    private val _generation = MutableStateFlow(0)
+    val generation: StateFlow<Int> = _generation.asStateFlow()
 
     fun peek(accountKey: String, parent: String): List<Memo> = pages[accountKey to parent]?.first.orEmpty()
 
-    suspend fun load(accountKey: String, parent: String): ApiResponse<Pair<List<Memo>, String?>> {
+    suspend fun load(accountKey: String, parent: String): ApiResult<Pair<List<Memo>, String?>> {
         val key = accountKey to parent
-        pages[key]?.let { return ApiResponse.Success(it) }
+        pages[key]?.let { return ApiResult.Success(it) }
         val epoch = writeEpoch
         val response = read(accountKey, parent)
-        if (response is ApiResponse.Success && epoch == writeEpoch) {
+        if (response is ApiResult.Success && epoch == writeEpoch) {
             pages.put(key, response.data)
         }
         return response
@@ -38,6 +39,6 @@ internal class CommentPreviewCache(
     fun clear() {
         writeEpoch++
         pages.evictAll()
-        generation++
+        _generation.update { it + 1 }
     }
 }

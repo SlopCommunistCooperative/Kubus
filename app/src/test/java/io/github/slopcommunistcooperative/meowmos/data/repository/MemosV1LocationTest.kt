@@ -1,6 +1,7 @@
 package io.github.slopcommunistcooperative.meowmos.data.repository
 
-import com.skydoves.sandwich.ApiResponse
+import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
+import retrofit2.Response
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -27,14 +28,14 @@ class MemosV1LocationTest {
         when (method.name) {
             "createMemo" -> {
                 createRequest = args[0] as MemosV1CreateMemoRequest
-                ApiResponse.Success(MemosV1Memo(name = "memos/a", location = createRequest?.location))
+                Response.success(MemosV1Memo(name = "memos/a", location = createRequest?.location))
             }
             "updateMemo" -> {
                 updateRequest = args[1] as UpdateMemoRequest
                 updateMask = args[2] as String?
-                ApiResponse.Success(MemosV1Memo(name = "memos/a", location = updateRequest?.location))
+                Response.success(MemosV1Memo(name = "memos/a", location = updateRequest?.location))
             }
-            "listMemos" -> ApiResponse.Success(ListMemosResponse(listOf(MemosV1Memo(name = "memos/a", location = location)), null))
+            "listMemos" -> Response.success(ListMemosResponse(listOf(MemosV1Memo(name = "memos/a", location = location)), null))
             else -> error("Unexpected call: ${method.name}")
         }
     } as MemosV1Api
@@ -43,8 +44,8 @@ class MemosV1LocationTest {
     @Test fun createAndPullPreserveLocation() = runTest {
         val created = repository.createMemo("note", MemoVisibility.PRIVATE, emptyList(), location = location)
         assertEquals(location, createRequest?.location)
-        assertEquals(location, (created as ApiResponse.Success).data.location)
-        assertEquals(location, (repository.listMemos() as ApiResponse.Success).data.single().location)
+        assertEquals(location, (created as ApiResult.Success).data.location)
+        assertEquals(location, (repository.listMemos() as ApiResult.Success).data.single().location)
     }
 
     @Test fun removingLocationUsesAnExplicitMaskDespiteOmittedNulls() = runTest {

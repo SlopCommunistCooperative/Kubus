@@ -1,54 +1,48 @@
 package io.github.slopcommunistcooperative.meowmos.viewmodel
 
-import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.skydoves.sandwich.suspendOnSuccess
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
+import io.github.slopcommunistcooperative.meowmos.data.model.suspendOnSuccess
+import io.github.slopcommunistcooperative.meowmos.data.service.MemoService
+import io.github.slopcommunistcooperative.meowmos.ext.suspendOnErrorMessage
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
-import io.github.slopcommunistcooperative.meowmos.data.service.MemoService
-import io.github.slopcommunistcooperative.meowmos.ext.string
-import io.github.slopcommunistcooperative.meowmos.ext.suspendOnErrorMessage
 import javax.inject.Inject
 
 @HiltViewModel
 class ArchivedMemoListViewModel @Inject constructor(
     private val memoService: MemoService
 ) : ViewModel() {
-    var memos = mutableStateListOf<MemoEntity>()
-        private set
+    private val _memos = MutableStateFlow<List<MemoEntity>>(emptyList())
+    val memos: StateFlow<List<MemoEntity>> = _memos.asStateFlow()
 
-    var errorMessage: String? by mutableStateOf(null)
-        private set
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
     fun loadMemos() = viewModelScope.launch {
         memoService.getRepository().listArchivedMemos().suspendOnSuccess {
-            memos.clear()
-            memos.addAll(data)
-            errorMessage = null
+            _memos.value = data
+            _errorMessage.value = null
         }.suspendOnErrorMessage {
-            errorMessage = it
+            _errorMessage.value = it
         }
     }
 
     suspend fun restoreMemo(identifier: String) = withContext(viewModelScope.coroutineContext) {
         memoService.getRepository().restoreMemo(identifier).suspendOnSuccess {
-            memos.removeIf { it.identifier == identifier }
+            _memos.update { list -> list.filterNot { it.identifier == identifier } }
         }
     }
 
     suspend fun deleteMemo(identifier: String) = withContext(viewModelScope.coroutineContext) {
         memoService.getRepository().deleteMemo(identifier).suspendOnSuccess {
-            memos.removeIf { it.identifier == identifier }
+            _memos.update { list -> list.filterNot { it.identifier == identifier } }
         }
     }
 }
-
-val LocalArchivedMemos =
-    compositionLocalOf<ArchivedMemoListViewModel> { error(io.github.slopcommunistcooperative.meowmos.R.string.archived_memo_list_view_model_not_found.string) }

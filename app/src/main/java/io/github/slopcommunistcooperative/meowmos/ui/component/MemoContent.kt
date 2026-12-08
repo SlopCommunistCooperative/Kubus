@@ -17,6 +17,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
@@ -39,7 +40,8 @@ import io.github.slopcommunistcooperative.meowmos.ui.theme.rememberPressedShape
 import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
 import io.github.slopcommunistcooperative.meowmos.util.extractPreviewContent
 import io.github.slopcommunistcooperative.meowmos.util.parseMarkdown
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
 import java.net.URLEncoder
 import kotlin.math.ceil
 import java.util.Locale
@@ -100,7 +102,7 @@ fun MemoContent(
     val body = prepared?.body ?: split?.second ?: text
     val bodyOffset = prepared?.bodyOffset ?: text.length - body.length
     val title = prepared?.title ?: if (split?.first.isNullOrEmpty()) "" else text.substring(0, bodyOffset - 2)
-    val imageBaseUrl = LocalUserState.current.host
+    val imageBaseUrl by LocalUserState.current.host.collectAsStateWithLifecycle()
     Column(
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = if (detail) 16.dp else 8.dp),
         verticalArrangement = Arrangement.spacedBy(if (detail) 12.dp else 8.dp),

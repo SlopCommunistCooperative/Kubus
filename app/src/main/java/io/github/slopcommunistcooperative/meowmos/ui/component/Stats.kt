@@ -8,28 +8,35 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.ext.string
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
-import java.time.LocalDate
-import java.time.OffsetDateTime
-import java.time.temporal.ChronoUnit
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalMemos
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 
 @Composable
 fun Stats() {
     val memosViewModel = LocalMemos.current
     val userStateViewModel = LocalUserState.current
-    val days = remember(userStateViewModel.currentUser, LocalDate.now()) {
-        userStateViewModel.currentUser?.let { currentUser ->
-            ChronoUnit.DAYS.between(
-                currentUser.startDate.atZone(OffsetDateTime.now().offset).toLocalDate(),
-                LocalDate.now(),
-            ).coerceAtLeast(0)
+    val memos by memosViewModel.memos.collectAsStateWithLifecycle()
+    val tags by memosViewModel.tags.collectAsStateWithLifecycle()
+    val currentUser by userStateViewModel.currentUser.collectAsStateWithLifecycle()
+    val timeZone = TimeZone.currentSystemDefault()
+    val today = Clock.System.now().toLocalDateTime(timeZone).date
+    val days = remember(currentUser, today) {
+        currentUser?.let { user ->
+            user.startDate.toLocalDateTime(timeZone).date
+                .daysUntil(today)
+                .coerceAtLeast(0)
         } ?: 0
     }
 
@@ -41,12 +48,12 @@ fun Stats() {
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
         StatColumn(
-            value = memosViewModel.memos.count().toString(),
+            value = memos.count().toString(),
             label = R.string.memo.string,
             modifier = Modifier.weight(1f),
         )
         StatColumn(
-            value = memosViewModel.tags.count().toString(),
+            value = tags.count().toString(),
             label = R.string.tag.string,
             modifier = Modifier.weight(1f),
         )

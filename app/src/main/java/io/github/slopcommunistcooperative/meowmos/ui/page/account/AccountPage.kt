@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavHostController
-import com.skydoves.sandwich.onSuccess
+import io.github.slopcommunistcooperative.meowmos.data.model.onSuccess
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import io.github.slopcommunistcooperative.meowmos.R
@@ -47,9 +47,11 @@ import io.github.slopcommunistcooperative.meowmos.data.model.displayTitle
 import io.github.slopcommunistcooperative.meowmos.ext.popBackStackIfLifecycleIsResumed
 import io.github.slopcommunistcooperative.meowmos.ext.string
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
+import io.github.slopcommunistcooperative.meowmos.ext.toPlatformUri
+import io.github.slopcommunistcooperative.meowmos.ui.util.currentAccountHttpClient
 import io.github.slopcommunistcooperative.meowmos.viewmodel.AccountViewModel
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalMemos
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -80,11 +82,18 @@ fun AccountPage(
         if (uri == null) {
             return@rememberLauncherForActivityResult
         }
-        viewModel.exportLocalAccount(uri)
+        viewModel.exportLocalAccount(uri.toPlatformUri())
     }
     val importLauncher = rememberLauncherForActivityResult(OpenDocument()) { uri ->
-        if (uri != null) viewModel.prepareLocalImport(uri)
+        if (uri != null) viewModel.prepareLocalImport(uri.toPlatformUri())
     }
+
+    val instanceProfile by viewModel.instanceProfile.collectAsStateWithLifecycle()
+    val backupBusy by viewModel.backupBusy.collectAsStateWithLifecycle()
+    val importPreview by viewModel.importPreview.collectAsStateWithLifecycle()
+    val importResult by viewModel.importResult.collectAsStateWithLifecycle()
+    val backupError by viewModel.backupError.collectAsStateWithLifecycle()
+    val exportSucceeded by viewModel.exportSucceeded.collectAsStateWithLifecycle()
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
@@ -117,7 +126,7 @@ fun AccountPage(
                 showSwitchAccountButton = showSwitchAccountButton,
                 transferTargets = transferTargets,
                 transferInProgress = transferInProgress,
-                backupInProgress = viewModel.backupBusy,
+                backupInProgress = backupBusy,
                 onSwitchAccount = {
                     coroutineScope.launch {
                         userStateViewModel.switchAccount(selectedAccountKey)
@@ -164,8 +173,8 @@ fun AccountPage(
             MemosAccountPage(
                 innerPadding = innerPadding,
                 account = memosAccount,
-                profile = viewModel.instanceProfile,
-                okHttpClient = userStateViewModel.okHttpClient,
+                profile = instanceProfile,
+                okHttpClient = currentAccountHttpClient(),
                 showSwitchAccountButton = showSwitchAccountButton,
                 onSwitchAccount = {
                     coroutineScope.launch {
@@ -200,20 +209,20 @@ fun AccountPage(
         viewModel.loadInstanceProfile()
     }
 
-    LaunchedEffect(viewModel.exportSucceeded) {
-        if (viewModel.exportSucceeded) {
+    LaunchedEffect(exportSucceeded) {
+        if (exportSucceeded) {
             Toast.makeText(navController.context, R.string.local_export_success.string, Toast.LENGTH_SHORT).show()
             viewModel.clearBackupMessage()
         }
     }
 
-    LaunchedEffect(viewModel.importResult) {
-        if (viewModel.importResult != null && currentAccount is Account.Local) {
+    LaunchedEffect(importResult) {
+        if (importResult != null && currentAccount is Account.Local) {
             memosViewModel.refreshLocalSnapshot()
         }
     }
 
-    viewModel.importPreview?.let { preview ->
+    importPreview?.let { preview ->
         AlertDialog(
             onDismissRequest = viewModel::dismissImportPreview,
             title = { Text(R.string.import_local_account.string) },
@@ -245,7 +254,7 @@ fun AccountPage(
         )
     }
 
-    viewModel.importResult?.let { result ->
+    importResult?.let { result ->
         AlertDialog(
             onDismissRequest = viewModel::clearBackupMessage,
             title = { Text(R.string.local_import_complete.string) },
@@ -255,7 +264,7 @@ fun AccountPage(
         )
     }
 
-    viewModel.backupError?.let { message ->
+    backupError?.let { message ->
         AlertDialog(
             onDismissRequest = viewModel::clearBackupMessage,
             title = { Text(R.string.local_backup_failed.string) },

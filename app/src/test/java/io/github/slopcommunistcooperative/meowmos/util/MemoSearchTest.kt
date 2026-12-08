@@ -5,11 +5,11 @@ import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.Instant
+import kotlin.time.Instant
 
 class MemoSearchTest {
     private fun memo(id: String, content: String, archived: Boolean = true, deleted: Boolean = false) =
-        MemoEntity(identifier = id, accountKey = "a", content = content, date = Instant.EPOCH,
+        MemoEntity(identifier = id, accountKey = "a", content = content, date = Instant.fromEpochMilliseconds(0),
             visibility = MemoVisibility.PRIVATE, pinned = false, archived = archived, isDeleted = deleted)
 
     private val list = listOf(

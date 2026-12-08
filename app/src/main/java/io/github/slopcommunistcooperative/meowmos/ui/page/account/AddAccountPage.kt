@@ -31,7 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavHostController
-import com.skydoves.sandwich.suspendOnSuccess
+import io.github.slopcommunistcooperative.meowmos.data.model.suspendOnSuccess
 import kotlinx.coroutines.launch
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
@@ -40,7 +40,7 @@ import io.github.slopcommunistcooperative.meowmos.ext.string
 import io.github.slopcommunistcooperative.meowmos.ui.component.MemosIcon
 import io.github.slopcommunistcooperative.meowmos.ui.component.kubusCardColors
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable

@@ -51,6 +51,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".dev"
+        }
         release {
             minifyEnabled = true
             shrinkResources = true
@@ -64,6 +67,14 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlin {
+        compilerOptions {
+            freeCompilerArgs.addAll(
+                "-opt-in=kotlin.time.ExperimentalTime",
+                "-opt-in=kotlin.uuid.ExperimentalUuidApi",
+            )
+        }
     }
     buildFeatures {
         compose = true
@@ -100,9 +111,6 @@ dependencies {
     implementation "com.squareup.retrofit2:converter-kotlinx-serialization:${rootProject.ext.retrofit_version}"
     implementation "com.squareup.okhttp3:okhttp:${rootProject.ext.okhttp_version}"
     implementation "com.squareup.okhttp3:okhttp-urlconnection:${rootProject.ext.okhttp_version}"
-    implementation "com.github.skydoves:sandwich:${rootProject.ext.sandwich}"
-    implementation "com.github.skydoves:sandwich-retrofit:${rootProject.ext.sandwich}"
-    implementation "com.github.skydoves:sandwich-retrofit-serialization:${rootProject.ext.sandwich}"
     implementation "io.coil-kt.coil3:coil-compose:${rootProject.ext.coil_version}"
     implementation "io.coil-kt.coil3:coil-network-okhttp:${rootProject.ext.coil_version}"
     implementation "org.jetbrains:markdown:${rootProject.ext.markdown_version}"
@@ -119,6 +127,7 @@ dependencies {
     implementation "androidx.datastore:datastore-preferences:${rootProject.ext.datastore}"
     implementation "androidx.datastore:datastore-preferences-core:${rootProject.ext.datastore}"
     implementation "org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0"
+    implementation "org.jetbrains.kotlinx:kotlinx-datetime:${rootProject.ext.datetime_version}"
     implementation "com.jakewharton.timber:timber:5.0.1"
     implementation "net.swiftzer.semver:semver:${rootProject.ext.semver_version}"
 

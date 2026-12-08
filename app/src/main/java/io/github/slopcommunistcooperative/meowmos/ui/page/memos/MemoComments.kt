@@ -39,7 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.skydoves.sandwich.ApiResponse
+import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.data.model.Memo
@@ -55,8 +55,8 @@ import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusPillShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import io.github.slopcommunistcooperative.meowmos.ui.theme.rememberPressedShape
 import io.github.slopcommunistcooperative.meowmos.viewmodel.COMMENT_PREVIEW_SIZE
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalMemos
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
 import java.util.Locale
 
 private const val THREAD_PAGE_SIZE = 20
@@ -77,6 +77,7 @@ internal fun MemoComments(
 ) {
     val userState = LocalUserState.current
     val account by userState.currentAccount.collectAsStateWithLifecycle()
+    val currentUser by userState.currentUser.collectAsStateWithLifecycle()
     val parent = memo.remoteId ?: return
     if (account == null || account is Account.Local || account?.accountKey() != accountKey) return
 
@@ -84,16 +85,18 @@ internal fun MemoComments(
         val viewModel = LocalMemos.current
         val discussion = LocalKubusDiscussionActivity.current
         val refreshMutation = discussion?.revision(accountKey, parent) ?: 0
-        val ownId = userState.currentUser?.identifier
+        val ownId = currentUser?.identifier
         val family = !space.isNullOrBlank() || memo.visibility == MemoVisibility.PROTECTED ||
             memo.visibility == MemoVisibility.SPACE
-        val revision = viewModel.commentRevision(accountKey, parent)
+        val commentRevisions by viewModel.commentRevisions.collectAsStateWithLifecycle()
+        val revision = commentRevisions[accountKey to parent] ?: 0
         val preview = onViewAll != null
-        val refresh = if (preview) viewModel.commentPreviews.generation else 0
+        val previewGeneration by viewModel.commentPreviews.generation.collectAsStateWithLifecycle()
+        val refresh = if (preview) previewGeneration else 0
         val pageSize = if (preview) COMMENT_PREVIEW_SIZE else THREAD_PAGE_SIZE
         var request by remember(revision, refresh, refreshMutation, pageSize) { mutableStateOf(CommentPageRequest()) }
         var response by remember(revision, refresh, refreshMutation, pageSize, request) {
-            mutableStateOf<ApiResponse<Pair<List<Memo>, String?>>?>(null)
+            mutableStateOf<ApiResult<Pair<List<Memo>, String?>>?>(null)
         }
         var comments by remember {
             mutableStateOf(if (preview) viewModel.commentPreviews.peek(accountKey, parent) else emptyList())
@@ -107,23 +110,23 @@ internal fun MemoComments(
             } else {
                 viewModel.listMemoComments(accountKey, parent, pageSize, request.token)
             }
-            if (result is ApiResponse.Success) {
+            if (result is ApiResult.Success) {
                 comments = if (request.token == null) result.data.first else comments + result.data.first
                 if (family) discussion?.observePeople(accountKey, result.data.first)
                 if (!preview) {
                     val seen = discussion?.seenThrough(accountKey, parent) ?: Long.MAX_VALUE
                     if (firstOpenUnread == null) firstOpenUnread = result.data.first.count {
-                        ownId != null && it.creator != null && it.creator.identifier != ownId && it.date.toEpochMilli() > seen
+                        ownId != null && it.creator != null && it.creator.identifier != ownId && it.date.toEpochMilliseconds() > seen
                     }
                     discussion?.markSeen(accountKey, parent, result.data.first)
                 }
             }
             response = result
         }
-        val nextPage = (response as? ApiResponse.Success)?.data?.second
+        val nextPage = (response as? ApiResult.Success)?.data?.second
         val seen = discussion?.seenThrough(accountKey, parent) ?: Long.MAX_VALUE
         val unread = if (preview && ownId != null) comments.count {
-            it.creator != null && it.creator.identifier != ownId && it.date.toEpochMilli() > seen
+            it.creator != null && it.creator.identifier != ownId && it.date.toEpochMilliseconds() > seen
         } else 0
 
         Column(modifier.padding(top = if (preview) 0.dp else 16.dp)) {
@@ -199,7 +202,7 @@ internal fun MemoComments(
                     key(comment.remoteId) {
                         CommentBody(
                             comment,
-                            onEdit = if (MemoPermissions.canEditComment(comment, memo.archived, userState.currentUser, account)) {
+                            onEdit = if (MemoPermissions.canEditComment(comment, memo.archived, currentUser, account)) {
                                 { editingId = comment.remoteId }
                             } else null,
                         )
@@ -214,7 +217,7 @@ internal fun MemoComments(
                         LoadingIndicator(modifier = Modifier.size(24.dp))
                         Text(stringResource(R.string.loading), style = MaterialTheme.typography.bodySmall)
                     }
-                    response is ApiResponse.Failure -> Row(
+                    response is ApiResult.Failure -> Row(
                         Modifier.padding(horizontal = 15.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -238,14 +241,14 @@ internal fun MemoComments(
             val parentTitle = memo.content.lineSequence().firstOrNull { it.isNotBlank() }
                 ?.trim()?.removePrefix("# ") ?: stringResource(R.string.memo)
             if (replying || showNewReply) {
-                val parentAuthor = (memo as? Memo)?.creator?.name ?: userState.currentUser?.name
+                val parentAuthor = (memo as? Memo)?.creator?.name ?: currentUser?.name
                 KubusCommentSheet(accountKey, parent, memo.visibility, space, parentTitle, parentAuthor = parentAuthor, onClose = {
                     replying = false
                     onCloseNewReply?.invoke()
                 })
             }
             val editedComment = editingId?.let { id -> comments.firstOrNull { it.remoteId == id } }
-            if (editedComment != null && MemoPermissions.canEditComment(editedComment, memo.archived, userState.currentUser, account)) {
+            if (editedComment != null && MemoPermissions.canEditComment(editedComment, memo.archived, currentUser, account)) {
                 KubusCommentSheet(
                     accountKey, parent, memo.visibility, space, parentTitle,
                     edit = editedComment,
@@ -261,7 +264,7 @@ internal fun MemoComments(
 private fun CommentBody(comment: Memo, onEdit: (() -> Unit)?) {
     val author = comment.creator?.name?.takeIf { it.isNotBlank() }
     val time = DateUtils.getRelativeTimeSpanString(
-        comment.date.toEpochMilli(), System.currentTimeMillis(), DateUtils.SECOND_IN_MILLIS,
+        comment.date.toEpochMilliseconds(), System.currentTimeMillis(), DateUtils.SECOND_IN_MILLIS,
         DateUtils.FORMAT_ABBREV_RELATIVE,
     ).toString()
     val authorAccent = ((comment.creator?.identifier?.hashCode() ?: 0) and 1) == 0

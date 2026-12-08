@@ -5,7 +5,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import io.github.slopcommunistcooperative.meowmos.data.model.ResourceRepresentable
-import java.time.Instant
+import kotlin.time.Instant
 
 @Entity(
     tableName = "resources",

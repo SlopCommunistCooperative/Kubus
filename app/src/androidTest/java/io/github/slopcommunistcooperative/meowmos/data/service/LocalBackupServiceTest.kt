@@ -25,7 +25,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.nio.file.Files
-import java.time.Instant
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -59,7 +60,7 @@ class LocalBackupServiceTest {
     @Test fun exportAndRestorePreserveLocalIdsMetadataAndAttachments() = runBlocking {
         val dao = database.memoDao()
         val memo = MemoEntity("local-memo", accountKey = "local", content = "#旅行\n- [x] done", date = date,
-            visibility = MemoVisibility.PRIVATE, pinned = true, archived = true, needsSync = false, lastModified = date.plusSeconds(20),
+            visibility = MemoVisibility.PRIVATE, pinned = true, archived = true, needsSync = false, lastModified = date + 20.seconds,
             location = MemoLocation("Home", -1.234567, 2.345678))
         dao.insertMemo(memo)
         val uri = storage.saveFile("local", byteArrayOf(1, 2, 3), "original-photo")

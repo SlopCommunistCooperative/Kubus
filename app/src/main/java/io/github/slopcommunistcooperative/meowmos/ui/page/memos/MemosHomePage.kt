@@ -45,8 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.skydoves.sandwich.ApiResponse
-import com.skydoves.sandwich.getOrNull
+import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
+import io.github.slopcommunistcooperative.meowmos.data.model.getOrNull
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.data.model.HomeFeedSelection
@@ -71,8 +71,8 @@ import io.github.slopcommunistcooperative.meowmos.ui.theme.rememberPressedShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalMemos
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
 import io.github.slopcommunistcooperative.meowmos.viewmodel.ManualSyncResult
 import kotlinx.coroutines.launch
 
@@ -100,11 +100,18 @@ private fun MemosHomePageContent(
     val memosViewModel = LocalMemos.current
     val userStateViewModel = LocalUserState.current
     val currentAccount by userStateViewModel.currentAccount.collectAsStateWithLifecycle()
+    val currentUser by userStateViewModel.currentUser.collectAsStateWithLifecycle()
     val syncStatus by memosViewModel.syncStatus.collectAsStateWithLifecycle()
     val initialLoadComplete by memosViewModel.initialLoadComplete.collectAsStateWithLifecycle()
+    val initialSyncCompletedFor by memosViewModel.initialSyncCompletedFor.collectAsStateWithLifecycle()
+    val localMemos by memosViewModel.memos.collectAsStateWithLifecycle()
+    val spacesState by memosViewModel.spacesState.collectAsStateWithLifecycle()
+    val homeFeedState by memosViewModel.homeFeedStateFlow.collectAsStateWithLifecycle()
+    val rawSpaceTimeline by memosViewModel.spaceTimeline.collectAsStateWithLifecycle()
+    val cachedSpaceEntities by memosViewModel.cachedSpaceEntities.collectAsStateWithLifecycle()
     val waitingForFirstMemos = !initialLoadComplete ||
         (currentAccount != null && currentAccount !is Account.Local &&
-            memosViewModel.initialSyncCompletedFor != currentAccount?.accountKey())
+            initialSyncCompletedFor != currentAccount?.accountKey())
 
     val snackbar = remember { SnackbarHostState() }
     val retryLabel = stringResource(R.string.retry)
@@ -113,36 +120,36 @@ private fun MemosHomePageContent(
     val remoteAccount = currentAccount != null && currentAccount !is Account.Local
     val accountKey = currentAccount?.accountKey()
     var selectedTag by rememberSaveable(accountKey) { mutableStateOf<String?>(null) }
-    val feedReady = memosViewModel.isHomeFeedReady(accountKey)
-    val spaces = memosViewModel.availableSpaces(accountKey)
-    val resolvedFeed = memosViewModel.resolvedHomeFeed(accountKey, remoteAccount)
+    val feedReady = remember(homeFeedState, accountKey) { memosViewModel.isHomeFeedReady(accountKey) }
+    val spaces = remember(spacesState, accountKey) { memosViewModel.availableSpaces(accountKey) }
+    val resolvedFeed = remember(homeFeedState, spacesState, accountKey, remoteAccount) {
+        memosViewModel.resolvedHomeFeed(accountKey, remoteAccount)
+    }
     val selectedSpace = if (feedReady) resolvedFeed.selectedSpace else null
     val familyScope = if (feedReady) resolvedFeed.familyScope else false
-    val timeline = memosViewModel.spaceTimeline?.takeIf {
+    val timeline = rawSpaceTimeline?.takeIf {
         it.accountKey == accountKey && it.space == selectedSpace?.name
     }
     val cachedSpaceMemos = if (selectedSpace == null) null else {
-        memosViewModel.cachedSpaceEntities
+        cachedSpaceEntities
             .filter { it.accountKey == accountKey && it.space == selectedSpace.name }
             .map { it.toMemo() }
     }
     val spaceMemos = if (selectedSpace == null) null else {
         cachedSpaceMemos?.ifEmpty { timeline?.response?.getOrNull().orEmpty() }.orEmpty()
     }
-    val hasOwnSpaceMemos = selectedSpace != null && memosViewModel.memos.any {
+    val hasOwnSpaceMemos = selectedSpace != null && localMemos.any {
         it.accountKey == accountKey && it.space == selectedSpace.name
     }
     val spaceLoadFailed = selectedSpace != null &&
-        timeline?.response is ApiResponse.Failure<*> &&
+        timeline?.response is ApiResult.Failure &&
         spaceMemos.isNullOrEmpty() &&
         !hasOwnSpaceMemos
-    val tags = remember(accountKey, remoteAccount, familyScope, spaceMemos) {
-        derivedStateOf {
-            val source = spaceMemos?.asSequence() ?: memosViewModel.memos.asSequence()
-                .filter { it.accountKey == accountKey && (!remoteAccount || it.isFamilyMemo() == familyScope) }
-            source.flatMap { extractCustomTags(it.content).asSequence() }.toSortedSet().toList()
-        }
-    }.value
+    val tags = remember(accountKey, remoteAccount, familyScope, spaceMemos, localMemos) {
+        val source = spaceMemos?.asSequence() ?: localMemos.asSequence()
+            .filter { it.accountKey == accountKey && (!remoteAccount || it.isFamilyMemo() == familyScope) }
+        source.flatMap { extractCustomTags(it.content).asSequence() }.toSortedSet().toList()
+    }
 
     LaunchedEffect(accountKey, selectedSpace) {
         if (accountKey != null && selectedSpace != null) {
@@ -155,7 +162,7 @@ private fun MemosHomePageContent(
     val expandedFab by remember(hasFilters, listState) {
         derivedStateOf { listState.firstVisibleItemIndex <= if (hasFilters) 1 else 0 }
     }
-    val user = userStateViewModel.currentUser
+    val user = currentUser
     val familyPeople = LocalKubusDiscussionActivity.current?.peopleInLoadedDiscussions(accountKey).orEmpty()
     val shownPeople = if (familyScope) {
         (listOfNotNull(user) + familyPeople).distinctBy { it.identifier }

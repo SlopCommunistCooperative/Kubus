@@ -43,8 +43,8 @@ import io.github.slopcommunistcooperative.meowmos.ui.component.PreparedMemoDetai
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavController
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
 import io.github.slopcommunistcooperative.meowmos.ui.util.LocalContainerTransformScene
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalMemos
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
 
 private val MemoSplitWidth = 840.dp
 
@@ -66,7 +66,7 @@ internal fun MemoBrowser(listPane: @Composable ((String) -> Unit) -> Unit) {
                     focus.clearFocus()
                     opening?.cancel()
                     val memo = if (scene != null && preparation != null) {
-                        model.memos.firstOrNull { it.identifier == identifier && it.accountKey == account?.accountKey() }
+                        model.memos.value.firstOrNull { it.identifier == identifier && it.accountKey == account?.accountKey() }
                     } else null
                     val fromCard = memo != null
                     val route = "${RouteName.MEMO_DETAIL}?memoId=${Uri.encode(identifier)}&fromCard=$fromCard"

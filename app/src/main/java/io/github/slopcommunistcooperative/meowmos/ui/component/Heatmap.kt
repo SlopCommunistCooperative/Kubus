@@ -6,11 +6,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalMemos
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
@@ -21,6 +23,7 @@ import kotlin.math.ceil
 @Composable
 fun Heatmap() {
     val memosViewModel = LocalMemos.current
+    val matrix by memosViewModel.matrix.collectAsStateWithLifecycle()
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         LazyHorizontalGrid(
@@ -29,7 +32,7 @@ fun Heatmap() {
             verticalArrangement = Arrangement.spacedBy(2.dp),
             userScrollEnabled = false
         ) {
-            memosViewModel.matrix.takeLast(countHeatmap(constraints)).forEach {
+            matrix.takeLast(countHeatmap(constraints)).forEach {
                 item(key = it.date) {
                     HeatmapStat(day = it)
                 }

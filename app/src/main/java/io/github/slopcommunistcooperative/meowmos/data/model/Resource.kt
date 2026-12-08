@@ -1,6 +1,6 @@
 package io.github.slopcommunistcooperative.meowmos.data.model
 
-import java.time.Instant
+import kotlin.time.Instant
 
 data class Resource(
     override val remoteId: String,

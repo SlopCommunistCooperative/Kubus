@@ -1,7 +1,7 @@
 package io.github.slopcommunistcooperative.meowmos.viewmodel
 
-import com.skydoves.sandwich.ApiResponse
-import com.skydoves.sandwich.getOrThrow
+import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
+import io.github.slopcommunistcooperative.meowmos.data.model.getOrThrow
 import io.github.slopcommunistcooperative.meowmos.data.model.Memo
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
 import kotlinx.coroutines.CompletableDeferred
@@ -10,7 +10,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.time.Instant
+import kotlin.time.Instant
 
 class CommentPreviewCacheTest {
     @Test fun returningToAPreviewUsesTheCacheUntilExplicitRefresh() = runTest {
@@ -49,16 +49,16 @@ class CommentPreviewCacheTest {
         assertEquals(2, reads)
     }
 
-    private fun preview(readNumber: Int): ApiResponse<Pair<List<Memo>, String?>> {
+    private fun preview(readNumber: Int): ApiResult<Pair<List<Memo>, String?>> {
         val reply = Memo(
             remoteId = "memos/reply",
             content = "reply-$readNumber",
-            date = Instant.EPOCH,
+            date = Instant.fromEpochMilliseconds(0),
             pinned = false,
             visibility = MemoVisibility.PRIVATE,
             resources = emptyList(),
             tags = emptyList(),
         )
-        return ApiResponse.Success(listOf(reply) to null)
+        return ApiResult.Success(listOf(reply) to null)
     }
 }

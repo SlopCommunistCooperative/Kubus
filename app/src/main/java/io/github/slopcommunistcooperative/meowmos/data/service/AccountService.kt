@@ -1,13 +1,12 @@
 package io.github.slopcommunistcooperative.meowmos.data.service
 
-import android.content.Context
 import android.net.Uri
 import androidx.core.net.toUri
+import androidx.datastore.core.DataStore
 import androidx.room.withTransaction
-import com.skydoves.sandwich.getOrNull
-import com.skydoves.sandwich.getOrThrow
-import com.skydoves.sandwich.retrofit.adapters.ApiResponseCallAdapterFactory
-import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.slopcommunistcooperative.meowmos.data.api.safeApiCall
+import io.github.slopcommunistcooperative.meowmos.data.model.getOrNull
+import io.github.slopcommunistcooperative.meowmos.data.model.getOrThrow
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,7 +17,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
-import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.api.MemosV0Api
 import io.github.slopcommunistcooperative.meowmos.data.api.MemosApiPathInterceptor
 import io.github.slopcommunistcooperative.meowmos.data.api.MemosV1Api
@@ -33,17 +31,17 @@ import io.github.slopcommunistcooperative.meowmos.data.local.KubusDatabase
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.ResourceEntity
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.data.model.LocalAccount
+import io.github.slopcommunistcooperative.meowmos.data.model.Settings
 import io.github.slopcommunistcooperative.meowmos.data.model.User
 import io.github.slopcommunistcooperative.meowmos.data.model.UserData
 import io.github.slopcommunistcooperative.meowmos.data.model.UserSettings
+import io.github.slopcommunistcooperative.meowmos.data.platform.AppStrings
 import io.github.slopcommunistcooperative.meowmos.data.repository.AbstractMemoRepository
 import io.github.slopcommunistcooperative.meowmos.data.repository.LocalDatabaseRepository
 import io.github.slopcommunistcooperative.meowmos.data.repository.MemosV0Repository
 import io.github.slopcommunistcooperative.meowmos.data.repository.MemosV1Repository
 import io.github.slopcommunistcooperative.meowmos.data.repository.RemoteRepository
 import io.github.slopcommunistcooperative.meowmos.data.repository.SyncingRepository
-import io.github.slopcommunistcooperative.meowmos.ext.settingsDataStore
-import io.github.slopcommunistcooperative.meowmos.ext.string
 import net.swiftzer.semver.SemVer
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -52,18 +50,19 @@ import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import java.io.File
-import java.time.Instant
 import java.util.UUID
+import kotlin.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class AccountService @Inject constructor(
-    @param:ApplicationContext private val context: Context,
+    private val settingsDataStore: DataStore<Settings>,
     private val okHttpClient: OkHttpClient,
     private val database: KubusDatabase,
     private val fileStorage: FileStorage,
     private val secureTokenStorage: SecureTokenStorage,
+    private val strings: AppStrings,
 ) {
     sealed class LoginCompatibility {
         data class Supported(val accountCase: UserData.AccountCase) : LoginCompatibility()
@@ -102,11 +101,11 @@ class AccountService @Inject constructor(
     var httpClient: OkHttpClient = okHttpClient
         private set
 
-    val accounts = context.settingsDataStore.data.map { settings ->
+    val accounts = settingsDataStore.data.map { settings ->
         settings.usersList.mapNotNull(::parseAccountWithSecureToken)
     }
 
-    val currentAccount = context.settingsDataStore.data.map { settings ->
+    val currentAccount = settingsDataStore.data.map { settings ->
         settings.usersList.firstOrNull { it.accountKey == settings.currentUser }
             ?.let(::parseAccountWithSecureToken)
     }
@@ -115,7 +114,8 @@ class AccountService @Inject constructor(
     private var repository: AbstractMemoRepository = LocalDatabaseRepository(
         database.memoDao(),
         fileStorage,
-        Account.Local(LocalAccount())
+        Account.Local(LocalAccount()),
+        strings = strings,
     )
 
     @Volatile
@@ -142,12 +142,12 @@ class AccountService @Inject constructor(
         repository.close()
         when (account) {
             null -> {
-                this.repository = LocalDatabaseRepository(database.memoDao(), fileStorage, Account.Local(LocalAccount()))
+                this.repository = LocalDatabaseRepository(database.memoDao(), fileStorage, Account.Local(LocalAccount()), strings = strings)
                 this.remoteRepository = null
                 httpClient = okHttpClient
             }
             is Account.Local -> {
-                this.repository = LocalDatabaseRepository(database.memoDao(), fileStorage, account)
+                this.repository = LocalDatabaseRepository(database.memoDao(), fileStorage, account, strings = strings)
                 this.remoteRepository = null
                 httpClient = okHttpClient
             }
@@ -160,6 +160,7 @@ class AccountService @Inject constructor(
                     remote,
                     account,
                     spaceMemoDao = database.spaceMemoDao(),
+                    strings = strings,
                 ) { user ->
                     updateAccountFromSyncedUser(account.accountKey(), user)
                 }
@@ -175,6 +176,7 @@ class AccountService @Inject constructor(
                     remote,
                     account,
                     spaceMemoDao = database.spaceMemoDao(),
+                    strings = strings,
                 ) { user ->
                     updateAccountFromSyncedUser(account.accountKey(), user)
                 }
@@ -188,7 +190,7 @@ class AccountService @Inject constructor(
         awaitInitialization()
         mutex.withLock {
             val account = accounts.first().firstOrNull { it.accountKey() == accountKey }
-            context.settingsDataStore.updateData { settings ->
+            settingsDataStore.updateData { settings ->
                 settings.copy(currentUser = accountKey)
             }
             updateCurrentAccount(account)
@@ -199,7 +201,7 @@ class AccountService @Inject constructor(
         awaitInitialization()
         mutex.withLock {
             persistAccessToken(account)
-            context.settingsDataStore.updateData { settings ->
+            settingsDataStore.updateData { settings ->
                 val users = settings.usersList.toMutableList()
                 val index = users.indexOfFirst { it.accountKey == account.accountKey() }
                 val currentSettings = users.getOrNull(index)?.settings ?: UserSettings()
@@ -219,7 +221,7 @@ class AccountService @Inject constructor(
     suspend fun removeAccount(accountKey: String) {
         awaitInitialization()
         mutex.withLock {
-            context.settingsDataStore.updateData { settings ->
+            settingsDataStore.updateData { settings ->
                 val users = settings.usersList.toMutableList()
                 val index = users.indexOfFirst { it.accountKey == accountKey }
                 if (index != -1) {
@@ -265,11 +267,11 @@ class AccountService @Inject constructor(
         // Check every attachment first, so a missing file stops the transfer before anything is copied
         resourcesByMemo.values.flatten().forEach { resource ->
             if (localFileForResource(resource)?.exists() != true) {
-                throw IllegalStateException(R.string.missing_attachment_file.string.format(resource.filename))
+                throw IllegalStateException(strings.missingAttachmentFile(resource.filename))
             }
         }
 
-        val now = Instant.now()
+        val now = Clock.System.now()
         for (memo in pending) {
             val copyIdentifier = transferredIdentifier(targetAccountKey, memo.identifier)
             // Files first, at paths derived from the copy, so a retry after an interruption overwrites
@@ -328,7 +330,7 @@ class AccountService @Inject constructor(
 
     private suspend fun updateAccountFromSyncedUser(accountKey: String, user: User) {
         mutex.withLock {
-            context.settingsDataStore.updateData { settings ->
+            settingsDataStore.updateData { settings ->
                 val index = settings.usersList.indexOfFirst { it.accountKey == accountKey }
                 if (index == -1) {
                     return@updateData settings
@@ -361,7 +363,6 @@ class AccountService @Inject constructor(
             .baseUrl(host)
             .client(client)
             .addConverterFactory(networkJson.asConverterFactory("application/json".toMediaType()))
-            .addCallAdapterFactory(ApiResponseCallAdapterFactory.create())
             .build()
             .create(MemosV0Api::class.java)
     }
@@ -386,7 +387,6 @@ class AccountService @Inject constructor(
             .baseUrl(host)
             .client(client)
             .addConverterFactory(networkJson.asConverterFactory("application/json".toMediaType()))
-            .addCallAdapterFactory(ApiResponseCallAdapterFactory.create())
             .build()
             .create(MemosV1Api::class.java)
     }
@@ -395,7 +395,7 @@ class AccountService @Inject constructor(
         val serverVersion = detectAccountCaseAndVersion(host)
         return when (evaluateVersionPolicy(serverVersion)) {
             VersionPolicy.SUPPORTED -> LoginCompatibility.Supported(serverVersion.accountCase)
-            VersionPolicy.TOO_LOW -> LoginCompatibility.Unsupported(MemosVersionSupport.supportedVersionsMessage(context))
+            VersionPolicy.TOO_LOW -> LoginCompatibility.Unsupported(MemosVersionSupport.supportedVersionsMessage(strings))
             VersionPolicy.V1_HIGHER -> {
                 if (allowHigherV1Version) {
                     LoginCompatibility.Supported(serverVersion.accountCase)
@@ -403,7 +403,7 @@ class AccountService @Inject constructor(
                     LoginCompatibility.RequiresConfirmation(
                         accountCase = serverVersion.accountCase,
                         version = serverVersion.version,
-                        message = R.string.memos_login_version_higher_warning.string,
+                        message = strings.memosLoginVersionHigherWarning,
                     )
                 }
             }
@@ -424,7 +424,7 @@ class AccountService @Inject constructor(
             ?: return if (isAutomatic) {
                 SyncCompatibility.Blocked(null)
             } else {
-                SyncCompatibility.Blocked(MemosVersionSupport.supportedVersionsMessage(context))
+                SyncCompatibility.Blocked(MemosVersionSupport.supportedVersionsMessage(strings))
             }
         return when (evaluateVersionPolicy(serverVersion)) {
             VersionPolicy.SUPPORTED -> SyncCompatibility.Allowed
@@ -432,7 +432,7 @@ class AccountService @Inject constructor(
                 if (isAutomatic) {
                     SyncCompatibility.Blocked(null)
                 } else {
-                    SyncCompatibility.Blocked(MemosVersionSupport.supportedVersionsMessage(context))
+                    SyncCompatibility.Blocked(MemosVersionSupport.supportedVersionsMessage(strings))
                 }
             }
             VersionPolicy.V1_HIGHER -> {
@@ -452,7 +452,7 @@ class AccountService @Inject constructor(
                 }
                 SyncCompatibility.RequiresConfirmation(
                     version = serverVersion.version,
-                    message = R.string.memos_sync_version_higher_warning.string,
+                    message = strings.memosSyncVersionHigherWarning,
                 )
             }
         }
@@ -462,7 +462,7 @@ class AccountService @Inject constructor(
         awaitInitialization()
         val accountKey = currentAccount.first()?.accountKey() ?: return
         mutex.withLock {
-            context.settingsDataStore.updateData { settings ->
+            settingsDataStore.updateData { settings ->
                 val users = settings.usersList.toMutableList()
                 val index = users.indexOfFirst { it.accountKey == accountKey }
                 if (index == -1) {
@@ -497,13 +497,13 @@ class AccountService @Inject constructor(
     }
 
     private suspend fun detectAccountCaseAndVersion(host: String): ServerVersionInfo {
-        val memosV0Status = createMemosV0Client(host, null).second.status().getOrNull()
+        val memosV0Status = safeApiCall { createMemosV0Client(host, null).second.status() }.getOrNull()
         val memosV0Version = memosV0Status?.profile?.version?.trim().orEmpty()
         if (memosV0Version.isNotEmpty()) {
             return ServerVersionInfo(UserData.AccountCase.MEMOS_V0, memosV0Version)
         }
 
-        val memosV1Profile = createMemosV1Client(host, null).second.getProfile().getOrThrow()
+        val memosV1Profile = safeApiCall { createMemosV1Client(host, null).second.getProfile() }.getOrThrow()
         val memosV1Version = memosV1Profile.version.trim()
         if (memosV1Version.isNotEmpty()) {
             return ServerVersionInfo(UserData.AccountCase.MEMOS_V1, memosV1Version)
@@ -515,9 +515,11 @@ class AccountService @Inject constructor(
     private suspend fun fetchVersionForAccount(account: Account): ServerVersionInfo? {
         return when (account) {
             is Account.MemosV0 -> {
-                val version = createMemosV0Client(account.info.host, account.info.accessToken)
-                    .second
-                    .status()
+                val version = safeApiCall {
+                    createMemosV0Client(account.info.host, account.info.accessToken)
+                        .second
+                        .status()
+                }
                     .getOrNull()
                     ?.profile
                     ?.version
@@ -526,9 +528,11 @@ class AccountService @Inject constructor(
                 if (version.isBlank()) null else ServerVersionInfo(UserData.AccountCase.MEMOS_V0, version)
             }
             is Account.MemosV1 -> {
-                val version = createMemosV1Client(account.info.host, account.info.accessToken)
-                    .second
-                    .getProfile()
+                val version = safeApiCall {
+                    createMemosV1Client(account.info.host, account.info.accessToken)
+                        .second
+                        .getProfile()
+                }
                     .getOrNull()
                     ?.version
                     ?.trim()
@@ -540,7 +544,7 @@ class AccountService @Inject constructor(
     }
 
     private suspend fun isUnsupportedSyncVersionAccepted(accountKey: String, version: String): Boolean {
-        val userData = context.settingsDataStore.data.first()
+        val userData = settingsDataStore.data.first()
             .usersList
             .firstOrNull { it.accountKey == accountKey }
             ?: return false

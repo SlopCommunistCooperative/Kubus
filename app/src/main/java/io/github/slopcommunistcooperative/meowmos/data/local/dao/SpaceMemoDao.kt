@@ -6,7 +6,7 @@ import androidx.room.Transaction
 import androidx.room.Upsert
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.SpaceMemoEntity
 import kotlinx.coroutines.flow.Flow
-import java.time.Instant
+import kotlin.time.Instant
 
 @Dao
 interface SpaceMemoDao {

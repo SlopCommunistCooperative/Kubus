@@ -39,7 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.skydoves.sandwich.suspendOnSuccess
+import io.github.slopcommunistcooperative.meowmos.data.model.suspendOnSuccess
 import kotlinx.coroutines.launch
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
@@ -65,8 +65,8 @@ import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerTrans
 import io.github.slopcommunistcooperative.meowmos.ui.theme.rememberPressedShape
 import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
 import java.util.Locale
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalMemos
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
 import io.github.slopcommunistcooperative.meowmos.viewmodel.spaceMemoIdentifier
 
 internal data class MemoCardTransformKey(val accountKey: String, val identifier: String)
@@ -85,14 +85,15 @@ fun MemosCard(
     val memosViewModel = LocalMemos.current
     val userStateViewModel = LocalUserState.current
     val currentAccount by userStateViewModel.currentAccount.collectAsStateWithLifecycle()
-    val user = userStateViewModel.currentUser
+    val user by userStateViewModel.currentUser.collectAsStateWithLifecycle()
+    val cachedSpaceEntities by memosViewModel.cachedSpaceEntities.collectAsStateWithLifecycle()
     val rootNavController = LocalRootNavController.current
     val scope = rememberCoroutineScope()
     val localMemo = memo as? MemoEntity
     val remoteMemo = memo as? Memo
     val accountKey = currentAccount?.accountKey()
-    val spaceEntity: SpaceMemoEntity? = if (localMemo == null && remoteMemo != null) {
-        memosViewModel.spaceMemoEntity(accountKey, remoteMemo.remoteId)
+    val spaceEntity: SpaceMemoEntity? = if (localMemo == null && remoteMemo != null && accountKey != null) {
+        cachedSpaceEntities.firstOrNull { it.accountKey == accountKey && it.remoteId == remoteMemo.remoteId }
     } else null
     val hasConflict = spaceEntity?.hasConflict == true
     val capabilities = MemoPermissions.forMemo(memo, user, currentAccount, hasConflict = hasConflict)
@@ -135,7 +136,7 @@ fun MemosCard(
     val showVisibility = localMemo != null && localMemo.space == null &&
         memo.visibility != (user?.defaultVisibility ?: MemoVisibility.PRIVATE)
     val timestamp = DateUtils.getRelativeTimeSpanString(
-        memo.date.toEpochMilli(), System.currentTimeMillis(), DateUtils.SECOND_IN_MILLIS,
+        memo.date.toEpochMilliseconds(), System.currentTimeMillis(), DateUtils.SECOND_IN_MILLIS,
         DateUtils.FORMAT_ABBREV_RELATIVE,
     ).toString()
 

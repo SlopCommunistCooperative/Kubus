@@ -1,8 +1,7 @@
 package io.github.slopcommunistcooperative.meowmos.data.repository
 
-import com.skydoves.sandwich.ApiResponse
-import com.skydoves.sandwich.getOrThrow
-import com.skydoves.sandwich.retrofit.adapters.ApiResponseCallAdapterFactory
+import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
+import io.github.slopcommunistcooperative.meowmos.data.model.getOrThrow
 import io.github.slopcommunistcooperative.meowmos.data.api.MemosV0Api
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
@@ -68,7 +67,7 @@ class MemosV0CommentsTest {
 
     @Test fun v021DoesNotPostToAnUnavailableParent() = runTest {
         val wire = Wire { 404 to "{}" }
-        assertTrue(wire.repository.createComment("12", "reply", MemoVisibility.PRIVATE, null) is ApiResponse.Failure<*>)
+        assertTrue(wire.repository.createComment("12", "reply", MemoVisibility.PRIVATE, null) is ApiResult.Failure)
         assertEquals(listOf("GET"), wire.requests.map { it.method })
     }
 
@@ -102,7 +101,7 @@ class MemosV0CommentsTest {
         private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
         private val api = Retrofit.Builder().baseUrl(url).client(client)
             .addConverterFactory(json.asConverterFactory(mediaType))
-            .addCallAdapterFactory(ApiResponseCallAdapterFactory.create())
+            
             .build().create(MemosV0Api::class.java)
         val repository = MemosV0Repository(api, Account.MemosV0(MemosAccount(host = url, remoteIdentifier = "1")))
     }

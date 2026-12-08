@@ -43,7 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.skydoves.sandwich.ApiResponse
+import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.SpaceMemoEntity
 import io.github.slopcommunistcooperative.meowmos.data.repository.HunkChoice
@@ -56,8 +56,9 @@ import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import io.github.slopcommunistcooperative.meowmos.ui.theme.kubusButtonShapes
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalMemos
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
 import io.github.slopcommunistcooperative.meowmos.viewmodel.PendingConflictDraft
 import io.github.slopcommunistcooperative.meowmos.viewmodel.spaceMemoIdentifier
 import kotlinx.coroutines.launch
@@ -71,7 +72,7 @@ internal fun SpaceConflictResolverSheet(
     onClose: () -> Unit,
 ) {
     val memosViewModel = LocalMemos.current
-    val host = LocalUserState.current.host
+    val host by LocalUserState.current.host.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
 
@@ -95,7 +96,7 @@ internal fun SpaceConflictResolverSheet(
     val resolvedVisibility = entity.parsedConflictVisibility ?: entity.visibility
     val serverTime = entity.conflictRemoteUpdatedAt?.let {
         DateUtils.getRelativeTimeSpanString(
-            it.toEpochMilli(), System.currentTimeMillis(), DateUtils.SECOND_IN_MILLIS,
+            it.toEpochMilliseconds(), System.currentTimeMillis(), DateUtils.SECOND_IN_MILLIS,
             DateUtils.FORMAT_ABBREV_RELATIVE,
         ).toString()
     }
@@ -395,7 +396,7 @@ internal fun SpaceConflictResolverSheet(
                                 pinned = useRemotePinned,
                             )
                             saving = false
-                            if (result is ApiResponse.Success) {
+                            if (result is ApiResult.Success) {
                                 onClose()
                             }
                         }

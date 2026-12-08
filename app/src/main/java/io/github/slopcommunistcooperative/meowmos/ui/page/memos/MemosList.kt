@@ -62,8 +62,8 @@ import io.github.slopcommunistcooperative.meowmos.ui.util.edgeToEdgeContentPaddi
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
 import io.github.slopcommunistcooperative.meowmos.util.hasCustomTag
 import io.github.slopcommunistcooperative.meowmos.util.memoMatchesSearch
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalMemos
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
 import io.github.slopcommunistcooperative.meowmos.viewmodel.ManualSyncResult
 import io.github.slopcommunistcooperative.meowmos.viewmodel.spaceMemoIdentifier
 import timber.log.Timber
@@ -104,7 +104,8 @@ fun MemosList(
     var isRefreshing by remember { mutableStateOf(false) }
     var syncAlert by remember { mutableStateOf<PullRefreshSyncAlert?>(null) }
     val accountKey = currentAccount?.accountKey()
-    val localMemos = viewModel.memos.toList()
+    val localMemos by viewModel.memos.collectAsStateWithLifecycle()
+    val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
     val filteredMemos = remember(localMemos, accountKey, tag, searchString, familyScope, spaceMemos, selectedSpaceName) {
         val accountMemos = localMemos.asSequence().filter { it.accountKey == accountKey }
         val source: Sequence<MemoRepresentable> = if (spaceMemos == null) {
@@ -256,8 +257,8 @@ fun MemosList(
         }
     }
 
-    LaunchedEffect(viewModel.errorMessage) {
-        viewModel.errorMessage?.let {
+    LaunchedEffect(errorMessage) {
+        errorMessage?.let {
             Timber.d(it)
         }
     }

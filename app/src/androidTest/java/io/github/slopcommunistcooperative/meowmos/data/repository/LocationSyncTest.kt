@@ -3,7 +3,8 @@ package io.github.slopcommunistcooperative.meowmos.data.repository
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import com.skydoves.sandwich.ApiResponse
+import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
+import retrofit2.Response
 import kotlinx.coroutines.runBlocking
 import io.github.slopcommunistcooperative.meowmos.data.api.*
 import io.github.slopcommunistcooperative.meowmos.data.local.FileStorage
@@ -18,7 +19,9 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 import java.lang.reflect.Proxy
-import java.time.Instant
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 class LocationSyncTest {
     private lateinit var database: KubusDatabase
@@ -26,17 +29,17 @@ class LocationSyncTest {
     private val account = Account.MemosV1(MemosAccount(remoteIdentifier = "users/a"))
     private val remote = linkedMapOf<String, MemosV1Memo>()
     // Memos stores memo timestamps as Unix seconds; Room stores them as milliseconds.
-    private var tick = Instant.ofEpochSecond(Instant.now().epochSecond)
-    private fun nextTime(): Instant = tick.plusSeconds(1).also { tick = it }
+    private var tick = Instant.fromEpochSeconds(Clock.System.now().epochSeconds)
+    private fun nextTime(): Instant = (tick + 1.seconds).also { tick = it }
 
     @Before fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         database = Room.inMemoryDatabaseBuilder(context, KubusDatabase::class.java).build()
         val api = Proxy.newProxyInstance(MemosV1Api::class.java.classLoader, arrayOf(MemosV1Api::class.java)) { _, method, args ->
             when (method.name) {
-                "getCurrentUser" -> ApiResponse.Success(GetCurrentUserResponse(MemosV1User("users/a", username = "a")))
-                "getUserSetting" -> ApiResponse.Success(MemosV1UserSetting(MemosV1UserSettingGeneralSetting(memoVisibility = MemosVisibility.PRIVATE)))
-                "listMemos" -> ApiResponse.Success(ListMemosResponse(remote.values.filter { it.state == args[2] }, null))
+                "getCurrentUser" -> Response.success(GetCurrentUserResponse(MemosV1User("users/a", username = "a")))
+                "getUserSetting" -> Response.success(MemosV1UserSetting(MemosV1UserSettingGeneralSetting(memoVisibility = MemosVisibility.PRIVATE)))
+                "listMemos" -> Response.success(ListMemosResponse(remote.values.filter { it.state == args[2] }, null))
                 "createMemo" -> {
                     val request = args[0] as MemosV1CreateMemoRequest
                     val memo = MemosV1Memo(
@@ -46,7 +49,7 @@ class LocationSyncTest {
                         space = request.space,
                     )
                     remote[memo.name] = memo
-                    ApiResponse.Success(memo)
+                    Response.success(memo)
                 }
                 "updateMemo" -> {
                     val name = "memos/${args[0]}"
@@ -63,9 +66,9 @@ class LocationSyncTest {
                         space = if ("space" in mask) request.space else previous.space,
                     )
                     remote[name] = memo
-                    ApiResponse.Success(memo)
+                    Response.success(memo)
                 }
-                "listResources" -> ApiResponse.Success(ListResourceResponse(emptyList()))
+                "listResources" -> Response.success(ListResourceResponse(emptyList()))
                 else -> error("Unexpected API call: ${method.name}")
             }
         } as MemosV1Api
@@ -78,9 +81,9 @@ class LocationSyncTest {
         database.close()
     }
 
-    private fun <T> success(response: ApiResponse<T>): T {
-        assertTrue("Expected success, got $response", response is ApiResponse.Success)
-        return (response as ApiResponse.Success).data
+    private fun <T> success(response: ApiResult<T>): T {
+        assertTrue("Expected success, got $response", response is ApiResult.Success)
+        return (response as ApiResult.Success).data
     }
 
     @Test fun locationCreatesPullsEditsAndRemovesAcrossSync() = runBlocking {

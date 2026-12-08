@@ -56,8 +56,8 @@ import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
 import io.github.slopcommunistcooperative.meowmos.ui.theme.rememberPressedShape
 import io.github.slopcommunistcooperative.meowmos.util.archivedSearchResults
 import io.github.slopcommunistcooperative.meowmos.viewmodel.ArchivedMemoListViewModel
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalArchivedMemos
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalArchivedMemos
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalMemos
 import androidx.navigation.NavHostController
 
 @Composable
@@ -82,7 +82,8 @@ fun SearchPage(
 
     val query = searchText.text.toString()
     val normalizedQuery = remember(query) { query.trim().removePrefix("#") }
-    val allTags = memosViewModel.tags.toList()
+    val allTags by memosViewModel.tags.collectAsStateWithLifecycle()
+    val archivedMemos by archivedViewModel.memos.collectAsStateWithLifecycle()
     val matchingTags = remember(allTags, normalizedQuery) {
         if (normalizedQuery.isEmpty()) {
             allTags
@@ -90,8 +91,8 @@ fun SearchPage(
             allTags.filter { it.contains(normalizedQuery, ignoreCase = true) }
         }
     }
-    val archivedResults = remember(archivedViewModel.memos.toList(), query, includeArchived) {
-        archivedSearchResults(archivedViewModel.memos, query, includeArchived)
+    val archivedResults = remember(archivedMemos, query, includeArchived) {
+        archivedSearchResults(archivedMemos, query, includeArchived)
     }
 
     val openTag: (String) -> Unit = { tag ->

@@ -84,8 +84,8 @@ import java.util.Locale
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavController
 import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerChromeOpacity
 import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerTransform
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalMemos
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
 import io.github.slopcommunistcooperative.meowmos.viewmodel.spaceMemoIdentifier
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -107,16 +107,24 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
     val memosViewModel = LocalMemos.current
     val userStateViewModel = LocalUserState.current
     val currentAccount by userStateViewModel.currentAccount.collectAsStateWithLifecycle()
+    val currentUser by userStateViewModel.currentUser.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val accountKey = currentAccount?.accountKey()
-    val localMemos = memosViewModel.memos.toList()
+    val localMemos by memosViewModel.memos.collectAsStateWithLifecycle()
+    val cachedSpaceEntities by memosViewModel.cachedSpaceEntities.collectAsStateWithLifecycle()
+    val spaceTimeline by memosViewModel.spaceTimeline.collectAsStateWithLifecycle()
+    val spacesState by memosViewModel.spacesState.collectAsStateWithLifecycle()
     val localMemo = remember(localMemos, memoIdentifier, accountKey) {
         localMemos.firstOrNull { it.identifier == memoIdentifier && it.accountKey == accountKey }
     }
-    val remoteMemo = if (localMemo == null) memosViewModel.findSpaceMemo(accountKey, memoIdentifier) else null
-    val spaceEntity = if (localMemo == null && remoteMemo != null) {
-        memosViewModel.spaceMemoEntity(accountKey, remoteMemo.remoteId)
-    } else null
+    val remoteMemo = remember(localMemo, cachedSpaceEntities, spaceTimeline, accountKey, memoIdentifier) {
+        if (localMemo == null) memosViewModel.findSpaceMemo(accountKey, memoIdentifier) else null
+    }
+    val spaceEntity = remember(localMemo, remoteMemo, cachedSpaceEntities, accountKey) {
+        if (localMemo == null && remoteMemo != null && accountKey != null) {
+            cachedSpaceEntities.firstOrNull { it.accountKey == accountKey && it.remoteId == remoteMemo.remoteId }
+        } else null
+    }
     val hasConflict = spaceEntity?.hasConflict == true
     val memo = localMemo ?: remoteMemo
     val memoSpace = localMemo?.space ?: remoteMemo?.space
@@ -125,7 +133,7 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
     var replying by rememberSaveable(memoIdentifier) { mutableStateOf(false) }
     var resolvingConflict by rememberSaveable(memoIdentifier) { mutableStateOf(false) }
     val capabilities = memo?.let {
-        MemoPermissions.forMemo(it, userStateViewModel.currentUser, currentAccount, hasConflict = hasConflict)
+        MemoPermissions.forMemo(it, currentUser, currentAccount, hasConflict = hasConflict)
     }
     val canReply = capabilities?.canReply == true
     val rootNavController = LocalRootNavController.current
@@ -138,7 +146,9 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
     }
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    val spaceLabel = memosViewModel.spaceTitle(memoSpace)
+    val spaceLabel = remember(spacesState, memoSpace) {
+        spacesState?.second?.firstOrNull { it.name == memoSpace }?.title?.takeIf { it.isNotBlank() }
+    }
     val scheme = MaterialTheme.colorScheme
     val container = localMemo?.let { rememberContainerTransform(MemoCardTransformKey(it.accountKey, it.identifier)) }
     val chromeOpacity = rememberContainerChromeOpacity()
@@ -293,10 +303,10 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                             if (memo.pinned) KubusPinnedLabel()
                             if (hasConflict) KubusConflictLabel()
                             val timestamp = DateUtils.getRelativeTimeSpanString(
-                                memo.date.toEpochMilli(), System.currentTimeMillis(), DateUtils.SECOND_IN_MILLIS,
+                                memo.date.toEpochMilliseconds(), System.currentTimeMillis(), DateUtils.SECOND_IN_MILLIS,
                                 DateUtils.FORMAT_ABBREV_RELATIVE,
                             ).toString()
-                            val author = remoteMemo?.creator?.name ?: userStateViewModel.currentUser?.name?.takeIf {
+                            val author = remoteMemo?.creator?.name ?: currentUser?.name?.takeIf {
                                 localMemo != null && currentAccount !is Account.Local && it.isNotBlank()
                             }
                             KubusMemoTimestamp(listOfNotNull(author, timestamp).joinToString(" · "))
@@ -318,7 +328,7 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                                 tint = MaterialTheme.colorScheme.error,
                             )
                         }
-                        if (userStateViewModel.currentUser?.defaultVisibility != memo.visibility) {
+                        if (currentUser?.defaultVisibility != memo.visibility) {
                             Icon(
                                 imageVector = memo.visibility.icon,
                                 contentDescription = stringResource(memo.visibility.titleResource),

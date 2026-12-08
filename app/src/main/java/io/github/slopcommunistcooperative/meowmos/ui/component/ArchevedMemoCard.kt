@@ -21,13 +21,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.skydoves.sandwich.suspendOnSuccess
+import io.github.slopcommunistcooperative.meowmos.data.model.suspendOnSuccess
 import kotlinx.coroutines.launch
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
 import io.github.slopcommunistcooperative.meowmos.ext.string
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalArchivedMemos
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalArchivedMemos
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalMemos
 
 @Composable
 fun ArchivedMemoCard(
@@ -48,7 +48,7 @@ fun ArchivedMemoCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    DateUtils.getRelativeTimeSpanString(memo.date.toEpochMilli(), System.currentTimeMillis(), DateUtils.SECOND_IN_MILLIS).toString(),
+                    DateUtils.getRelativeTimeSpanString(memo.date.toEpochMilliseconds(), System.currentTimeMillis(), DateUtils.SECOND_IN_MILLIS).toString(),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

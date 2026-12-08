@@ -17,8 +17,8 @@ import dagger.hilt.android.AndroidEntryPoint
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.Navigation
 import io.github.slopcommunistcooperative.meowmos.ui.security.AppLockGate
 import io.github.slopcommunistcooperative.meowmos.util.AppLanguage
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalMemos
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
 import io.github.slopcommunistcooperative.meowmos.viewmodel.MemosViewModel
 import io.github.slopcommunistcooperative.meowmos.viewmodel.UserStateViewModel
 

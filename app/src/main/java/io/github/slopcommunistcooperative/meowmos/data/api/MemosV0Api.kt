@@ -2,7 +2,7 @@ package io.github.slopcommunistcooperative.meowmos.data.api
 
 import android.net.Uri
 import androidx.core.net.toUri
-import com.skydoves.sandwich.ApiResponse
+import retrofit2.Response
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import io.github.slopcommunistcooperative.meowmos.data.model.User
@@ -18,7 +18,7 @@ import retrofit2.http.POST
 import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
-import java.time.Instant
+import kotlin.time.Instant
 
 @Serializable
 data class MemosV0CreateMemoInput(
@@ -51,23 +51,23 @@ data class MemosV0PatchMemoInput(
 
 interface MemosV0Api {
     @GET("api/v1/user/me")
-    suspend fun me(): ApiResponse<MemosV0User>
+    suspend fun me(): Response<MemosV0User>
 
     @GET("api/v1/memo")
     suspend fun listMemo(
         @Query("creatorId") creatorId: Long? = null,
         @Query("rowStatus") rowStatus: MemosRowStatus? = null,
         @Query("visibility") visibility: MemosVisibility? = null
-    ): ApiResponse<List<MemosV0Memo>>
+    ): Response<List<MemosV0Memo>>
 
     @POST("api/v1/memo")
-    suspend fun createMemo(@Body body: MemosV0CreateMemoInput): ApiResponse<MemosV0Memo>
+    suspend fun createMemo(@Body body: MemosV0CreateMemoInput): Response<MemosV0Memo>
 
     @GET("api/v2/memos/{id}")
-    suspend fun getCommentParent(@Path("id") memoId: Long): ApiResponse<MemosV0CommentResponse>
+    suspend fun getCommentParent(@Path("id") memoId: Long): Response<MemosV0CommentResponse>
 
     @GET("api/v2/memos/{id}/comments")
-    suspend fun listComments(@Path("id") memoId: Long): ApiResponse<MemosV0CommentsResponse>
+    suspend fun listComments(@Path("id") memoId: Long): Response<MemosV0CommentsResponse>
 
     @FormUrlEncoded
     @POST("api/v2/memos/{id}/comments")
@@ -75,38 +75,38 @@ interface MemosV0Api {
         @Path("id") memoId: Long,
         @Field("comment.content") content: String,
         @Field("comment.visibility") visibility: String,
-    ): ApiResponse<MemosV0CommentResponse>
+    ): Response<MemosV0CommentResponse>
 
     @GET("api/v2/users/{id}")
-    suspend fun getCommentUser(@Path("id") userId: Long): ApiResponse<MemosV0CommentUserResponse>
+    suspend fun getCommentUser(@Path("id") userId: Long): Response<MemosV0CommentUserResponse>
 
     @GET("api/v1/tag")
-    suspend fun getTags(@Query("creatorId") creatorId: Long? = null): ApiResponse<List<String>>
+    suspend fun getTags(@Query("creatorId") creatorId: Long? = null): Response<List<String>>
 
     @POST("api/v1/tag")
-    suspend fun updateTag(@Body body: MemosV0UpdateTagInput): ApiResponse<String>
+    suspend fun updateTag(@Body body: MemosV0UpdateTagInput): Response<String>
 
     @POST("api/v1/memo/{id}/organizer")
-    suspend fun updateMemoOrganizer(@Path("id") memoId: Long, @Body body: MemosV0UpdateMemoOrganizerInput): ApiResponse<MemosV0Memo>
+    suspend fun updateMemoOrganizer(@Path("id") memoId: Long, @Body body: MemosV0UpdateMemoOrganizerInput): Response<MemosV0Memo>
 
     @PATCH("api/v1/memo/{id}")
-    suspend fun patchMemo(@Path("id") memoId: Long, @Body body: MemosV0PatchMemoInput): ApiResponse<MemosV0Memo>
+    suspend fun patchMemo(@Path("id") memoId: Long, @Body body: MemosV0PatchMemoInput): Response<MemosV0Memo>
 
     @DELETE("api/v1/memo/{id}")
-    suspend fun deleteMemo(@Path("id") memoId: Long): ApiResponse<Unit>
+    suspend fun deleteMemo(@Path("id") memoId: Long): Response<Unit>
 
     @GET("api/v1/resource")
-    suspend fun getResources(): ApiResponse<List<MemosV0Resource>>
+    suspend fun getResources(): Response<List<MemosV0Resource>>
 
     @Multipart
     @POST("api/v1/resource/blob")
-    suspend fun uploadResource(@Part file: MultipartBody.Part): ApiResponse<MemosV0Resource>
+    suspend fun uploadResource(@Part file: MultipartBody.Part): Response<MemosV0Resource>
 
     @DELETE("api/v1/resource/{id}")
-    suspend fun deleteResource(@Path("id") resourceId: Long): ApiResponse<Unit>
+    suspend fun deleteResource(@Path("id") resourceId: Long): Response<Unit>
 
     @GET("api/v1/status")
-    suspend fun status(): ApiResponse<MemosV0Status>
+    suspend fun status(): Response<MemosV0Status>
 }
 
 @Serializable
@@ -139,7 +139,7 @@ data class MemosV0User(
         return User(
             identifier = id.toString(),
             name = displayName,
-            startDate = Instant.ofEpochSecond(createdTs),
+            startDate = Instant.fromEpochSeconds(createdTs),
             defaultVisibility = memoVisibility.toMemoVisibility(),
             avatarUrl = avatarUrl,
             role = role.toUserRole(),

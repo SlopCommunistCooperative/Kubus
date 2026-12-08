@@ -57,8 +57,8 @@ import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalMemos
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
 import io.github.slopcommunistcooperative.meowmos.viewmodel.ResourceListViewModel
 import java.util.Locale
 
@@ -79,16 +79,17 @@ fun ResourceListPage(
     val lifecycle = LocalLifecycleOwner.current
     val userState = LocalUserState.current
     val account by userState.currentAccount.collectAsStateWithLifecycle()
+    val currentUser by userState.currentUser.collectAsStateWithLifecycle()
     val accountKey = account?.accountKey()
     val remote = account != null && account !is Account.Local
-    val owner = userState.currentUser?.name?.takeIf { remote && it.isNotBlank() }
+    val owner = currentUser?.name?.takeIf { remote && it.isNotBlank() }
     var family by rememberSaveable(accountKey) { mutableStateOf(true) }
     var selectedMedia by rememberSaveable(accountKey) { mutableStateOf(GalleryFilter.ALL) }
     var selectedTag by rememberSaveable(accountKey) { mutableStateOf<String?>(null) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable(accountKey) { mutableStateOf("") }
     val resources by viewModel.resources.collectAsStateWithLifecycle()
-    val snapshot = LocalMemos.current.memos.toList()
+    val snapshot by LocalMemos.current.memos.collectAsStateWithLifecycle()
     val scoped = remember(resources, snapshot, accountKey, remote, family) {
         val memos = snapshot.asSequence().filter { it.accountKey == accountKey }.associateBy { it.identifier }
         val tagsByMemo = mutableMapOf<String, Set<String>>()

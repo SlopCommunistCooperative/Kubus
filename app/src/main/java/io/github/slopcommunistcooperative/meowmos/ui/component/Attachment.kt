@@ -35,7 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import androidx.core.net.toUri
-import com.skydoves.sandwich.ApiResponse
+import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -47,8 +47,10 @@ import io.github.slopcommunistcooperative.meowmos.ext.string
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
+import io.github.slopcommunistcooperative.meowmos.ext.toPlatformUri
+import io.github.slopcommunistcooperative.meowmos.ui.util.currentAccountHttpClient
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalMemos
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import timber.log.Timber
@@ -78,10 +80,10 @@ fun Attachment(
                 val localFile = resolveAttachmentFile(
                     context = context,
                     resource = resource,
-                    okHttpClient = userStateViewModel.okHttpClient,
+                    okHttpClient = context.currentAccountHttpClient(),
                     cacheCanonical = { resourceIdentifier, downloadedUri ->
-                        val result = memosViewModel.cacheResourceFile(resourceIdentifier, downloadedUri)
-                        if (result is ApiResponse.Success) {
+                        val result = memosViewModel.cacheResourceFile(resourceIdentifier, downloadedUri.toPlatformUri())
+                        if (result is ApiResult.Success) {
                             memosViewModel.getResourceById(resourceIdentifier)
                         } else {
                             null

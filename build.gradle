@@ -12,8 +12,6 @@ buildscript {
         retrofit_version = '3.0.0'
         // https://developer.android.com/jetpack/androidx/releases/datastore
         datastore = "1.2.1"
-        // https://github.com/skydoves/sandwich/releases
-        sandwich = "2.4.0"
         // https://developer.android.com/jetpack/androidx/releases/navigation
         nav_version = "2.10.1"
         // https://developer.android.com/jetpack/androidx/releases/room
@@ -42,6 +40,8 @@ buildscript {
         markdown_renderer_version = "0.45.0"
         // https://github.com/swiftzer/semver/releases
         semver_version = "2.1.0"
+        // https://github.com/Kotlin/kotlinx-datetime/releases
+        datetime_version = "0.7.1"
     }
 }
 

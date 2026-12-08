@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.Instant
+import kotlin.time.Instant
 
 class MemoPermissionsTest {
     private val memosV1Account = Account.MemosV1(
@@ -19,7 +19,7 @@ class MemoPermissionsTest {
     ) = Memo(
         remoteId = "memos/123",
         content = "- [ ] Buy milk",
-        date = Instant.ofEpochSecond(1000),
+        date = Instant.fromEpochSeconds(1000),
         pinned = false,
         visibility = MemoVisibility.SPACE,
         resources = emptyList(),
@@ -83,7 +83,7 @@ class MemoPermissionsTest {
             remoteId = "memos/1",
             accountKey = memosV1Account.accountKey(),
             content = "Own note",
-            date = Instant.ofEpochSecond(1000),
+            date = Instant.fromEpochSeconds(1000),
             visibility = MemoVisibility.PRIVATE,
             pinned = false,
         )

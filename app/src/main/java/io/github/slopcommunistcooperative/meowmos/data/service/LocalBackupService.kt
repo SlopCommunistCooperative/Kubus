@@ -25,14 +25,17 @@ import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.ResourceEntity
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
+import io.github.slopcommunistcooperative.meowmos.data.model.PlatformUri
+import io.github.slopcommunistcooperative.meowmos.data.platform.WidgetRefresher
 import io.github.slopcommunistcooperative.meowmos.ext.string
-import io.github.slopcommunistcooperative.meowmos.widget.WidgetUpdater
+import io.github.slopcommunistcooperative.meowmos.ext.toAndroidUri
 import java.io.Closeable
 import java.io.File
 import java.nio.file.Files
-import java.time.Instant
 import java.util.Locale
-import java.util.UUID
+import kotlin.time.Clock
+import kotlin.time.Instant
+import kotlin.uuid.Uuid
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -53,9 +56,12 @@ class LocalBackupService @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val database: KubusDatabase,
     private val fileStorage: FileStorage,
+    private val widgetRefresher: WidgetRefresher = WidgetRefresher.NoOp,
 ) {
     private val accountKey = Account.Local().accountKey()
     private val importMutex = Mutex()
+
+    suspend fun export(destination: PlatformUri) = export(destination.toAndroidUri())
 
     suspend fun export(destination: Uri) = withContext(Dispatchers.IO) {
         val coroutineContext = currentCoroutineContext()
@@ -73,7 +79,7 @@ class LocalBackupService @Inject constructor(
                     resource.date.toString(), "attachments/$index")
             }
             LocalBackupData(
-                LocalBackupManifest(exportedAt = Instant.now().toString(), memos = memoRecords, attachments = attachmentRecords),
+                LocalBackupManifest(exportedAt = Clock.System.now().toString(), memos = memoRecords, attachments = attachmentRecords),
                 memoRecords.zip(memos).associate { (record, memo) -> record.contentFile to memo.content },
                 attachmentRecords.zip(resources).associate { (record, resource) ->
                     val uri = (resource.localUri ?: resource.uri).toUri()
@@ -97,6 +103,8 @@ class LocalBackupService @Inject constructor(
             archive.delete()
         }
     }
+
+    suspend fun prepareImport(source: PlatformUri): PreparedLocalImport = prepareImport(source.toAndroidUri())
 
     suspend fun prepareImport(source: Uri): PreparedLocalImport {
         val directory = Files.createTempDirectory(context.cacheDir.toPath(), "local-import-").toFile()
@@ -153,7 +161,7 @@ class LocalBackupService @Inject constructor(
                             if (attachment.memoId == null && dao.getResourceById(attachment.id, accountKey) != null) return@forEach
                             // Register the intended destination before copying, so a failed copy is
                             // cleaned up too. Only generated basenames reach FileStorage.
-                            val filename = "restore-${UUID.randomUUID()}"
+                            val filename = "restore-${Uuid.random()}"
                             val uri = fileStorage.saveFile(accountKey, ByteArray(0), filename)
                             createdFiles.add(uri)
                             val copied = prepared.data.files.getValue(attachment.file).inputStream().use { input ->
@@ -172,7 +180,7 @@ class LocalBackupService @Inject constructor(
                             attachments, data.manifest.attachments.size - attachments)
                     }
                     committed = true
-                    WidgetUpdater.updateWidgets(context)
+                    widgetRefresher.refresh()
                     result
                 } finally {
                     if (!committed) createdFiles.forEach(fileStorage::deleteFile)

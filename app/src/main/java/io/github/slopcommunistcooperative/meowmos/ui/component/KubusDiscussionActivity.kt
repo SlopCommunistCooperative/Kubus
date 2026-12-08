@@ -27,7 +27,7 @@ internal class KubusDiscussionActivity(private val preferences: SharedPreference
     }
 
     fun markSeen(account: String, parent: String, comments: List<Memo>) {
-        val latest = comments.maxOfOrNull { it.date.toEpochMilli() } ?: return
+        val latest = comments.maxOfOrNull { it.date.toEpochMilliseconds() } ?: return
         val key = key(account, parent)
         if (latest <= seenThrough(account, parent)) return
         seen[key] = latest

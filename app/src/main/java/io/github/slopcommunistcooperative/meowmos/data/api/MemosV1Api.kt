@@ -2,7 +2,7 @@ package io.github.slopcommunistcooperative.meowmos.data.api
 
 import android.net.Uri
 import androidx.core.net.toUri
-import com.skydoves.sandwich.ApiResponse
+import retrofit2.Response
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -17,14 +17,14 @@ import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
-import java.time.Instant
+import kotlin.time.Instant
 
 interface MemosV1Api {
     @GET("api/v1/auth/me")
-    suspend fun getCurrentUser(): ApiResponse<GetCurrentUserResponse>
+    suspend fun getCurrentUser(): Response<GetCurrentUserResponse>
 
     @GET("api/v1/users/{id}/settings/GENERAL")
-    suspend fun getUserSetting(@Path("id") userId: String): ApiResponse<MemosV1UserSetting>
+    suspend fun getUserSetting(@Path("id") userId: String): Response<MemosV1UserSetting>
 
     @GET("api/v1/memos")
     suspend fun listMemos(
@@ -32,53 +32,53 @@ interface MemosV1Api {
         @Query("pageToken") pageToken: String? = null,
         @Query("state") state: MemosV1State? = null,
         @Query("filter") filter: String? = null,
-    ): ApiResponse<ListMemosResponse>
+    ): Response<ListMemosResponse>
 
     @GET("api/v1/spaces")
-    suspend fun listSpaces(@Query("pageSize") pageSize: Int, @Query("pageToken") pageToken: String?): ApiResponse<ListSpacesResponse>
+    suspend fun listSpaces(@Query("pageSize") pageSize: Int, @Query("pageToken") pageToken: String?): Response<ListSpacesResponse>
 
     @POST("api/v1/memos")
-    suspend fun createMemo(@Body body: MemosV1CreateMemoRequest): ApiResponse<MemosV1Memo>
+    suspend fun createMemo(@Body body: MemosV1CreateMemoRequest): Response<MemosV1Memo>
 
     @GET("api/v1/memos/{id}")
-    suspend fun getMemo(@Path("id") memoId: String): ApiResponse<MemosV1Memo>
+    suspend fun getMemo(@Path("id") memoId: String): Response<MemosV1Memo>
 
     @GET("api/v1/memos/{id}/comments")
     suspend fun listComments(
         @Path("id") memoId: String,
         @Query("pageSize") pageSize: Int,
         @Query("pageToken") pageToken: String?,
-    ): ApiResponse<ListMemosResponse>
+    ): Response<ListMemosResponse>
 
     @POST("api/v1/memos/{id}/comments")
     suspend fun createComment(
         @Path("id") memoId: String,
         @Body body: MemosV1CreateMemoRequest,
-    ): ApiResponse<MemosV1Memo>
+    ): Response<MemosV1Memo>
 
     @PATCH("api/v1/memos/{id}")
-    suspend fun updateMemo(@Path("id") memoId: String, @Body body: UpdateMemoRequest, @Query("updateMask") updateMask: String? = null): ApiResponse<MemosV1Memo>
+    suspend fun updateMemo(@Path("id") memoId: String, @Body body: UpdateMemoRequest, @Query("updateMask") updateMask: String? = null): Response<MemosV1Memo>
 
     @DELETE("api/v1/memos/{id}")
-    suspend fun deleteMemo(@Path("id") memoId: String): ApiResponse<Unit>
+    suspend fun deleteMemo(@Path("id") memoId: String): Response<Unit>
 
     @GET("api/v1/attachments")
-    suspend fun listResources(): ApiResponse<ListResourceResponse>
+    suspend fun listResources(): Response<ListResourceResponse>
 
     @POST("api/v1/attachments")
-    suspend fun createResource(@Body body: RequestBody): ApiResponse<MemosV1Resource>
+    suspend fun createResource(@Body body: RequestBody): Response<MemosV1Resource>
 
     @DELETE("api/v1/attachments/{id}")
-    suspend fun deleteResource(@Path("id") resourceId: String): ApiResponse<Unit>
+    suspend fun deleteResource(@Path("id") resourceId: String): Response<Unit>
 
     @GET("api/v1/instance/profile")
-    suspend fun getProfile(): ApiResponse<MemosProfile>
+    suspend fun getProfile(): Response<MemosProfile>
 
     @GET("api/v1/users/{id}")
-    suspend fun getUser(@Path("id") userId: String): ApiResponse<MemosV1User>
+    suspend fun getUser(@Path("id") userId: String): Response<MemosV1User>
 
     @GET("api/v1/users/{id}:getStats")
-    suspend fun getUserStats(@Path("id") userId: String): ApiResponse<MemosV1Stats>
+    suspend fun getUserStats(@Path("id") userId: String): Response<MemosV1Stats>
 }
 
 @Serializable

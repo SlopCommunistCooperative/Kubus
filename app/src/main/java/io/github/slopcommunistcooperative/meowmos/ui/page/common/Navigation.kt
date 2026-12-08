@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
@@ -53,8 +54,8 @@ import io.github.slopcommunistcooperative.meowmos.ui.util.LocalContainerTransfor
 import io.github.slopcommunistcooperative.meowmos.ui.util.ProvideContainerTransform
 import io.github.slopcommunistcooperative.meowmos.ui.util.rememberLocalNetworkPermissionRequest
 import io.github.slopcommunistcooperative.meowmos.util.usesLocalNetwork
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalMemos
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalMemos
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
 
 private const val MemoDetailDestination = "${RouteName.MEMO_DETAIL}?memoId={memoId}&fromCard={fromCard}"
 
@@ -77,7 +78,7 @@ fun Navigation(dynamicColor: Boolean) {
     }
     val requestLocalNetworkPermission = rememberLocalNetworkPermissionRequest()
 
-    val currentHost = userStateViewModel.host
+    val currentHost by userStateViewModel.host.collectAsStateWithLifecycle()
     LaunchedEffect(currentHost) {
         if (Build.VERSION.SDK_INT >= 37 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) !=
@@ -85,7 +86,7 @@ fun Navigation(dynamicColor: Boolean) {
             currentHost.isNotBlank() &&
             usesLocalNetwork(currentHost) &&
             requestLocalNetworkPermission(currentHost) &&
-            currentHost == userStateViewModel.host
+            currentHost == userStateViewModel.host.value
         ) {
             userStateViewModel.loadCurrentUser()
             memosViewModel.loadMemos()
@@ -221,7 +222,7 @@ fun Navigation(dynamicColor: Boolean) {
                 val memoId = intent.getStringExtra(MainActivity.EXTRA_MEMO_ID)
                 if (memoId != null) {
                     memosViewModel.awaitInitialLoad()
-                    if (memosViewModel.memos.none { it.identifier == memoId }) {
+                    if (memosViewModel.memos.value.none { it.identifier == memoId }) {
                         navController.navigate("${RouteName.MEMO_DETAIL}?memoId=${Uri.encode(memoId)}")
                     } else {
                         navController.navigateToMemoEditor(memoId)

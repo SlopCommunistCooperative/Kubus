@@ -1,11 +1,9 @@
 package io.github.slopcommunistcooperative.meowmos.data.repository
 
-import android.net.Uri
 import androidx.core.net.toUri
-import com.skydoves.sandwich.ApiResponse
+import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.local.FileStorage
 import io.github.slopcommunistcooperative.meowmos.data.local.dao.MemoDao
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
@@ -15,17 +13,20 @@ import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocation
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocationChange
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
+import io.github.slopcommunistcooperative.meowmos.data.model.PlatformUri
 import io.github.slopcommunistcooperative.meowmos.data.model.User
-import io.github.slopcommunistcooperative.meowmos.ext.string
+import io.github.slopcommunistcooperative.meowmos.data.platform.AppStrings
+import io.github.slopcommunistcooperative.meowmos.data.platform.DefaultAppStrings
+import io.github.slopcommunistcooperative.meowmos.ext.toAndroidUri
 import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
-import okhttp3.MediaType
-import java.time.Instant
-import java.util.UUID
+import kotlin.time.Clock
+import kotlin.uuid.Uuid
 
 class LocalDatabaseRepository(
     private val memoDao: MemoDao,
     private val fileStorage: FileStorage,
     private val account: Account.Local = Account.Local(),
+    private val strings: AppStrings = DefaultAppStrings,
 ) : AbstractMemoRepository() {
     private val accountKey = account.accountKey()
 
@@ -35,12 +36,12 @@ class LocalDatabaseRepository(
         }
     }
 
-    override suspend fun listMemos(): ApiResponse<List<MemoEntity>> {
+    override suspend fun listMemos(): ApiResult<List<MemoEntity>> {
         return try {
             val memos = memoDao.getAllMemos(accountKey).map { withResources(it) }
-            ApiResponse.Success(memos)
+            ApiResult.Success(memos)
         } catch (e: Exception) {
-            ApiResponse.Failure.Exception(e)
+            ApiResult.Failure.Exception(e)
         }
     }
 
@@ -48,12 +49,12 @@ class LocalDatabaseRepository(
         return memoDao.getMemoById(identifier, accountKey)?.let { withResources(it) }
     }
 
-    override suspend fun listArchivedMemos(): ApiResponse<List<MemoEntity>> {
+    override suspend fun listArchivedMemos(): ApiResult<List<MemoEntity>> {
         return try {
             val memos = memoDao.getArchivedMemos(accountKey).map { withResources(it) }
-            ApiResponse.Success(memos)
+            ApiResult.Success(memos)
         } catch (e: Exception) {
-            ApiResponse.Failure.Exception(e)
+            ApiResult.Failure.Exception(e)
         }
     }
 
@@ -65,11 +66,11 @@ class LocalDatabaseRepository(
         deferPush: Boolean,
         location: MemoLocation?,
         space: String?,
-    ): ApiResponse<MemoEntity> {
+    ): ApiResult<MemoEntity> {
         return try {
-            val now = Instant.now()
+            val now = Clock.System.now()
             val memo = MemoEntity(
-                identifier = UUID.randomUUID().toString(),
+                identifier = Uuid.random().toString(),
                 accountKey = accountKey,
                 content = content,
                 location = location,
@@ -93,9 +94,9 @@ class LocalDatabaseRepository(
                 )
             }
 
-            ApiResponse.Success(withResources(memo))
+            ApiResult.Success(withResources(memo))
         } catch (e: Exception) {
-            ApiResponse.Failure.Exception(e)
+            ApiResult.Failure.Exception(e)
         }
     }
 
@@ -109,12 +110,12 @@ class LocalDatabaseRepository(
         deferPush: Boolean,
         location: MemoLocationChange?,
         space: String?,
-    ): ApiResponse<MemoEntity> {
+    ): ApiResult<MemoEntity> {
         return try {
             val existingMemo = memoDao.getMemoById(identifier, accountKey)
-                ?: return ApiResponse.Failure.Exception(Exception(R.string.memo_not_found.string))
+                ?: return ApiResult.Failure.Exception(Exception(strings.memoNotFound))
 
-            val updatedAt = Instant.now()
+            val updatedAt = Clock.System.now()
             val updatedMemo = existingMemo.copy(
                 content = content ?: existingMemo.content,
                 location = if (location != null) location.value else existingMemo.location,
@@ -146,32 +147,32 @@ class LocalDatabaseRepository(
                 }
             }
 
-            ApiResponse.Success(withResources(updatedMemo))
+            ApiResult.Success(withResources(updatedMemo))
         } catch (e: Exception) {
-            ApiResponse.Failure.Exception(e)
+            ApiResult.Failure.Exception(e)
         }
     }
 
-    override suspend fun deleteMemo(identifier: String): ApiResponse<Unit> {
+    override suspend fun deleteMemo(identifier: String): ApiResult<Unit> {
         return try {
             val memo = memoDao.getMemoById(identifier, accountKey)
-                ?: return ApiResponse.Failure.Exception(Exception(R.string.memo_not_found.string))
+                ?: return ApiResult.Failure.Exception(Exception(strings.memoNotFound))
             memoDao.getMemoResources(identifier, accountKey).forEach { resource ->
                 deleteLocalFile(resource)
                 memoDao.deleteResource(resource)
             }
             memoDao.deleteMemo(memo)
-            ApiResponse.Success(Unit)
+            ApiResult.Success(Unit)
         } catch (e: Exception) {
-            ApiResponse.Failure.Exception(e)
+            ApiResult.Failure.Exception(e)
         }
     }
 
-    override suspend fun archiveMemo(identifier: String): ApiResponse<Unit> {
+    override suspend fun archiveMemo(identifier: String): ApiResult<Unit> {
         return try {
             val memo = memoDao.getMemoById(identifier, accountKey)
-                ?: return ApiResponse.Failure.Exception(Exception(R.string.memo_not_found.string))
-            val now = Instant.now()
+                ?: return ApiResult.Failure.Exception(Exception(strings.memoNotFound))
+            val now = Clock.System.now()
             memoDao.insertMemo(
                 memo.copy(
                     archived = true,
@@ -180,17 +181,17 @@ class LocalDatabaseRepository(
                     lastSyncedAt = now
                 )
             )
-            ApiResponse.Success(Unit)
+            ApiResult.Success(Unit)
         } catch (e: Exception) {
-            ApiResponse.Failure.Exception(e)
+            ApiResult.Failure.Exception(e)
         }
     }
 
-    override suspend fun restoreMemo(identifier: String): ApiResponse<Unit> {
+    override suspend fun restoreMemo(identifier: String): ApiResult<Unit> {
         return try {
             val memo = memoDao.getMemoById(identifier, accountKey)
-                ?: return ApiResponse.Failure.Exception(Exception(R.string.memo_not_found.string))
-            val now = Instant.now()
+                ?: return ApiResult.Failure.Exception(Exception(strings.memoNotFound))
+            val now = Clock.System.now()
             memoDao.insertMemo(
                 memo.copy(
                     archived = false,
@@ -199,13 +200,13 @@ class LocalDatabaseRepository(
                     lastSyncedAt = now
                 )
             )
-            ApiResponse.Success(Unit)
+            ApiResult.Success(Unit)
         } catch (e: Exception) {
-            ApiResponse.Failure.Exception(e)
+            ApiResult.Failure.Exception(e)
         }
     }
 
-    override suspend fun listTags(): ApiResponse<List<String>> {
+    override suspend fun listTags(): ApiResult<List<String>> {
         return try {
             val tags = memoDao.getAllMemos(accountKey)
                 .asSequence()
@@ -213,65 +214,65 @@ class LocalDatabaseRepository(
                 .filter { it.isNotBlank() }
                 .toSet()
                 .sorted()
-            ApiResponse.Success(tags)
+            ApiResult.Success(tags)
         } catch (e: Exception) {
-            ApiResponse.Failure.Exception(e)
+            ApiResult.Failure.Exception(e)
         }
     }
 
-    override suspend fun listResources(): ApiResponse<List<ResourceEntity>> {
+    override suspend fun listResources(): ApiResult<List<ResourceEntity>> {
         return try {
             val resources = memoDao.getAllResources(accountKey)
-            ApiResponse.Success(resources)
+            ApiResult.Success(resources)
         } catch (e: Exception) {
-            ApiResponse.Failure.Exception(e)
+            ApiResult.Failure.Exception(e)
         }
     }
 
     override suspend fun createResource(
         filename: String,
-        type: MediaType?,
-        contentUri: Uri,
+        mimeType: String?,
+        contentUri: PlatformUri,
         memoIdentifier: String?
-    ): ApiResponse<ResourceEntity> {
+    ): ApiResult<ResourceEntity> {
         return try {
             val uri = fileStorage.saveFile(
                 accountKey = accountKey,
-                sourceUri = contentUri,
-                filename = UUID.randomUUID().toString() + "_" + filename
+                sourceUri = contentUri.toAndroidUri(),
+                filename = Uuid.random().toString() + "_" + filename
             )
             val resource = ResourceEntity(
-                identifier = UUID.randomUUID().toString(),
+                identifier = Uuid.random().toString(),
                 remoteId = null,
                 accountKey = accountKey,
-                date = Instant.now(),
+                date = Clock.System.now(),
                 filename = filename,
                 uri = uri.toString(),
                 localUri = uri.toString(),
-                mimeType = type?.toString(),
+                mimeType = mimeType,
                 memoId = memoIdentifier
             )
             memoDao.insertResource(resource)
-            ApiResponse.Success(resource)
+            ApiResult.Success(resource)
         } catch (e: Exception) {
-            ApiResponse.Failure.Exception(e)
+            ApiResult.Failure.Exception(e)
         }
     }
 
-    override suspend fun deleteResource(identifier: String): ApiResponse<Unit> {
+    override suspend fun deleteResource(identifier: String): ApiResult<Unit> {
         return try {
             val resource = memoDao.getResourceById(identifier, accountKey)
-                ?: return ApiResponse.Failure.Exception(Exception(R.string.resource_not_found.string))
+                ?: return ApiResult.Failure.Exception(Exception(strings.resourceNotFound))
             deleteLocalFile(resource)
             memoDao.deleteResource(resource)
-            ApiResponse.Success(Unit)
+            ApiResult.Success(Unit)
         } catch (e: Exception) {
-            ApiResponse.Failure.Exception(e)
+            ApiResult.Failure.Exception(e)
         }
     }
 
-    override suspend fun getCurrentUser(): ApiResponse<User> {
-        return ApiResponse.Success(account.toUser())
+    override suspend fun getCurrentUser(): ApiResult<User> {
+        return ApiResult.Success(account.toUser())
     }
 
     private suspend fun withResources(memo: MemoEntity): MemoEntity {

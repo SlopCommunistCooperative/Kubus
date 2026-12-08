@@ -86,6 +86,7 @@ import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.ext.string
 import io.github.slopcommunistcooperative.meowmos.ui.security.AppLockGate
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
+import io.github.slopcommunistcooperative.meowmos.ui.util.currentAccountHttpClient
 import io.github.slopcommunistcooperative.meowmos.util.AppLanguage
 import io.github.slopcommunistcooperative.meowmos.viewmodel.UserStateViewModel
 import okhttp3.OkHttpClient
@@ -130,7 +131,7 @@ class MediaViewerActivity : FragmentActivity() {
                         imageUrls = imageUrls,
                         initialIndex = initialIndex,
                         caption = caption,
-                        okHttpClient = userStateViewModel.okHttpClient,
+                        okHttpClient = currentAccountHttpClient(),
                         onClose = ::finish
                     )
                 }

@@ -52,8 +52,9 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
-import com.skydoves.sandwich.suspendOnSuccess
+import io.github.slopcommunistcooperative.meowmos.data.model.suspendOnSuccess
 import kotlinx.coroutines.launch
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.mtls.MtlsManager
@@ -64,7 +65,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.component.Markdown
 import io.github.slopcommunistcooperative.meowmos.ui.util.rememberLocalNetworkPermissionRequest
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
 import io.github.slopcommunistcooperative.meowmos.viewmodel.LoginCompatibility
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -172,6 +173,8 @@ fun LoginPage(
         )
     }
 
+    val currentUser by userStateViewModel.currentUser.collectAsStateWithLifecycle()
+
     Scaffold(
         modifier = Modifier.imePadding(),
         containerColor = MaterialTheme.colorScheme.surface,
@@ -180,9 +183,9 @@ fun LoginPage(
         },
         topBar = {
             TopAppBar(
-                title = { Text(text = if (userStateViewModel.currentUser != null) R.string.add_account.string else R.string.app_name.string) },
+                title = { Text(text = if (currentUser != null) R.string.add_account.string else R.string.app_name.string) },
                 navigationIcon = {
-                    if (userStateViewModel.currentUser != null) {
+                    if (currentUser != null) {
                         IconButton(
                             shapes = IconButtonDefaults.shapes(),
                             onClick = { navController.popBackStackIfLifecycleIsResumed(lifecycleOwner) },

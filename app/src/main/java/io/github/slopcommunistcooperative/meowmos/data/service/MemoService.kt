@@ -1,6 +1,6 @@
 package io.github.slopcommunistcooperative.meowmos.data.service
 
-import com.skydoves.sandwich.ApiResponse
+import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -34,16 +34,16 @@ class MemoService @Inject constructor(
         accountService.getRepository().observeMemos()
     }
 
-    suspend fun sync(force: Boolean): ApiResponse<Unit> {
+    suspend fun sync(force: Boolean): ApiResult<Unit> {
         return syncMutex.withLock {
             val repo = getRepository()
             val now = System.currentTimeMillis()
             if (!force && repo === lastSyncedRepository && (now - lastSyncTime) <= syncThreshold) {
-                return@withLock ApiResponse.Success(Unit)
+                return@withLock ApiResult.Success(Unit)
             }
 
             val result = repo.sync()
-            if (result is ApiResponse.Success) {
+            if (result is ApiResult.Success) {
                 lastSyncedRepository = repo
                 lastSyncTime = now
             }

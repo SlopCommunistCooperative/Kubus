@@ -1,7 +1,7 @@
 package io.github.slopcommunistcooperative.meowmos.data.model
 
 import kotlinx.serialization.Serializable
-import java.time.Instant
+import kotlin.time.Instant
 
 enum class MemoVisibility {
     PRIVATE,

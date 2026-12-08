@@ -11,7 +11,8 @@ import io.github.slopcommunistcooperative.meowmos.data.model.User
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.time.Instant
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 @Entity(
     tableName = "space_memos",
@@ -36,7 +37,7 @@ data class SpaceMemoEntity(
     val resourcesJson: String = "[]",
     val needsSync: Boolean = false,
     val isDeleted: Boolean = false,
-    val lastModified: Instant = Instant.now(),
+    val lastModified: Instant = Clock.System.now(),
     val lastSyncedAt: Instant? = null,
     val baseContent: String? = null,
     val resourcesEdited: Boolean = false,
@@ -95,7 +96,7 @@ internal fun encodeSpaceResources(resources: List<Resource>): String {
         resources.map {
             PersistedSpaceResource(
                 remoteId = it.remoteId,
-                dateEpochMilli = it.date.toEpochMilli(),
+                dateEpochMilli = it.date.toEpochMilliseconds(),
                 filename = it.filename,
                 mimeType = it.mimeType,
                 uri = it.uri,
@@ -111,7 +112,7 @@ internal fun decodeSpaceResources(raw: String): List<Resource> {
         spaceResourceJson.decodeFromString<List<PersistedSpaceResource>>(raw).map {
             Resource(
                 remoteId = it.remoteId,
-                date = Instant.ofEpochMilli(it.dateEpochMilli),
+                date = Instant.fromEpochMilliseconds(it.dateEpochMilli),
                 filename = it.filename,
                 mimeType = it.mimeType,
                 uri = it.uri,

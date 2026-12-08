@@ -1,6 +1,7 @@
 package io.github.slopcommunistcooperative.meowmos.data.model
 
-import java.time.Instant
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 sealed class Account {
     fun accountKey(): String = when (this) {
@@ -45,9 +46,9 @@ private fun MemosAccount.toUser(): User {
     val visibility = MemoVisibility.entries.firstOrNull { it.name == defaultVisibility }
         ?: MemoVisibility.PRIVATE
     val startDate = if (startDateEpochSecond > 0L) {
-        Instant.ofEpochSecond(startDateEpochSecond)
+        Instant.fromEpochSeconds(startDateEpochSecond)
     } else {
-        Instant.now()
+        Clock.System.now()
     }
     return User(
         identifier = remoteIdentifier,
@@ -62,7 +63,7 @@ private fun MemosAccount.toUser(): User {
 private fun MemosAccount.withUser(user: User): MemosAccount {
     return copy(
         name = user.name,
-        startDateEpochSecond = user.startDate.epochSecond,
+        startDateEpochSecond = user.startDate.epochSeconds,
         defaultVisibility = user.defaultVisibility.name,
         avatarUrl = user.avatarUrl ?: "",
         role = if (user.role != UserRole.UNKNOWN) user.role.name else role,
@@ -70,7 +71,7 @@ private fun MemosAccount.withUser(user: User): MemosAccount {
 }
 
 private fun LocalAccount.toUser(): User {
-    val startDate = Instant.ofEpochSecond(startDateEpochSecond.coerceAtLeast(0L))
+    val startDate = Instant.fromEpochSeconds(startDateEpochSecond.coerceAtLeast(0L))
     return User(
         identifier = "local",
         name = "Local Account",
@@ -80,6 +81,6 @@ private fun LocalAccount.toUser(): User {
 
 private fun LocalAccount.withUser(user: User): LocalAccount {
     return copy(
-        startDateEpochSecond = user.startDate.epochSecond
+        startDateEpochSecond = user.startDate.epochSeconds
     )
 }

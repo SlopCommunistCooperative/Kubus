@@ -1,55 +1,43 @@
 package io.github.slopcommunistcooperative.meowmos.ext
 
-import com.skydoves.sandwich.ApiResponse
-import com.skydoves.sandwich.StatusCode
-import com.skydoves.sandwich.message
-import com.skydoves.sandwich.retrofit.errorBody
-import com.skydoves.sandwich.retrofit.serialization.deserializeErrorBody
-import com.skydoves.sandwich.retrofit.statusCode
-import kotlinx.serialization.json.Json
+import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.constant.KubusException
-import io.github.slopcommunistcooperative.meowmos.data.model.ErrorMessage
-import timber.log.Timber
+import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
 
-fun <T> ApiResponse<T>.getErrorMessage(): String {
-    if (this is ApiResponse.Failure.Error) {
-        try {
-            val errorMessage: ErrorMessage? = this.deserializeErrorBody(Json { ignoreUnknownKeys = true })
-            if (errorMessage != null) {
-                return errorMessage.message
+fun <T> ApiResult<T>.getErrorMessage(): String = when (this) {
+    is ApiResult.Success -> ""
+    is ApiResult.Failure.Error -> message
+    is ApiResult.Failure.Exception -> {
+        val throwable = this.throwable
+        if (throwable is KubusException) {
+            when (throwable.code) {
+                KubusException.Code.INVALID_ACCESS_TOKEN -> R.string.invalid_access_token.string
+                KubusException.Code.ACCESS_TOKEN_INVALID -> R.string.access_token_invalid_relogin.string
+                KubusException.Code.INVALID_SERVER -> R.string.invalid_server.string
+                else -> throwable.localizedMessage ?: throwable.message ?: throwable.toString()
             }
-        } catch (e: Throwable) {
-            Timber.d(e)
+        } else {
+            throwable.localizedMessage ?: throwable.message ?: throwable.toString()
         }
-        return this.errorBody?.string() ?: this.message()
     }
-
-    if (this is ApiResponse.Failure.Exception) {
-        return this.throwable.localizedMessage ?: this.message()
-    }
-    return ""
 }
 
-suspend inline fun <T> ApiResponse<T>.suspendOnErrorMessage(crossinline block: suspend (message: String) -> Unit): ApiResponse<T> {
-    if (this is ApiResponse.Failure.Error) {
-        block(getErrorMessage())
-    } else if (this is ApiResponse.Failure.Exception) {
+suspend inline fun <T> ApiResult<T>.suspendOnErrorMessage(
+    crossinline block: suspend (message: String) -> Unit,
+): ApiResult<T> {
+    if (this is ApiResult.Failure) {
         block(getErrorMessage())
     }
-
     return this
 }
 
-suspend inline fun <T> ApiResponse<T>.suspendOnNotLogin(crossinline block: suspend ApiResponse.Failure<Nothing>.() -> Unit): ApiResponse<T> {
-    if (this is ApiResponse.Failure.Exception) {
-        if (this.throwable == KubusException.notLogin) {
-            block(this)
-        }
-    }
-    if (this is ApiResponse.Failure.Error) {
-        if (this.statusCode == StatusCode.Unauthorized) {
-            block(this)
-        }
+suspend inline fun <T> ApiResult<T>.suspendOnNotLogin(
+    crossinline block: suspend ApiResult.Failure.() -> Unit,
+): ApiResult<T> {
+    if (this is ApiResult.Failure.Exception && this.throwable == KubusException.notLogin) {
+        block(this)
+    } else if (this is ApiResult.Failure.Error && this.statusCode == ApiResult.HTTP_UNAUTHORIZED) {
+        block(this)
     }
     return this
 }

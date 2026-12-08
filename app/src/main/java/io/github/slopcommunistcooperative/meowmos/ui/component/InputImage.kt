@@ -31,7 +31,8 @@ import kotlinx.coroutines.launch
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.ResourceEntity
 import io.github.slopcommunistcooperative.meowmos.ext.string
-import io.github.slopcommunistcooperative.meowmos.viewmodel.LocalUserState
+import io.github.slopcommunistcooperative.meowmos.ui.util.currentAccountHttpClient
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
 import io.github.slopcommunistcooperative.meowmos.viewmodel.MemoInputViewModel
 
 @Composable
@@ -43,12 +44,13 @@ fun InputImage(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val userStateViewModel = LocalUserState.current
-    val imageLoader = remember(context, userStateViewModel.okHttpClient) {
+    val okHttpClient = currentAccountHttpClient()
+    val imageLoader = remember(context, okHttpClient) {
         ImageLoader.Builder(context)
             .components {
                 add(
                     OkHttpNetworkFetcherFactory(
-                        callFactory = { userStateViewModel.okHttpClient }
+                        callFactory = { okHttpClient }
                     )
                 )
             }

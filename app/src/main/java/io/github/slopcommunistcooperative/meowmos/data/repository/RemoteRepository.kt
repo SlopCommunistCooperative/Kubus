@@ -1,6 +1,6 @@
 package io.github.slopcommunistcooperative.meowmos.data.repository
 
-import com.skydoves.sandwich.ApiResponse
+import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
 import io.github.slopcommunistcooperative.meowmos.data.model.Memo
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocation
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocationChange
@@ -9,7 +9,7 @@ import io.github.slopcommunistcooperative.meowmos.data.model.Resource
 import io.github.slopcommunistcooperative.meowmos.data.model.User
 import okhttp3.MediaType
 import java.io.InputStream
-import java.time.Instant
+import kotlin.time.Instant
 
 abstract class RemoteRepository {
     internal abstract val accountKey: String
@@ -18,20 +18,20 @@ abstract class RemoteRepository {
         parent: String,
         pageSize: Int,
         pageToken: String? = null,
-    ): ApiResponse<Pair<List<Memo>, String?>>
+    ): ApiResult<Pair<List<Memo>, String?>>
 
     internal abstract suspend fun createComment(
         parent: String,
         content: String,
         visibility: MemoVisibility,
         space: String?,
-    ): ApiResponse<Memo>
+    ): ApiResult<Memo>
 
-    abstract suspend fun listMemos(): ApiResponse<List<Memo>>
-    abstract suspend fun listArchivedMemos(): ApiResponse<List<Memo>>
+    abstract suspend fun listMemos(): ApiResult<List<Memo>>
+    abstract suspend fun listArchivedMemos(): ApiResult<List<Memo>>
 
-    open suspend fun getMemo(remoteId: String): ApiResponse<Memo> =
-        ApiResponse.Failure.Exception(UnsupportedOperationException("getMemo not supported"))
+    open suspend fun getMemo(remoteId: String): ApiResult<Memo> =
+        ApiResult.Failure.Exception(UnsupportedOperationException("getMemo not supported"))
 
     abstract suspend fun createMemo(
         content: String,
@@ -41,7 +41,7 @@ abstract class RemoteRepository {
         createdAt: Instant? = null,
         location: MemoLocation? = null,
         space: String? = null,
-    ): ApiResponse<Memo>
+    ): ApiResult<Memo>
 
     abstract suspend fun updateMemo(
         remoteId: String,
@@ -53,11 +53,11 @@ abstract class RemoteRepository {
         archived: Boolean? = null,
         location: MemoLocationChange? = null,
         space: String? = null,
-    ): ApiResponse<Memo>
+    ): ApiResult<Memo>
 
-    abstract suspend fun deleteMemo(remoteId: String): ApiResponse<Unit>
+    abstract suspend fun deleteMemo(remoteId: String): ApiResult<Unit>
 
-    abstract suspend fun listResources(): ApiResponse<List<Resource>>
+    abstract suspend fun listResources(): ApiResult<List<Resource>>
 
     abstract suspend fun createResource(
         filename: String,
@@ -65,8 +65,8 @@ abstract class RemoteRepository {
         contentLength: Long?,
         openInputStream: () -> InputStream,
         memoRemoteId: String? = null
-    ): ApiResponse<Resource>
+    ): ApiResult<Resource>
 
-    abstract suspend fun deleteResource(remoteId: String): ApiResponse<Unit>
-    abstract suspend fun getCurrentUser(): ApiResponse<User>
+    abstract suspend fun deleteResource(remoteId: String): ApiResult<Unit>
+    abstract suspend fun getCurrentUser(): ApiResult<User>
 }

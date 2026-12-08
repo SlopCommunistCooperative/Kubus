@@ -10,7 +10,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import io.github.slopcommunistcooperative.meowmos.data.model.DailyUsageStat
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
-import java.time.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 
 @Composable
 fun HeatmapStat(day: DailyUsageStat) {
@@ -26,7 +28,8 @@ fun HeatmapStat(day: DailyUsageStat) {
         Modifier.fillMaxSize().aspectRatio(1f, true).background(color),
         contentAlignment = Alignment.Center,
     ) {
-        if (day.date == LocalDate.now()) {
+        val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+        if (day.date == today) {
             Box(
                 Modifier.fillMaxSize(0.35f).background(
                     if (day.count >= 5) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,

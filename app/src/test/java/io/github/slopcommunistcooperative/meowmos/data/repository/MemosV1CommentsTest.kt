@@ -1,10 +1,7 @@
 package io.github.slopcommunistcooperative.meowmos.data.repository
 
-import com.skydoves.sandwich.ApiResponse
-import com.skydoves.sandwich.StatusCode
-import com.skydoves.sandwich.getOrThrow
-import com.skydoves.sandwich.retrofit.adapters.ApiResponseCallAdapterFactory
-import com.skydoves.sandwich.retrofit.statusCode
+import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
+import io.github.slopcommunistcooperative.meowmos.data.model.getOrThrow
 import io.github.slopcommunistcooperative.meowmos.data.api.MemosApiPathInterceptor
 import io.github.slopcommunistcooperative.meowmos.data.api.MemosV1Api
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
@@ -127,7 +124,7 @@ class MemosV1CommentsTest {
             val wire = Wire("failed-comment-$version", version) { 404 to "{}" }
 
             val response = wire.repository.createComment("memos/note", "reply", MemoVisibility.PRIVATE, null)
-            assertEquals(StatusCode.NotFound, (response as ApiResponse.Failure.Error).statusCode)
+            assertEquals(ApiResult.HTTP_NOT_FOUND, (response as ApiResult.Failure.Error).statusCode)
             assertEquals(listOf(route), wire.requests.filter { it.method == "POST" }.map { it.url.encodedPath })
         }
     }
@@ -136,8 +133,8 @@ class MemosV1CommentsTest {
         for (version in listOf(null, "dev", "0.26.0")) {
             val wire = Wire("unknown-comment-$version", version) { 200 to """{"name":"memos/unsafe"}""" }
 
-            assertTrue(wire.repository.createComment("memos/note", "reply", MemoVisibility.PRIVATE, null) is ApiResponse.Failure<*>)
-            assertTrue(wire.repository.listComments("memos/note", 1) is ApiResponse.Failure<*>)
+            assertTrue(wire.repository.createComment("memos/note", "reply", MemoVisibility.PRIVATE, null) is ApiResult.Failure)
+            assertTrue(wire.repository.listComments("memos/note", 1) is ApiResult.Failure)
             assertTrue(wire.requests.isNotEmpty())
             assertTrue(wire.requests.all { it.method == "GET" && it.url.encodedPath.endsWith("/instance/profile") })
         }
@@ -185,7 +182,7 @@ class MemosV1CommentsTest {
             val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
             val api = Retrofit.Builder().baseUrl(url).client(client)
                 .addConverterFactory(json.asConverterFactory(mediaType))
-                .addCallAdapterFactory(ApiResponseCallAdapterFactory.create())
+                
                 .build().create(MemosV1Api::class.java)
             repository = MemosV1Repository(api, Account.MemosV1(MemosAccount(host = url, remoteIdentifier = "users/a")))
         }

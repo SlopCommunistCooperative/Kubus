@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.Flow
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoWithResources
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.ResourceEntity
-import java.time.Instant
+import kotlin.time.Instant
 
 @Dao
 interface MemoDao {

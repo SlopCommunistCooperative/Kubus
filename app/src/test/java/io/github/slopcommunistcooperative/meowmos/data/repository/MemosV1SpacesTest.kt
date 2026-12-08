@@ -1,8 +1,7 @@
 package io.github.slopcommunistcooperative.meowmos.data.repository
 
-import com.skydoves.sandwich.ApiResponse
-import com.skydoves.sandwich.getOrThrow
-import com.skydoves.sandwich.retrofit.adapters.ApiResponseCallAdapterFactory
+import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
+import io.github.slopcommunistcooperative.meowmos.data.model.getOrThrow
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -95,7 +94,7 @@ class MemosV1SpacesTest {
                 403 to "{}"
             }
         }
-        assertTrue(repository.listSpaceMemos(family) is ApiResponse.Failure<*>)
+        assertTrue(repository.listSpaceMemos(family) is ApiResult.Failure)
     }
 
     @Test fun olderServerWithoutSpacesStillAllowsPersonalMemos() = runTest {
@@ -194,7 +193,7 @@ class MemosV1SpacesTest {
             }.build()
         val api = Retrofit.Builder().baseUrl(url).client(client)
             .addConverterFactory(json.asConverterFactory(mediaType))
-            .addCallAdapterFactory(ApiResponseCallAdapterFactory.create())
+            
             .build().create(MemosV1Api::class.java)
         return MemosV1Repository(api, Account.MemosV1(MemosAccount(host = url, remoteIdentifier = "users/a")))
     }

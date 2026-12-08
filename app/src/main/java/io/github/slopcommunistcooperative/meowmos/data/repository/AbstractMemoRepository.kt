@@ -1,7 +1,6 @@
 package io.github.slopcommunistcooperative.meowmos.data.repository
 
-import android.net.Uri
-import com.skydoves.sandwich.ApiResponse
+import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,40 +11,40 @@ import io.github.slopcommunistcooperative.meowmos.data.local.entity.ResourceEnti
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocation
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocationChange
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
+import io.github.slopcommunistcooperative.meowmos.data.model.PlatformUri
 import io.github.slopcommunistcooperative.meowmos.data.model.SyncStatus
 import io.github.slopcommunistcooperative.meowmos.data.model.User
-import okhttp3.MediaType
 
 abstract class AbstractMemoRepository {
     private val _syncStatus = MutableStateFlow(SyncStatus())
     open val syncStatus: StateFlow<SyncStatus> = _syncStatus.asStateFlow()
 
-    abstract suspend fun listMemos(): ApiResponse<List<MemoEntity>>
-    abstract suspend fun listArchivedMemos(): ApiResponse<List<MemoEntity>>
+    abstract suspend fun listMemos(): ApiResult<List<MemoEntity>>
+    abstract suspend fun listArchivedMemos(): ApiResult<List<MemoEntity>>
     abstract suspend fun getMemo(identifier: String): MemoEntity?
-    abstract suspend fun createMemo(content: String, visibility: MemoVisibility, resources: List<ResourceEntity>, tags: List<String>? = null, deferPush: Boolean = false, location: MemoLocation? = null, space: String? = null): ApiResponse<MemoEntity>
-    abstract suspend fun updateMemo(identifier: String, content: String? = null, resources: List<ResourceEntity>? = null, visibility: MemoVisibility? = null, tags: List<String>? = null, pinned: Boolean? = null, deferPush: Boolean = false, location: MemoLocationChange? = null, space: String? = null): ApiResponse<MemoEntity>
+    abstract suspend fun createMemo(content: String, visibility: MemoVisibility, resources: List<ResourceEntity>, tags: List<String>? = null, deferPush: Boolean = false, location: MemoLocation? = null, space: String? = null): ApiResult<MemoEntity>
+    abstract suspend fun updateMemo(identifier: String, content: String? = null, resources: List<ResourceEntity>? = null, visibility: MemoVisibility? = null, tags: List<String>? = null, pinned: Boolean? = null, deferPush: Boolean = false, location: MemoLocationChange? = null, space: String? = null): ApiResult<MemoEntity>
     open suspend fun flushPendingPush(identifier: String) = Unit
-    abstract suspend fun deleteMemo(identifier: String): ApiResponse<Unit>
-    abstract suspend fun archiveMemo(identifier: String): ApiResponse<Unit>
-    abstract suspend fun restoreMemo(identifier: String): ApiResponse<Unit>
+    abstract suspend fun deleteMemo(identifier: String): ApiResult<Unit>
+    abstract suspend fun archiveMemo(identifier: String): ApiResult<Unit>
+    abstract suspend fun restoreMemo(identifier: String): ApiResult<Unit>
 
-    abstract suspend fun listTags(): ApiResponse<List<String>>
+    abstract suspend fun listTags(): ApiResult<List<String>>
 
-    abstract suspend fun listResources(): ApiResponse<List<ResourceEntity>>
-    abstract suspend fun createResource(filename: String, type: MediaType?, contentUri: Uri, memoIdentifier: String? = null): ApiResponse<ResourceEntity>
-    abstract suspend fun deleteResource(identifier: String): ApiResponse<Unit>
+    abstract suspend fun listResources(): ApiResult<List<ResourceEntity>>
+    abstract suspend fun createResource(filename: String, mimeType: String?, contentUri: PlatformUri, memoIdentifier: String? = null): ApiResult<ResourceEntity>
+    abstract suspend fun deleteResource(identifier: String): ApiResult<Unit>
 
-    abstract suspend fun getCurrentUser(): ApiResponse<User>
+    abstract suspend fun getCurrentUser(): ApiResult<User>
 
     open fun observeMemos(): Flow<List<MemoEntity>> = emptyFlow()
 
-    open suspend fun cacheResourceFile(identifier: String, downloadedUri: Uri): ApiResponse<Unit> {
-        return ApiResponse.Success(Unit)
+    open suspend fun cacheResourceFile(identifier: String, downloadedUri: PlatformUri): ApiResult<Unit> {
+        return ApiResult.Success(Unit)
     }
 
-    open suspend fun sync(): ApiResponse<Unit> {
-        return ApiResponse.Success(Unit)
+    open suspend fun sync(): ApiResult<Unit> {
+        return ApiResult.Success(Unit)
     }
 
     open fun close() = Unit

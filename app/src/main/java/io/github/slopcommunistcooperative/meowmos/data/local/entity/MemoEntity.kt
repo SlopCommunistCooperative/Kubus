@@ -8,7 +8,8 @@ import androidx.room.PrimaryKey
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoRepresentable
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocation
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
-import java.time.Instant
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 @Entity(
     tableName = "memos",
@@ -29,7 +30,7 @@ data class MemoEntity(
     override val archived: Boolean = false,
     val needsSync: Boolean = true,
     val isDeleted: Boolean = false,
-    val lastModified: Instant = Instant.now(),
+    val lastModified: Instant = Clock.System.now(),
     val lastSyncedAt: Instant? = null,
     @Embedded(prefix = "location_")
     override val location: MemoLocation? = null,

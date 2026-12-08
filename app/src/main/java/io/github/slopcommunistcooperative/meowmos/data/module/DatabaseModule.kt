@@ -9,6 +9,7 @@ import dagger.hilt.components.SingletonComponent
 import io.github.slopcommunistcooperative.meowmos.data.local.FileStorage
 import io.github.slopcommunistcooperative.meowmos.data.local.KubusDatabase
 import io.github.slopcommunistcooperative.meowmos.data.local.dao.MemoDao
+import io.github.slopcommunistcooperative.meowmos.data.platform.AppStrings
 import io.github.slopcommunistcooperative.meowmos.data.repository.LocalDatabaseRepository
 import javax.inject.Singleton
 
@@ -34,6 +35,7 @@ object DatabaseModule {
     @Provides
     fun provideLocalDatabaseRepository(
         memoDao: MemoDao,
-        fileStorage: FileStorage
-    ) = LocalDatabaseRepository(memoDao, fileStorage)
+        fileStorage: FileStorage,
+        strings: AppStrings,
+    ) = LocalDatabaseRepository(memoDao, fileStorage, strings = strings)
 } 
