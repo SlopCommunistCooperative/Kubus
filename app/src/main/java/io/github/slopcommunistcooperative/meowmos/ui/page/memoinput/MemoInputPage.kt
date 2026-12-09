@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -95,6 +96,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
 import io.github.slopcommunistcooperative.meowmos.ui.util.LocalContainerTransformScene
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.NewMemoBackgroundKey
 import io.github.slopcommunistcooperative.meowmos.ui.util.SharedBackground
+import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerChromeReveal
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
@@ -166,6 +168,16 @@ fun MemoInputPage(
     var preview by rememberSaveable { mutableStateOf(false) }
     var pinOverride by rememberSaveable { mutableStateOf<Boolean?>(null) }
     val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    fun dismissKeyboardAndPop(requireResumed: Boolean = false) {
+        focusManager.clearFocus(force = true)
+        keyboardController?.hide()
+        if (requireResumed) {
+            navController.popBackStackIfLifecycleIsResumed(lifecycleOwner)
+        } else {
+            navController.popBackStack()
+        }
+    }
     var text by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         mutableStateOf(TextFieldValue(initialDraft.second, TextRange(initialDraft.second.length)))
     }
@@ -260,7 +272,7 @@ fun MemoInputPage(
             }
             response.suspendOnSuccess {
                 exiting = true
-                navController.popBackStack()
+                dismissKeyboardAndPop()
             }.suspendOnErrorMessage { message ->
                 snackbarState.showSnackbar(message)
             }
@@ -270,7 +282,7 @@ fun MemoInputPage(
         if (autosaveEnabled && isUntouchedExistingMemo()) {
             baseline?.let { savePin(it.identifier) }
             exiting = true
-            navController.popBackStack()
+            dismissKeyboardAndPop()
             return@launch
         }
 
@@ -279,7 +291,7 @@ fun MemoInputPage(
                 savePin(data.identifier)
                 exiting = true
                 memosViewModel.refreshLocalSnapshot()
-                navController.popBackStack()
+                dismissKeyboardAndPop()
             }.suspendOnErrorMessage { message ->
                 snackbarState.showSnackbar(message)
             }
@@ -290,7 +302,7 @@ fun MemoInputPage(
             viewModel.editMemo(it.identifier, content, currentVisibility, tags.toList(), locationState.value, spaceForUpdate()).suspendOnSuccess {
                 savePin(data.identifier)
                 memosViewModel.refreshLocalSnapshot()
-                navController.popBackStack()
+                dismissKeyboardAndPop()
             }.suspendOnErrorMessage { message ->
                 snackbarState.showSnackbar(message)
             }
@@ -304,7 +316,7 @@ fun MemoInputPage(
             locationState = MemoLocationChange(null)
             viewModel.updateDraft("")
             memosViewModel.refreshLocalSnapshot()
-            navController.popBackStack()
+            dismissKeyboardAndPop()
         }.suspendOnErrorMessage { message ->
             snackbarState.showSnackbar(message)
         }
@@ -333,7 +345,7 @@ fun MemoInputPage(
                 }
                 exiting = true
                 memosViewModel.refreshLocalSnapshot()
-                navController.popBackStackIfLifecycleIsResumed(lifecycleOwner)
+                dismissKeyboardAndPop(requireResumed = true)
             }
             return
         }
@@ -348,7 +360,7 @@ fun MemoInputPage(
         ) {
             showExitConfirmation = true
         } else {
-            navController.popBackStackIfLifecycleIsResumed(lifecycleOwner)
+            dismissKeyboardAndPop(requireResumed = true)
         }
     }
 
@@ -391,6 +403,8 @@ fun MemoInputPage(
     }
 
     val canSubmit = initialized && (title.isNotBlank() || text.text.isNotBlank() || uploadResources.isNotEmpty())
+    val activeAccount = currentAccount ?: userStateViewModel.currentAccount.value
+    val chromeReveal = rememberContainerChromeReveal()
     val metadata = remember(text.text) { editorMetadata(text.text) }
     val tags by memosViewModel.tags.collectAsStateWithLifecycle()
     val shared = currentSpace != null || currentVisibility != MemoVisibility.PRIVATE
@@ -406,6 +420,7 @@ fun MemoInputPage(
             labels = listOf(stringResource(R.string.kubus_write), stringResource(R.string.kubus_preview)),
             selectedIndex = if (preview) 1 else 0,
             onSelect = {
+                if (!initialized) return@KubusSegments
                 preview = it == 1
                 if (preview) focusManager.clearFocus()
             },
@@ -417,28 +432,30 @@ fun MemoInputPage(
         modifier = Modifier.imePadding(),
         containerColor = scheme.surface,
         topBar = {
-            MemoInputTopBar(
-                isEditMode = memoIdentifier != null,
-                initialized = initialized,
-                onClose = { handleExit() },
-                mode = { if (initialized && !stackHeader) modeSelector() },
-            )
+            Box(chromeReveal.chrome(slot = 0)) {
+                MemoInputTopBar(
+                    isEditMode = memoIdentifier != null,
+                    initialized = initialized,
+                    onClose = { handleExit() },
+                    mode = { if (!stackHeader) modeSelector() },
+                )
+            }
         },
-        bottomBar = bottomBar@{
-            if (!initialized) return@bottomBar
-            Column(Modifier.fillMaxWidth().background(KubusTheme.colors.cardSurface).navigationBarsPadding()) {
+        bottomBar = {
+            Column(Modifier.fillMaxWidth().then(chromeReveal.chrome(slot = 2)).background(KubusTheme.colors.cardSurface).navigationBarsPadding()) {
                 MemoInputBottomBar(
-                    currentAccount = currentAccount,
+                    currentAccount = activeAccount,
                     currentVisibility = currentVisibility,
                     showSpaceVisibility = currentSpace != null,
                     visibilityMenuExpanded = visibilityMenuExpanded,
-                    onVisibilityExpandedChange = { visibilityMenuExpanded = it },
-                    onVisibilitySelected = { currentVisibility = it },
+                    onVisibilityExpandedChange = { if (initialized) visibilityMenuExpanded = it },
+                    onVisibilitySelected = { if (initialized) currentVisibility = it },
                     preview = preview,
-                    onHashTagClick = { text = replaceSelection(text, "#") },
-                    onPickImage = { pickImages.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
-                    onPickAttachment = { pickAttachment.launch(arrayOf("*/*")) },
+                    onHashTagClick = { if (initialized) text = replaceSelection(text, "#") },
+                    onPickImage = { if (initialized) pickImages.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+                    onPickAttachment = { if (initialized) pickAttachment.launch(arrayOf("*/*")) },
                     onTakePhoto = {
+                        if (!initialized) return@MemoInputBottomBar
                         try {
                             val uri = KubusFileProvider.getImageUri(navController.context)
                             photoImageUri = uri
@@ -449,9 +466,9 @@ fun MemoInputPage(
                             }
                         }
                     },
-                    showLocation = currentAccount is Account.Local || currentAccount is Account.MemosV1,
-                    onLocationClick = { showLocationDialog = true },
-                    onFormat = { text = applyMarkdownFormatToText(text, it) },
+                    showLocation = activeAccount is Account.Local || activeAccount is Account.MemosV1,
+                    onLocationClick = { if (initialized) showLocationDialog = true },
+                    onFormat = { if (initialized) text = applyMarkdownFormatToText(text, it) },
                 )
                 Row(
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
@@ -459,7 +476,8 @@ fun MemoInputPage(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     FilledTonalButton(
-                        onClick = { pinOverride = !pinned },
+                        onClick = { if (initialized) pinOverride = !pinned },
+                        enabled = initialized,
                         shapes = kubusButtonShapes(),
                         modifier = Modifier.heightIn(min = 48.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(
@@ -507,22 +525,25 @@ fun MemoInputPage(
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).height(editorHeight),
             ) {
-                if (initialized && stackHeader) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
+                if (stackHeader) {
+                    Row(Modifier.fillMaxWidth().then(chromeReveal.chrome(slot = 1)).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
                         modeSelector()
                     }
                 }
-                if (currentAccount != null && currentAccount !is Account.Local) {
+                if (activeAccount != null && activeAccount !is Account.Local) {
                     val personal = {
-                        selectSpace(null)
-                        currentVisibility = MemoVisibility.PRIVATE
+                        if (initialized) {
+                            selectSpace(null)
+                            currentVisibility = MemoVisibility.PRIVATE
+                        }
                     }
-                    val track = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                    if (currentAccount is Account.MemosV1) {
+                    val track = Modifier.then(chromeReveal.chrome(slot = 1)).padding(horizontal = 16.dp, vertical = 4.dp)
+                    if (activeAccount is Account.MemosV1) {
                         KubusSegmentTrack(track) {
                             MemoSpacePicker(
                                 spaces, currentSpace, rememberedSpace, active = shared,
-                                modifier = Modifier.weight(1f), onSelect = ::selectSpace,
+                                modifier = Modifier.weight(1f),
+                                onSelect = { if (initialized) selectSpace(it) },
                             )
                             KubusSegment(!shared, personal, Modifier.weight(1f)) {
                                 Text(stringResource(R.string.kubus_personal), style = MaterialTheme.typography.labelLarge)
@@ -533,6 +554,7 @@ fun MemoInputPage(
                             labels = listOf(stringResource(R.string.kubus_family_space), stringResource(R.string.kubus_personal)),
                             selectedIndex = if (shared) 0 else 1,
                             onSelect = { index ->
+                                if (!initialized) return@KubusSegments
                                 if (index == 1) personal()
                                 else if (!shared) coroutineScope.launch { snackbarState.showSnackbar(noFamilySpace) }
                             },
@@ -550,7 +572,9 @@ fun MemoInputPage(
                         .padding(top = KubusSpacing.Sm, bottom = KubusSpacing.PageInset),
                 ) {
                     if (!initialized) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            if (transformKey == null) CircularProgressIndicator()
+                        }
                         return@SharedBackground
                     }
                     MemoInputEditor(
@@ -585,6 +609,7 @@ fun MemoInputPage(
                         host = currentHost,
                         taskCount = taskCount,
                         accessoryMaxHeight = maxOf(88.dp, editorHeight / 4),
+                        autoFocusEnabled = initialized && !preview,
                         tags = {
                             if (tags.isNotEmpty() && !preview) LazyRow(
                                 contentPadding = PaddingValues(
@@ -632,7 +657,7 @@ fun MemoInputPage(
                 loadContent("")
                 locationState = MemoLocationChange(null)
                 if (memoIdentifier == null && shareContent == null) viewModel.updateDraft("")
-                navController.popBackStackIfLifecycleIsResumed(lifecycleOwner)
+                dismissKeyboardAndPop(requireResumed = true)
             },
             onDismiss = {
                 showExitConfirmation = false
@@ -744,8 +769,6 @@ fun MemoInputPage(
         editorRestored = true
         currentAccount = account
         initialized = true
-        delay(300)
-        if (!preview) focusRequester.requestFocus()
     }
 
     // Restarts per change; a restart cancels a previous run still waiting for the autosave mutex,

@@ -483,6 +483,7 @@ internal fun MemoInputEditor(
     host: String,
     taskCount: String?,
     accessoryMaxHeight: Dp,
+    autoFocusEnabled: Boolean = true,
     tags: @Composable () -> Unit = {},
 ) {
     val imageResources = remember(uploadResources) {
@@ -550,7 +551,10 @@ internal fun MemoInputEditor(
             BasicTextField(
                 value = text,
                 onValueChange = onTextChange,
-                modifier = Modifier.fillMaxWidth().weight(1f).autoFocusKeyboard(focusRequester = focusRequester),
+                modifier = Modifier.fillMaxWidth().weight(1f).autoFocusKeyboard(
+                    enabled = autoFocusEnabled,
+                    focusRequester = focusRequester,
+                ),
                 textStyle = inputStyle.copy(color = scheme.onSurface),
                 cursorBrush = SolidColor(scheme.primary),
                 interactionSource = interaction,

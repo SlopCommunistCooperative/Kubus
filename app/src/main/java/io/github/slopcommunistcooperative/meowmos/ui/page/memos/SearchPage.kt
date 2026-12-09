@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -14,22 +15,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SearchBar
-import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -39,11 +40,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -224,11 +228,13 @@ private fun SearchTagsPanel(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun MemoSearchBar(searchText: TextFieldState, onBack: () -> Unit) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val scheme = MaterialTheme.colorScheme
     val leadingInteractionSource = remember { MutableInteractionSource() }
     val trailingInteractionSource = remember { MutableInteractionSource() }
     val leadingPressed by leadingInteractionSource.collectIsPressedAsState()
@@ -252,50 +258,73 @@ internal fun MemoSearchBar(searchText: TextFieldState, onBack: () -> Unit) {
             bottomEnd = endCornerRadius,
         )
     }
-    SearchBar(
-        state = rememberSearchBarState(),
+    Surface(
         modifier = Modifier
-            .windowInsetsPadding(SearchBarDefaults.windowInsets)
+            .statusBarsPadding()
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .height(56.dp),
         shape = searchBarShape,
-        colors = SearchBarDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ),
-        inputField = {
-            SearchBarDefaults.InputField(
-                state = searchText,
-                onSearch = { focusManager.clearFocus() },
-                // Results occupy this route's list pane, rather than an overlay.
-                expanded = false,
-                onExpandedChange = {},
-                modifier = Modifier.focusRequester(focusRequester),
-                placeholder = { Text(stringResource(R.string.search)) },
-                leadingIcon = {
-                    ActionIconButton(
-                        label = stringResource(R.string.back),
-                        onClick = onBack,
-                        interactionSource = leadingInteractionSource,
-                    ) {
-                        Icon(ImageVector.vectorResource(R.drawable.symbol_arrow_back), contentDescription = null)
-                    }
+        color = scheme.surfaceContainerHigh,
+        contentColor = scheme.onSurface,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ActionIconButton(
+                label = stringResource(R.string.back),
+                onClick = {
+                    focusManager.clearFocus(force = true)
+                    keyboardController?.hide()
+                    onBack()
                 },
-                trailingIcon = {
-                    if (searchText.text.isNotEmpty()) {
-                        ActionIconButton(
-                            label = stringResource(R.string.clear_search),
-                            onClick = {
-                                searchText.edit { replace(0, length, "") }
-                                focusRequester.requestFocus()
-                            },
-                            interactionSource = trailingInteractionSource,
-                        ) {
-                            Icon(ImageVector.vectorResource(R.drawable.symbol_close), contentDescription = null)
-                        }
-                    }
-                },
-            )
-        },
-    )
+                interactionSource = leadingInteractionSource,
+            ) {
+                Icon(ImageVector.vectorResource(R.drawable.symbol_arrow_back), contentDescription = null)
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 4.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (searchText.text.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.search),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+                BasicTextField(
+                    state = searchText,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
+                    cursorBrush = SolidColor(scheme.primary),
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    onKeyboardAction = { focusManager.clearFocus() },
+                )
+            }
+            if (searchText.text.isNotEmpty()) {
+                ActionIconButton(
+                    label = stringResource(R.string.clear_search),
+                    onClick = {
+                        searchText.edit { replace(0, length, "") }
+                        focusRequester.requestFocus()
+                    },
+                    interactionSource = trailingInteractionSource,
+                ) {
+                    Icon(ImageVector.vectorResource(R.drawable.symbol_close), contentDescription = null)
+                }
+            }
+        }
+    }
     AutoFocusAndShowKeyboard(focusRequester)
 }

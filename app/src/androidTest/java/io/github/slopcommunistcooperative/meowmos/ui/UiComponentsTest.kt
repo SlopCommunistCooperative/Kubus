@@ -113,6 +113,9 @@ import io.github.slopcommunistcooperative.meowmos.ui.page.memoinput.MemoVisibili
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.MemoFeedPlaceholder
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.MemoListDetailLayout
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.AccountDestination
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.isMePageTransition
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.mePageScrim
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.HomeSpaceTabs
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.KubusDestination
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.MemosNavigationScaffold
@@ -293,7 +296,7 @@ class UiComponentsTest {
 
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
-    @Test fun sharedBackgroundMovesWhileForegroundCrossfadesInPlace() {
+    @Test fun sharedBackgroundMovesAndScalesForegroundWithFastCrossfade() {
         lateinit var nav: NavHostController
         compose.setContent {
             nav = rememberNavController()
@@ -326,7 +329,7 @@ class UiComponentsTest {
         }
         fun px(dp: Int) = with(compose.density) { dp.dp.roundToPx() }
         fun frame() = compose.onRoot().captureToImage().toPixelMap()
-        fun assertCurvedPath(pixels: androidx.compose.ui.graphics.PixelMap) {
+        fun assertCurvedPath(pixels: androidx.compose.ui.graphics.PixelMap, expectRightBow: Boolean = false) {
             var left = 280
             var right = 0
             var top = 300
@@ -343,81 +346,117 @@ class UiComponentsTest {
             val centerX = (left + right) / 2f
             val centerY = (top + bottom) / 2f
             val straightX = 136f + (centerY - 80f) * (232f - 136f) / (268f - 80f)
-            assertTrue("Surface center should bow away from the straight path: $centerX vs $straightX",
-                right > left && straightX - centerX > 8f)
+            val bow = if (expectRightBow) centerX - straightX else straightX - centerX
+            assertTrue("Surface center should bow away from the straight path (right=$expectRightBow): $centerX vs $straightX",
+                right > left && bow > 8f)
         }
         assertEquals(Color.Green, frame()[px(232), px(268)])
         compose.mainClock.autoAdvance = false
         try {
             compose.runOnIdle { nav.navigate("editor") }
-            compose.mainClock.advanceTimeBy(176)
-            val moving = frame()
-            assertCurvedPath(moving)
-            val chrome = moving[px(4), px(4)].red
+            // Early open: color is blending (40% = 140 ms) and curved path bows left-then-up.
+            compose.mainClock.advanceTimeBy(80)
+            val earlyOpen = frame()
+            assertCurvedPath(earlyOpen, expectRightBow = false)
+            val chrome = earlyOpen[px(4), px(4)].red
             assertTrue("The editor chrome should be partway through its fade: $chrome", chrome in 0.01f..0.99f)
-            for ((x, y) in listOf(232 to 268, 136 to 80)) {
-                val opacity = moving[px(x), px(y)].green
-                assertTrue("Foreground should fade at its layout position ($x, $y): $opacity", opacity in 0.01f..0.99f)
-            }
-            val between = (138..242 step 2).map { y -> moving[px(185), px(y)] }
-            assertTrue("A blended fill should travel through the gap", between.any { it.red > 0.02f && it.blue > 0.02f })
-            // Red-to-blue interpolation in Oklab can contain green. Only the foreground is green-dominant.
-            for (y in 24..292 step 2) for (x in 16..256 step 2) {
-                if ((x in 129..143 && y in 73..87) || (x in 225..239 && y in 261..275)) continue
-                val pixel = moving[px(x), px(y)]
-                assertTrue("Foreground travelled to ($x, $y)", pixel.green <= maxOf(pixel.red, pixel.blue) + 0.02f)
-            }
-            compose.mainClock.advanceTimeBy(96)
-            val laterOpacity = frame()[px(4), px(4)].red
-            assertTrue("Crossfade should still be progressing at 272 ms", laterOpacity > chrome && laterOpacity < 0.99f)
-            compose.mainClock.advanceTimeBy(208)
+
+            // Past 40% (140 ms): color has completed transitioning to destination Blue while shape settles.
+            compose.mainClock.advanceTimeBy(120)
+            val midOpen = frame()
+            val laterOpacity = midOpen[px(4), px(4)].red
+            assertTrue("Crossfade should progress: $laterOpacity vs $chrome", laterOpacity > chrome)
+
+            // Settle open (total >= 350 ms).
+            compose.mainClock.advanceTimeBy(250)
             assertEquals(Color.Green, frame()[px(136), px(80)])
+
+            // Return (300 ms asymmetric arc + quick bounce): bows right-then-down, and destination
+            // content stays hidden until the last 30% (210..300 ms).
             compose.runOnIdle { nav.popBackStack() }
-            fun returnEdgeAfter96ms(): Int {
-                compose.mainClock.advanceTimeBy(96)
-                val pixels = frame()
-                return (24..268).first { y ->
-                    val fill = pixels[px(216), px(y)]
-                    maxOf(fill.red, fill.blue) > 0.3f
-                }
-            }
-            val early = returnEdgeAfter96ms()
-            val middle = returnEdgeAfter96ms()
-            assertCurvedPath(frame())
-            val returningIcon = frame()[px(232), px(268)].green
-            assertTrue("Return should start gently: $returningIcon", returningIcon in 0.05f..0.35f)
-            val late = returnEdgeAfter96ms()
-            assertTrue("Return should accelerate toward the button: $early, $middle, $late",
-                middle > early && late - middle > middle - early)
-            // Allow the entry to compose and register its shared element before its 360 ms return.
-            compose.mainClock.advanceTimeBy(144)
+            compose.mainClock.advanceTimeBy(80)
+            val earlyReturn = frame()
+            assertCurvedPath(earlyReturn, expectRightBow = true)
+            val earlyReturnDestGreen = earlyReturn[px(232), px(268)].green
+            assertTrue("Returning destination content should not appear before the last 30%: $earlyReturnDestGreen",
+                earlyReturnDestGreen < 0.1f)
+
+            // Settle return arc (300 ms) and additive landing bounce spring.
+            compose.mainClock.advanceTimeBy(650)
             assertEquals(Color.Green, frame()[px(232), px(268)])
         } finally {
             compose.mainClock.autoAdvance = true
         }
     }
 
-    @Test fun settingsReturnRevealsMeFromTheLeft() {
+    @Test fun mePagesSlideOverADimmingParentAndSeekOnBack() {
         lateinit var nav: NavHostController
+        val back = DirectNavigationEventInput()
+        val destinations = listOf(RouteName.SETTINGS, RouteName.ARCHIVED, AccountDestination, RouteName.ADD_ACCOUNT)
         compose.setContent {
             nav = rememberNavController()
+            val dispatcher = requireNotNull(LocalNavigationEventDispatcherOwner.current).navigationEventDispatcher
+            DisposableEffect(dispatcher) {
+                dispatcher.addInput(back)
+                onDispose { dispatcher.removeInput(back) }
+            }
             ContainerTransformNavHost(
                 nav, RouteName.MEMOS, Modifier.fillMaxSize(),
-                slideRightOnBack = { initialState.destination.route == RouteName.SETTINGS },
+                slideBetween = { isMePageTransition(initialState.destination.route, targetState.destination.route) },
             ) {
-                composable(RouteName.MEMOS) { Box(Modifier.fillMaxSize().background(Color.Blue)) }
-                composable(RouteName.SETTINGS) { Box(Modifier.fillMaxSize().background(Color.Red)) }
+                composable(RouteName.MEMOS) { Box(Modifier.fillMaxSize().then(mePageScrim()).background(Color.Blue)) }
+                destinations.forEach { route ->
+                    composable(route) { Box(Modifier.fillMaxSize().background(Color.Red)) }
+                }
             }
         }
-        compose.runOnIdle { nav.navigate(RouteName.SETTINGS) }
-        compose.waitForIdle()
+        fun frame() = compose.onRoot().captureToImage().toPixelMap()
+        fun exposedBlue(): Float {
+            val image = frame()
+            return image[2, image.height / 2].blue
+        }
+        fun assertSplit(route: String) {
+            val image = frame()
+            val parent = image[2, image.height / 2]
+            assertTrue("Expected dimmed Me at left for $route, got $parent", parent.blue in 0.65f..0.99f && parent.red == 0f)
+            assertEquals(Color.Red, image[image.width - 2, image.height / 2])
+        }
+        fun dragTo(progress: Float) {
+            compose.runOnIdle { back.backProgressed(NavigationEvent(swipeEdge = NavigationEvent.EDGE_LEFT, progress = progress)) }
+            compose.mainClock.advanceTimeBy(80)
+        }
         compose.mainClock.autoAdvance = false
         try {
-            compose.runOnIdle { nav.popBackStack() }
-            compose.mainClock.advanceTimeBy(112)
-            val frame = compose.onRoot().captureToImage().toPixelMap()
-            assertEquals(Color.Blue, frame[frame.width / 10, frame.height / 2])
-            assertEquals(Color.Red, frame[frame.width * 9 / 10, frame.height / 2])
+            for (route in destinations) {
+                compose.runOnIdle { nav.navigate(route.replace("{accountKey}", "local")) }
+                compose.mainClock.advanceTimeBy(96)
+                assertSplit(route)
+                compose.mainClock.advanceTimeBy(480)
+                assertEquals(Color.Red, frame()[2, 2])
+                compose.runOnIdle { nav.popBackStack() }
+                compose.mainClock.advanceTimeBy(96)
+                assertSplit(route)
+                compose.mainClock.advanceTimeBy(480)
+                assertEquals(Color.Blue, frame()[2, 2])
+            }
+            compose.runOnIdle { nav.navigate(RouteName.SETTINGS) }
+            compose.mainClock.advanceTimeBy(480)
+            compose.runOnIdle { back.backStarted(NavigationEvent(swipeEdge = NavigationEvent.EDGE_LEFT)) }
+            dragTo(0.25f)
+            val early = exposedBlue()
+            dragTo(0.65f)
+            val late = exposedBlue()
+            assertTrue("Me should brighten during back: $early -> $late", early > 0.6f && late > early && late < 1f)
+            dragTo(0.25f)
+            assertEquals(early, exposedBlue(), 0.01f)
+            compose.runOnIdle { back.backCancelled() }
+            compose.mainClock.advanceTimeBy(560)
+            assertEquals(Color.Red, frame()[2, 2])
+            compose.runOnIdle { back.backStarted(NavigationEvent(swipeEdge = NavigationEvent.EDGE_LEFT)) }
+            dragTo(0.65f)
+            compose.runOnIdle { back.backCompleted() }
+            compose.mainClock.advanceTimeBy(560)
+            assertEquals(Color.Blue, frame()[2, 2])
         } finally {
             compose.mainClock.autoAdvance = true
         }

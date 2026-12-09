@@ -84,7 +84,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.component.MemosCardActionBu
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusEmptyState
 import java.util.Locale
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavController
-import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerChromeOpacity
+import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerChromeReveal
 import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerTransform
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalMemos
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
@@ -153,18 +153,17 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
     }
     val scheme = MaterialTheme.colorScheme
     val container = localMemo?.let { rememberContainerTransform(MemoCardTransformKey(it.accountKey, it.identifier)) }
-    val chromeOpacity = rememberContainerChromeOpacity()
-    val chrome = if (chromeOpacity == null) Modifier else Modifier.graphicsLayer { alpha = chromeOpacity.value }
+    val chromeReveal = rememberContainerChromeReveal()
 
     Scaffold(
         modifier = Modifier
-            .drawBehind { drawRect(scheme.surface, alpha = chromeOpacity?.value ?: 1f) }
+            .then(chromeReveal.backdrop(scheme.surface))
             .imePadding()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                modifier = chrome,
+                modifier = chromeReveal.chrome(slot = 0),
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(Modifier.size(12.dp).background(scheme.tertiary))
@@ -224,7 +223,7 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
         },
         bottomBar = {
             if (canReply) {
-                Surface(modifier = chrome, color = KubusTheme.colors.cardSurface) {
+                Surface(modifier = chromeReveal.chrome(slot = 2), color = KubusTheme.colors.cardSurface) {
                     Row(
                         modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -414,7 +413,7 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                     memo, accountKey, memoSpace,
                     showNewReply = replying,
                     onCloseNewReply = { replying = false },
-                    modifier = chrome,
+                    modifier = chromeReveal.chrome(slot = 1),
                 )
             }
 

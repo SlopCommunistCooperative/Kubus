@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -52,12 +53,27 @@ import io.github.slopcommunistcooperative.meowmos.ui.util.ContainerSceneExit
 import io.github.slopcommunistcooperative.meowmos.ui.util.ContainerTransformNavHost
 import io.github.slopcommunistcooperative.meowmos.ui.util.LocalContainerTransformScene
 import io.github.slopcommunistcooperative.meowmos.ui.util.ProvideContainerTransform
+import io.github.slopcommunistcooperative.meowmos.ui.util.pageScrim
 import io.github.slopcommunistcooperative.meowmos.ui.util.rememberLocalNetworkPermissionRequest
 import io.github.slopcommunistcooperative.meowmos.util.usesLocalNetwork
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalMemos
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
 
 private const val MemoInputDestination = "${RouteName.INPUT}?fromFab={fromFab}"
+
+internal const val AccountDestination = "${RouteName.ACCOUNT}?accountKey={accountKey}"
+private val mePages = setOf(RouteName.SETTINGS, RouteName.ARCHIVED, RouteName.ADD_ACCOUNT, AccountDestination)
+
+internal fun isMePageTransition(from: String?, to: String?): Boolean =
+    (from == RouteName.MEMOS && to in mePages) || (to == RouteName.MEMOS && from in mePages)
+
+@Composable
+internal fun AnimatedVisibilityScope.mePageScrim(): Modifier {
+    val navigation = transition.parentTransition
+    val from = navigation?.currentState as? NavBackStackEntry
+    val to = navigation?.targetState as? NavBackStackEntry
+    return if (isMePageTransition(from?.destination?.route, to?.destination?.route)) pageScrim() else Modifier
+}
 
 private fun NavBackStackEntry.isInputFromFab() =
     destination.route == MemoInputDestination && arguments?.getBoolean("fromFab") == true
@@ -120,7 +136,7 @@ private fun KubusNavigation() {
                     (initialState.isInputFromFab() && targetState.destination.route == RouteName.MEMOS)
             },
             crossfadeOnBack = { initialState.destination.route == MemoDetailDestination },
-            slideRightOnBack = { initialState.destination.route == RouteName.SETTINGS && targetState.destination.route == RouteName.MEMOS },
+            slideBetween = { isMePageTransition(initialState.destination.route, targetState.destination.route) },
         ) { shared ->
             composable(
                 RouteName.MEMOS,
@@ -128,7 +144,7 @@ private fun KubusNavigation() {
             ) {
                 ProvideContainerTransform(shared, this) {
                     val departure = LocalContainerTransformScene.current?.departure() ?: Modifier
-                    Box(Modifier.fillMaxSize().then(departure)) {
+                    Box(Modifier.fillMaxSize().then(departure).then(mePageScrim())) {
                         MemosPage()
                     }
                 }
@@ -172,7 +188,7 @@ private fun KubusNavigation() {
                 ArchivedMemoPage(navController = navController)
             }
 
-            composable("${RouteName.ACCOUNT}?accountKey={accountKey}") { entry ->
+            composable(AccountDestination) { entry ->
                 AccountPage(
                     navController = navController,
                     selectedAccountKey = entry.arguments?.getString("accountKey") ?: ""
