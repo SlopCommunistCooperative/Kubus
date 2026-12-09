@@ -3,7 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-"""Cross-platform helper to download, sign, verify, and publish Kubus release APKs."""
+"""Cross-platform helper to download, sign, verify, publish to GitHub Releases & F-Droid."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -21,6 +22,7 @@ from pathlib import Path
 WORKFLOW_NAME = "Build Signed Release APK"
 ARTIFACT_NAME = "unsigned-release"
 UNSIGNED_APK_NAME = "app-release-unsigned.apk"
+APP_ID = "io.github.slopcommunistcooperative.meowmos"
 IS_WINDOWS = os.name == "nt"
 
 
@@ -80,15 +82,16 @@ def find_repo_root() -> Path:
     return script_root
 
 
-def parse_version_name(repo_root: Path) -> str:
+def parse_app_version(repo_root: Path) -> tuple[str, int]:
     gradle_file = repo_root / "app" / "build.gradle"
     if not gradle_file.is_file():
-        raise ReleaseError(f"Cannot find {gradle_file} to read versionName.")
+        raise ReleaseError(f"Cannot find {gradle_file} to read version.")
     content = gradle_file.read_text(encoding="utf-8")
-    match = re.search(r'versionName\s*=?\s*"([^"]+)"', content)
-    if not match:
-        raise ReleaseError(f"Cannot find versionName in {gradle_file}.")
-    return match.group(1).strip()
+    name_match = re.search(r'versionName\s*=?\s*"([^"]+)"', content)
+    code_match = re.search(r"versionCode\s*=?\s*(\d+)", content)
+    if not name_match or not code_match:
+        raise ReleaseError(f"Cannot find versionName / versionCode in {gradle_file}.")
+    return name_match.group(1).strip(), int(code_match.group(1))
 
 
 def normalize_tag(raw_tag: str | None, version_name: str) -> tuple[str, str]:
@@ -132,11 +135,7 @@ def find_java_home() -> Path | None:
 
     if IS_WINDOWS:
         program_files = Path(os.environ.get("ProgramFiles", r"C:\Program Files"))
-        candidates.extend([
-            program_files / "Android" / "Android Studio" / "jbr",
-            program_files / "Eclipse Adoptium",
-            program_files / "Microsoft",
-        ])
+        candidates.append(program_files / "Android" / "Android Studio" / "jbr")
         for base in [program_files / "Eclipse Adoptium", program_files / "Microsoft", program_files / "Java"]:
             if base.is_dir():
                 candidates.extend(sorted(base.iterdir(), reverse=True))
@@ -254,6 +253,89 @@ def find_keystore(explicit: str | None) -> Path:
         "No keystore found. Pass --keystore <path> or set KUBUS_KEYSTORE / ANDROID_SIGNING_STORE_FILE "
         f"(default checked: {default_ks})."
     )
+
+
+def find_fdroid_repo(repo_root: Path, explicit: str | None) -> Path:
+    candidates: list[Path] = []
+    if explicit:
+        candidates.append(Path(explicit).expanduser())
+    if os.environ.get("KUBUS_FDROID_REPO"):
+        candidates.append(Path(os.environ["KUBUS_FDROID_REPO"]).expanduser())
+    candidates.append(repo_root.parent / "Kubus-Android-Release")
+
+    for candidate in candidates:
+        if (candidate / "docs" / "fdroid" / "repo").is_dir() and (candidate / "metadata").is_dir():
+            return candidate.resolve()
+    raise ReleaseError(
+        "Could not locate Kubus-Android-Release F-Droid repo. Pass --fdroid-repo <path> or set KUBUS_FDROID_REPO."
+    )
+
+
+def find_fdroid_state(explicit: str | None) -> Path:
+    candidates: list[Path] = []
+    if explicit:
+        candidates.append(Path(explicit).expanduser())
+    if os.environ.get("KUBUS_FDROID_STATE"):
+        candidates.append(Path(os.environ["KUBUS_FDROID_STATE"]).expanduser())
+    home = Path.home()
+    candidates.extend([
+        home / ".local" / "share" / "kubus-fdroid",
+        home / ".local" / "share" / "meowmos-fdroid",
+    ])
+    for candidate in candidates:
+        if (candidate / "index" / "config.yml").is_file() and (candidate / "index" / "repo-key.p12").is_file():
+            return candidate.resolve()
+    raise ReleaseError(
+        "Could not locate F-Droid signing workspace (index/config.yml + index/repo-key.p12). "
+        "Pass --fdroid-state <path> or set KUBUS_FDROID_STATE."
+    )
+
+
+def detect_fdroid_runner(fdroid_state: Path, explicit_distro: str | None) -> tuple[str, str]:
+    """Returns (mode, target), where mode is 'native' or 'wsl'."""
+    if not IS_WINDOWS:
+        bundled = fdroid_state / "tools" / "bin" / "fdroid"
+        if bundled.is_file():
+            return ("native", str(bundled))
+        on_path = shutil.which("fdroid")
+        if on_path:
+            return ("native", on_path)
+        raise ReleaseError("Could not locate `fdroid` binary in tools/bin or PATH.")
+
+    on_path = shutil.which("fdroid")
+    if on_path:
+        return ("native", on_path)
+
+    wsl_bin = shutil.which("wsl")
+    if not wsl_bin:
+        raise ReleaseError("Neither `fdroid` nor `wsl` found on Windows.")
+
+    if explicit_distro:
+        distros = [explicit_distro]
+    else:
+        res = run_capture([wsl_bin, "-l", "-q"], check=False)
+        listed = [line.replace("\x00", "").strip() for line in res.stdout.splitlines() if line.replace("\x00", "").strip()]
+        distros = []
+        if "Debian" in listed:
+            distros.append("Debian")
+        distros.extend(d for d in listed if d != "Debian")
+
+    for distro in distros:
+        check = run_capture([wsl_bin, "-d", distro, "-e", "bash", "-lc", "command -v fdroid"], check=False)
+        if check.returncode == 0 and check.stdout.strip():
+            return ("wsl", distro)
+
+    raise ReleaseError("Could not find `fdroid` inside WSL. Install `fdroidserver` in WSL (e.g. Debian) or pass --wsl-distro.")
+
+
+def to_wsl_path(path: Path) -> str:
+    resolved = path.resolve()
+    drive = resolved.drive
+    if not drive:
+        return resolved.as_posix()
+    letter = drive[0].lower()
+    tail = resolved.as_posix()[len(drive):]
+    return f"/mnt/{letter}{tail}"
 
 
 def ensure_gh_authenticated() -> str:
@@ -378,7 +460,7 @@ def sign_and_verify_apk(
     signed_apk: Path,
     keystore: Path,
     alias: str | None,
-) -> None:
+) -> str:
     tmp_apk = signed_apk.with_suffix(".apk.tmp")
     if tmp_apk.exists():
         tmp_apk.unlink()
@@ -404,22 +486,34 @@ def sign_and_verify_apk(
     log(f"Signing {unsigned_apk.name} -> {signed_apk.name} using {keystore}...")
     try:
         run_interactive(sign_cmd, env=tool_env)
-        verify_apk(apksigner, tool_env, tmp_apk)
+        cert_sha256 = verify_apk(apksigner, tool_env, tmp_apk)
         os.replace(tmp_apk, signed_apk)
     finally:
         if tmp_apk.exists():
             tmp_apk.unlink(missing_ok=True)
     log(f"Signed and verified: {signed_apk} ({signed_apk.stat().st_size:,} bytes).")
+    return cert_sha256
 
 
-def verify_apk(apksigner: Path, tool_env: dict[str, str], apk_path: Path) -> None:
+def verify_apk(apksigner: Path, tool_env: dict[str, str], apk_path: Path) -> str:
     if not apk_path.is_file():
         raise ReleaseError(f"APK not found for verification: {apk_path}")
     log(f"Verifying signature on {apk_path.name}...")
-    run_interactive([str(apksigner), "verify", "--print-certs", str(apk_path)], env=tool_env)
+    cmd = [str(apksigner), "verify", "--print-certs", str(apk_path)]
+    if IS_WINDOWS and cmd[0].lower().endswith((".bat", ".cmd")):
+        cmd = ["cmd.exe", "/c", *cmd]
+    res = run_capture(cmd, env=tool_env, check=False)
+    if res.stdout:
+        print(res.stdout, end="")
+    if res.returncode != 0:
+        raise ReleaseError(f"apksigner verify failed:\n{res.stderr.strip()}")
+    match = re.search(r"Signer #1 certificate SHA-256 digest:\s*([0-9a-fA-F]{64})", res.stdout)
+    if not match:
+        raise ReleaseError("Could not parse Signer #1 SHA-256 digest from apksigner verify output.")
+    return match.group(1).lower()
 
 
-def publish_release(
+def publish_github_release(
     gh_bin: str,
     repo_root: Path,
     tag: str,
@@ -430,7 +524,7 @@ def publish_release(
 ) -> None:
     view = run_capture([gh_bin, "release", "view", tag], cwd=repo_root, check=False)
     if view.returncode == 0:
-        log(f"Release {tag} already exists; uploading {signed_apk.name} with --clobber...")
+        log(f"GitHub Release {tag} already exists; uploading {signed_apk.name} with --clobber...")
         run_interactive([gh_bin, "release", "upload", tag, str(signed_apk), "--clobber"], cwd=repo_root)
         return
 
@@ -446,6 +540,127 @@ def publish_release(
 
     log(f"Creating GitHub Release {tag}...")
     run_interactive(cmd, cwd=repo_root)
+
+
+def check_allowed_signing_key(fdroid_repo: Path, cert_sha256: str) -> None:
+    meta_file = fdroid_repo / "metadata" / f"{APP_ID}.yml"
+    if not meta_file.is_file():
+        raise ReleaseError(f"Missing F-Droid metadata file: {meta_file}")
+    match = re.search(r"AllowedAPKSigningKeys:\s*([0-9a-fA-F,\s]+)", meta_file.read_text(encoding="utf-8"))
+    if not match:
+        raise ReleaseError(f"Missing AllowedAPKSigningKeys in {meta_file}")
+    allowed = {k.strip().lower() for k in match.group(1).split(",") if k.strip()}
+    if cert_sha256.lower() not in allowed:
+        raise ReleaseError(
+            f"APK signing cert SHA-256 {cert_sha256} does not match AllowedAPKSigningKeys ({', '.join(sorted(allowed))})."
+        )
+
+
+def publish_fdroid_repo(
+    fdroid_repo: Path,
+    fdroid_state: Path,
+    runner: tuple[str, str],
+    signed_apk: Path,
+    version_name: str,
+    version_code: int,
+    cert_sha256: str,
+) -> None:
+    check_allowed_signing_key(fdroid_repo, cert_sha256)
+
+    log("Updating F-Droid repo checkout...")
+    pull = run_capture(["git", "-C", str(fdroid_repo), "pull", "--ff-only"], check=False)
+    if pull.returncode != 0:
+        raise ReleaseError(f"git pull failed in {fdroid_repo}:\n{pull.stderr.strip()}")
+
+    mode, target = runner
+    if mode == "wsl":
+        wsl_state_index = to_wsl_path(fdroid_state / "index")
+        wsl_meta = to_wsl_path(fdroid_repo / "metadata")
+        wsl_apk = to_wsl_path(signed_apk)
+        wsl_docs_repo = to_wsl_path(fdroid_repo / "docs" / "fdroid" / "repo")
+        wsl_state_repo = to_wsl_path(fdroid_state / "index" / "repo")
+        bash_script = "\n".join([
+            "set -euo pipefail",
+            "mkdir -p /home/yeyebbc/Android /home/yeyebbc/.local/share /root/fdroid-work",
+            "if [ -d /usr/lib/android-sdk ]; then ln -sfn /usr/lib/android-sdk /home/yeyebbc/Android/Sdk; fi",
+            "rm -rf /root/fdroid-work/index",
+            f"rsync -a {shlex.quote(wsl_state_index + '/')} /root/fdroid-work/index/",
+            "chmod 600 /root/fdroid-work/index/config.yml /root/fdroid-work/index/repo-key.p12",
+            "ln -sfn /root/fdroid-work /home/yeyebbc/.local/share/meowmos-fdroid",
+            f"cp -R {shlex.quote(wsl_meta + '/.')} /root/fdroid-work/index/metadata/",
+            f"rm -f /root/fdroid-work/index/repo/{APP_ID}_{version_code}*.apk /root/fdroid-work/index/repo/{shlex.quote(signed_apk.name)}",
+            f"cp {shlex.quote(wsl_apk)} /root/fdroid-work/index/repo/",
+            "cd /root/fdroid-work/index",
+            "fdroid update --rename-apks",
+            f"rsync -a --exclude=/status/ /root/fdroid-work/index/repo/ {shlex.quote(wsl_docs_repo + '/')}",
+            f"rsync -a /root/fdroid-work/index/repo/ {shlex.quote(wsl_state_repo + '/')}",
+            "rm -rf /root/fdroid-work",
+            "echo FDROID_UPDATE_OK",
+        ])
+        log(f"Running `fdroid update --rename-apks` in WSL ({target})...")
+        res = run_capture(["wsl", "-d", target, "-u", "root", "--", "bash", "-lc", bash_script], check=False)
+        if "FDROID_UPDATE_OK" not in res.stdout:
+            raise ReleaseError(
+                f"WSL fdroid update failed (exit={res.returncode}):\n{res.stdout.strip()}\n{res.stderr.strip()}"
+            )
+    else:
+        index_dir = fdroid_state / "index"
+        meta_dst = index_dir / "metadata"
+        repo_dst = index_dir / "repo"
+        shutil.copytree(fdroid_repo / "metadata", meta_dst, dirs_exist_ok=True)
+        for old in repo_dst.glob(f"{APP_ID}_{version_code}*.apk"):
+            old.unlink()
+        shutil.copy2(signed_apk, repo_dst / signed_apk.name)
+        for secret in (index_dir / "config.yml", index_dir / "repo-key.p12"):
+            if secret.is_file():
+                os.chmod(secret, 0o600)
+        log(f"Running `{target} update --rename-apks`...")
+        run_interactive([target, "update", "--rename-apks"], cwd=index_dir)
+
+        docs_repo = fdroid_repo / "docs" / "fdroid" / "repo"
+        for item in repo_dst.iterdir():
+            if item.name == "status":
+                continue
+            dest = docs_repo / item.name
+            if item.is_dir():
+                shutil.copytree(item, dest, dirs_exist_ok=True)
+            else:
+                shutil.copy2(item, dest)
+
+    docs_repo_dir = fdroid_repo / "docs" / "fdroid" / "repo"
+    expected_apk = docs_repo_dir / f"{APP_ID}_{version_code}.apk"
+    if not expected_apk.is_file():
+        raise ReleaseError(f"Expected F-Droid APK missing after update: {expected_apk}")
+
+    index_v2 = json.loads((docs_repo_dir / "index-v2.json").read_text(encoding="utf-8"))
+    versions = index_v2.get("packages", {}).get(APP_ID, {}).get("versions", {}).values()
+    matched = any(
+        v.get("manifest", {}).get("versionCode") == version_code
+        and v.get("manifest", {}).get("versionName") == version_name
+        for v in versions
+    )
+    if not matched:
+        raise ReleaseError(f"index-v2.json does not list {APP_ID} {version_name} ({version_code}).")
+
+    log(f"Verified F-Droid index-v2.json: {version_name} (versionCode {version_code}).")
+    status = run_capture(["git", "-C", str(fdroid_repo), "status", "--porcelain", "docs/fdroid/repo"])
+    if not status.stdout.strip():
+        log("F-Droid repo already up to date; nothing to commit.")
+        return
+
+    run_interactive(["git", "-C", str(fdroid_repo), "add", "docs/fdroid/repo"])
+    run_interactive([
+        "git",
+        "-C",
+        str(fdroid_repo),
+        "commit",
+        "-m",
+        f"Publish Kubus {version_name} to F-Droid",
+        "-m",
+        f"Add the signed version {version_code} APK and regenerate the signed indexes.",
+    ])
+    log("Pushing Kubus-Android-Release to origin/main...")
+    run_interactive(["git", "-C", str(fdroid_repo), "push", "origin", "main"])
 
 
 def install_on_adb(adb_path: Path, signed_apk: Path, device_filter: str | None) -> None:
@@ -474,7 +689,7 @@ def install_on_adb(adb_path: Path, signed_apk: Path, device_filter: str | None) 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Download unsigned CI APK, sign locally, verify, and publish GitHub Release."
+        description="Download unsigned CI APK, sign locally, verify, and publish to GitHub Releases & F-Droid."
     )
     parser.add_argument("--tag", help="Release tag (default: v<versionName> from app/build.gradle)")
     parser.add_argument("--run-id", help="GitHub Actions run ID (default: auto-detect from tag/main)")
@@ -482,11 +697,15 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--alias", default=os.environ.get("ANDROID_SIGNING_KEY_ALIAS"), help="Keystore key alias")
     parser.add_argument("--notes", help="Release notes string")
     parser.add_argument("--notes-file", type=Path, help="Path to release notes markdown file")
+    parser.add_argument("--fdroid-repo", help="Path to Kubus-Android-Release checkout")
+    parser.add_argument("--fdroid-state", help="Path to F-Droid signing workspace (index/ + config.yml)")
+    parser.add_argument("--wsl-distro", help="WSL distro name containing fdroidserver on Windows")
     parser.add_argument("--retries", type=int, default=3, help="Download retry count (default: 3)")
     parser.add_argument("--no-wait", action="store_true", help="Fail instead of waiting if CI build is running")
     parser.add_argument("--skip-download", action="store_true", help="Reuse build/ci-release/app-release-unsigned.apk")
     parser.add_argument("--skip-sign", action="store_true", help="Reuse kubus-v<version>.apk (still verifies signature)")
     parser.add_argument("--skip-upload", action="store_true", help="Do not create/upload GitHub Release")
+    parser.add_argument("--skip-fdroid", action="store_true", help="Do not update/push Kubus-Android-Release F-Droid repo")
     parser.add_argument("--install", action="store_true", help="Install signed APK on a connected ADB device")
     parser.add_argument("--device", help="Filter ADB device by model or serial when --install is set")
     parser.add_argument("--dry-run", action="store_true", help="Print detected environment and plan without mutating")
@@ -503,7 +722,7 @@ def main(argv: list[str] | None = None) -> int:
         raise ReleaseError(f"Notes file not found: {args.notes_file}")
 
     repo_root = find_repo_root()
-    version_name = parse_version_name(repo_root)
+    version_name, version_code = parse_app_version(repo_root)
     tag, tag_version = normalize_tag(args.tag, version_name)
     out_dir = repo_root / "build" / "ci-release"
     unsigned_apk = out_dir / UNSIGNED_APK_NAME
@@ -533,6 +752,14 @@ def main(argv: list[str] | None = None) -> int:
     if not args.skip_sign:
         keystore = find_keystore(args.keystore)
 
+    fdroid_repo: Path | None = None
+    fdroid_state: Path | None = None
+    fdroid_runner: tuple[str, str] | None = None
+    if not args.skip_fdroid:
+        fdroid_repo = find_fdroid_repo(repo_root, args.fdroid_repo)
+        fdroid_state = find_fdroid_state(args.fdroid_state)
+        fdroid_runner = detect_fdroid_runner(fdroid_state, args.wsl_distro)
+
     if args.install and not adb_path:
         raise ReleaseError("Could not locate adb for --install.")
 
@@ -543,17 +770,20 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.dry_run:
         log("=== DRY RUN ===")
-        log(f"Repo root   : {repo_root}")
-        log(f"Tag/Version : {tag} (app/build.gradle versionName={version_name})")
-        log(f"JAVA_HOME   : {java_home}")
-        log(f"Android SDK : {sdk_dir}")
-        log(f"apksigner   : {apksigner}")
-        log(f"adb         : {adb_path or '(not found)'}")
-        log(f"gh          : {gh_bin or '(not required)'}")
-        log(f"CI run ID   : {run_id or '(skipped)'}")
-        log(f"Keystore    : {keystore or '(skipped)'}")
-        log(f"Unsigned APK: {unsigned_apk}")
-        log(f"Signed APK  : {signed_apk}")
+        log(f"Repo root    : {repo_root}")
+        log(f"Tag/Version  : {tag} (versionName={version_name}, versionCode={version_code})")
+        log(f"JAVA_HOME    : {java_home}")
+        log(f"Android SDK  : {sdk_dir}")
+        log(f"apksigner    : {apksigner}")
+        log(f"adb          : {adb_path or '(not found)'}")
+        log(f"gh           : {gh_bin or '(not required)'}")
+        log(f"CI run ID    : {run_id or '(skipped)'}")
+        log(f"Keystore     : {keystore or '(skipped)'}")
+        log(f"Unsigned APK : {unsigned_apk}")
+        log(f"Signed APK   : {signed_apk}")
+        log(f"F-Droid repo : {fdroid_repo or '(skipped)'}")
+        log(f"F-Droid state: {fdroid_state or '(skipped)'}")
+        log(f"F-Droid tool : {f'{fdroid_runner[0]}:{fdroid_runner[1]}' if fdroid_runner else '(skipped)'}")
         return 0
 
     if not args.skip_download:
@@ -565,13 +795,25 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.skip_sign:
         assert keystore is not None
-        sign_and_verify_apk(apksigner, tool_env, unsigned_apk, signed_apk, keystore, args.alias)
+        cert_sha256 = sign_and_verify_apk(apksigner, tool_env, unsigned_apk, signed_apk, keystore, args.alias)
     else:
-        verify_apk(apksigner, tool_env, signed_apk)
+        cert_sha256 = verify_apk(apksigner, tool_env, signed_apk)
 
     if not args.skip_upload:
         assert gh_bin is not None
-        publish_release(gh_bin, repo_root, tag, tag_version, signed_apk, args.notes, args.notes_file)
+        publish_github_release(gh_bin, repo_root, tag, tag_version, signed_apk, args.notes, args.notes_file)
+
+    if not args.skip_fdroid:
+        assert fdroid_repo is not None and fdroid_state is not None and fdroid_runner is not None
+        publish_fdroid_repo(
+            fdroid_repo,
+            fdroid_state,
+            fdroid_runner,
+            signed_apk,
+            tag_version,
+            version_code,
+            cert_sha256,
+        )
 
     if args.install:
         assert adb_path is not None
