@@ -3,7 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-"""Cross-platform helper to download, sign, verify, publish to GitHub Releases & F-Droid."""
+"""Cross-platform helper to build locally, sign, verify, and publish to GitHub Releases & F-Droid."""
 
 from __future__ import annotations
 
@@ -15,13 +15,10 @@ import shlex
 import shutil
 import subprocess
 import sys
-import time
 import zipfile
 from pathlib import Path
 
-WORKFLOW_NAME = "Build Signed Release APK"
-ARTIFACT_NAME = "unsigned-release"
-UNSIGNED_APK_NAME = "app-release-unsigned.apk"
+UNSIGNED_APK_REL_PATH = Path("app") / "build" / "outputs" / "apk" / "release" / "app-release-unsigned.apk"
 APP_ID = "io.github.slopcommunistcooperative.meowmos"
 IS_WINDOWS = os.name == "nt"
 
@@ -107,22 +104,26 @@ def is_valid_java_home(candidate: Path) -> bool:
     return (candidate / "bin" / java_bin).is_file()
 
 
+def java_major_version(candidate: Path) -> int | None:
+    release_file = candidate / "release"
+    if not release_file.is_file():
+        return None
+    text = release_file.read_text(encoding="utf-8", errors="replace")
+    match = re.search(r'^JAVA_VERSION="(?:1\.)?(\d+)', text, re.MULTILINE)
+    return int(match.group(1)) if match else None
+
+
 def find_java_home() -> Path | None:
+    candidates: list[Path] = []
     env_java = os.environ.get("JAVA_HOME")
     if env_java:
         p = Path(env_java).expanduser()
         if is_valid_java_home(p):
-            return p
-
-    which_java = shutil.which("java")
-    if which_java:
-        resolved = Path(which_java).resolve()
-        candidate = resolved.parent.parent
-        if is_valid_java_home(candidate):
-            return candidate
+            if java_major_version(p) in (17, 21):
+                return p
+            candidates.append(p)
 
     home = Path.home()
-    candidates: list[Path] = []
     jdks_dir = home / ".jdks"
     if jdks_dir.is_dir():
         for entry in sorted(jdks_dir.iterdir(), reverse=True):
@@ -158,10 +159,16 @@ def find_java_home() -> Path | None:
         if jvm_root.is_dir():
             candidates.extend(sorted(jvm_root.iterdir(), reverse=True))
 
-    for candidate in candidates:
-        if is_valid_java_home(candidate):
-            return candidate
-    return None
+    which_java = shutil.which("java")
+    if which_java:
+        candidates.append(Path(which_java).resolve().parent.parent)
+
+    valid = [c for c in candidates if is_valid_java_home(c)]
+    for preferred in (17, 21):
+        for c in valid:
+            if java_major_version(c) == preferred:
+                return c
+    return valid[0] if valid else None
 
 
 def unescape_properties_path(raw: str) -> str:
@@ -348,109 +355,41 @@ def ensure_gh_authenticated() -> str:
     return gh_bin
 
 
-def resolve_tag_sha(repo_root: Path, tag: str) -> str | None:
-    res = run_capture(["git", "rev-parse", f"{tag}^{{commit}}"], cwd=repo_root, check=False)
-    if res.returncode == 0 and res.stdout.strip():
-        return res.stdout.strip()
-    head = run_capture(["git", "rev-parse", "HEAD"], cwd=repo_root, check=False)
-    return head.stdout.strip() if head.returncode == 0 and head.stdout.strip() else None
-
-
-def resolve_run_id(gh_bin: str, repo_root: Path, tag: str, explicit_run_id: str | None) -> str:
-    if explicit_run_id:
-        return explicit_run_id.strip()
-
-    target_sha = resolve_tag_sha(repo_root, tag)
-    res = run_capture(
-        [
-            gh_bin,
-            "run",
-            "list",
-            "--workflow",
-            WORKFLOW_NAME,
-            "--branch",
-            "main",
-            "--limit",
-            "15",
-            "--json",
-            "databaseId,headSha,status,conclusion,displayTitle",
-        ],
-        cwd=repo_root,
-    )
-    runs = json.loads(res.stdout or "[]")
-    if not runs:
-        raise ReleaseError(f"No workflow runs found for '{WORKFLOW_NAME}' on branch main.")
-
-    if target_sha:
-        for r in runs:
-            if r.get("headSha") == target_sha and r.get("conclusion") != "cancelled":
-                return str(r["databaseId"])
-
-    for r in runs:
-        if r.get("conclusion") != "cancelled":
-            return str(r["databaseId"])
-
-    return str(runs[0]["databaseId"])
-
-
-def wait_for_build_job(gh_bin: str, repo_root: Path, run_id: str, no_wait: bool) -> None:
-    while True:
-        res = run_capture([gh_bin, "run", "view", run_id, "--json", "jobs,status,conclusion"], cwd=repo_root)
-        data = json.loads(res.stdout)
-        jobs = data.get("jobs", [])
-        build_job = next((j for j in jobs if j.get("name") == "build"), None)
-        if build_job is None:
-            status = data.get("status", "unknown")
-            if no_wait:
-                raise ReleaseError(f"CI run {run_id} has not started the 'build' job yet (status={status}).")
-            log(f"CI run {run_id} status={status}; waiting 15s for 'build' job...")
-            time.sleep(15)
-            continue
-
-        job_status = build_job.get("status", "")
-        conclusion = build_job.get("conclusion", "")
-        if job_status == "completed":
-            if conclusion == "success":
-                log(f"CI run {run_id} 'build' job succeeded.")
-                return
-            raise ReleaseError(f"CI run {run_id} 'build' job finished with conclusion={conclusion!r}.")
-
-        if no_wait:
-            raise ReleaseError(f"CI run {run_id} 'build' job is still {job_status} (--no-wait set).")
-        log(f"CI run {run_id} 'build' job is {job_status}; polling again in 15s...")
-        time.sleep(15)
-
-
-def download_unsigned_apk(
-    gh_bin: str,
+def build_unsigned_apk(
     repo_root: Path,
-    run_id: str,
-    out_dir: Path,
-    retries: int,
+    java_home: Path,
+    sdk_dir: Path,
+    tool_env: dict[str, str],
 ) -> Path:
-    unsigned_apk = out_dir / UNSIGNED_APK_NAME
-    last_error = ""
-    for attempt in range(1, retries + 1):
-        if out_dir.exists():
-            shutil.rmtree(out_dir, ignore_errors=True)
-        out_dir.mkdir(parents=True, exist_ok=True)
-        log(f"Downloading '{ARTIFACT_NAME}' from run {run_id} (attempt {attempt}/{retries})...")
-        res = run_capture(
-            [gh_bin, "run", "download", run_id, "-n", ARTIFACT_NAME, "-D", str(out_dir)],
-            cwd=repo_root,
-            check=False,
-        )
-        if res.returncode == 0 and unsigned_apk.is_file() and unsigned_apk.stat().st_size > 0:
-            if zipfile.is_zipfile(unsigned_apk):
-                log(f"Downloaded {unsigned_apk} ({unsigned_apk.stat().st_size:,} bytes).")
-                return unsigned_apk
-            last_error = "Downloaded file is not a valid ZIP/APK archive."
-        else:
-            last_error = res.stderr.strip() or res.stdout.strip() or f"exit code {res.returncode}"
-        log(f"Download attempt {attempt} failed: {last_error}")
-        if attempt < retries:
-            time.sleep(min(5 * attempt, 15))
-    raise ReleaseError(f"Failed to download '{ARTIFACT_NAME}' after {retries} attempts: {last_error}")
+    gradlew = repo_root / ("gradlew.bat" if IS_WINDOWS else "gradlew")
+    if not gradlew.is_file():
+        raise ReleaseError(f"Gradle wrapper not found: {gradlew}")
+
+    build_env = tool_env.copy()
+    build_env["ANDROID_HOME"] = str(sdk_dir)
+    build_env["ANDROID_SDK_ROOT"] = str(sdk_dir)
+    for signing_var in (
+        "ANDROID_SIGNING_STORE_FILE",
+        "ANDROID_SIGNING_STORE_PASSWORD",
+        "ANDROID_SIGNING_KEY_ALIAS",
+        "ANDROID_SIGNING_KEY_PASSWORD",
+    ):
+        build_env.pop(signing_var, None)
+
+    cmd = [
+        str(gradlew),
+        f"-Porg.gradle.java.installations.paths={java_home}",
+        ":app:assembleRelease",
+        "--console=plain",
+    ]
+    log("Building unsigned release APK locally via Gradle (:app:assembleRelease)...")
+    run_interactive(cmd, cwd=repo_root, env=build_env)
+
+    unsigned_apk = repo_root / UNSIGNED_APK_REL_PATH
+    if not unsigned_apk.is_file() or unsigned_apk.stat().st_size == 0 or not zipfile.is_zipfile(unsigned_apk):
+        raise ReleaseError(f"Expected valid unsigned APK at {unsigned_apk} after Gradle build.")
+    log(f"Built {unsigned_apk} ({unsigned_apk.stat().st_size:,} bytes).")
+    return unsigned_apk
 
 
 def sign_and_verify_apk(
@@ -689,10 +628,9 @@ def install_on_adb(adb_path: Path, signed_apk: Path, device_filter: str | None) 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Download unsigned CI APK, sign locally, verify, and publish to GitHub Releases & F-Droid."
+        description="Build unsigned release APK locally, sign, verify, and publish to GitHub Releases & F-Droid."
     )
     parser.add_argument("--tag", help="Release tag (default: v<versionName> from app/build.gradle)")
-    parser.add_argument("--run-id", help="GitHub Actions run ID (default: auto-detect from tag/main)")
     parser.add_argument("--keystore", help="Path to signing keystore (.p12 / .jks)")
     parser.add_argument("--alias", default=os.environ.get("ANDROID_SIGNING_KEY_ALIAS"), help="Keystore key alias")
     parser.add_argument("--notes", help="Release notes string")
@@ -700,9 +638,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--fdroid-repo", help="Path to Kubus-Android-Release checkout")
     parser.add_argument("--fdroid-state", help="Path to F-Droid signing workspace (index/ + config.yml)")
     parser.add_argument("--wsl-distro", help="WSL distro name containing fdroidserver on Windows")
-    parser.add_argument("--retries", type=int, default=3, help="Download retry count (default: 3)")
-    parser.add_argument("--no-wait", action="store_true", help="Fail instead of waiting if CI build is running")
-    parser.add_argument("--skip-download", action="store_true", help="Reuse build/ci-release/app-release-unsigned.apk")
+    parser.add_argument(
+        "--skip-build",
+        action="store_true",
+        help="Reuse existing app/build/outputs/apk/release/app-release-unsigned.apk",
+    )
     parser.add_argument("--skip-sign", action="store_true", help="Reuse kubus-v<version>.apk (still verifies signature)")
     parser.add_argument("--skip-upload", action="store_true", help="Do not create/upload GitHub Release")
     parser.add_argument("--skip-fdroid", action="store_true", help="Do not update/push Kubus-Android-Release F-Droid repo")
@@ -714,8 +654,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    if args.retries < 1:
-        raise ReleaseError("--retries must be at least 1.")
     if args.notes and args.notes_file:
         raise ReleaseError("Specify at most one of --notes or --notes-file.")
     if args.notes_file and not args.notes_file.is_file():
@@ -724,8 +662,7 @@ def main(argv: list[str] | None = None) -> int:
     repo_root = find_repo_root()
     version_name, version_code = parse_app_version(repo_root)
     tag, tag_version = normalize_tag(args.tag, version_name)
-    out_dir = repo_root / "build" / "ci-release"
-    unsigned_apk = out_dir / UNSIGNED_APK_NAME
+    unsigned_apk = repo_root / UNSIGNED_APK_REL_PATH
     signed_apk = repo_root / f"kubus-v{tag_version}.apk"
 
     java_home = find_java_home()
@@ -738,9 +675,13 @@ def main(argv: list[str] | None = None) -> int:
         tool_env["JAVA_HOME"] = str(java_home)
         tool_env["PATH"] = f"{java_home / 'bin'}{os.pathsep}{tool_env.get('PATH', '')}"
 
-    need_gh = (not args.skip_download) or (not args.skip_upload)
+    need_gh = not args.skip_upload
     gh_bin = ensure_gh_authenticated() if need_gh else shutil.which("gh")
 
+    if not sdk_dir:
+        raise ReleaseError(
+            "Could not locate Android SDK. Set ANDROID_HOME / ANDROID_SDK_ROOT or configure sdk.dir in local.properties."
+        )
     if not apksigner:
         raise ReleaseError(
             "Could not locate apksigner. Set ANDROID_HOME / ANDROID_SDK_ROOT or configure sdk.dir in local.properties."
@@ -763,11 +704,6 @@ def main(argv: list[str] | None = None) -> int:
     if args.install and not adb_path:
         raise ReleaseError("Could not locate adb for --install.")
 
-    run_id: str | None = None
-    if not args.skip_download:
-        assert gh_bin is not None
-        run_id = resolve_run_id(gh_bin, repo_root, tag, args.run_id)
-
     if args.dry_run:
         log("=== DRY RUN ===")
         log(f"Repo root    : {repo_root}")
@@ -777,7 +713,7 @@ def main(argv: list[str] | None = None) -> int:
         log(f"apksigner    : {apksigner}")
         log(f"adb          : {adb_path or '(not found)'}")
         log(f"gh           : {gh_bin or '(not required)'}")
-        log(f"CI run ID    : {run_id or '(skipped)'}")
+        log(f"Local build  : {'skipped (--skip-build)' if args.skip_build else ':app:assembleRelease'}")
         log(f"Keystore     : {keystore or '(skipped)'}")
         log(f"Unsigned APK : {unsigned_apk}")
         log(f"Signed APK   : {signed_apk}")
@@ -786,12 +722,10 @@ def main(argv: list[str] | None = None) -> int:
         log(f"F-Droid tool : {f'{fdroid_runner[0]}:{fdroid_runner[1]}' if fdroid_runner else '(skipped)'}")
         return 0
 
-    if not args.skip_download:
-        assert gh_bin is not None and run_id is not None
-        wait_for_build_job(gh_bin, repo_root, run_id, args.no_wait)
-        download_unsigned_apk(gh_bin, repo_root, run_id, out_dir, args.retries)
+    if not args.skip_build:
+        build_unsigned_apk(repo_root, java_home, sdk_dir, tool_env)
     elif not args.skip_sign and not unsigned_apk.is_file():
-        raise ReleaseError(f"--skip-download set, but {unsigned_apk} does not exist.")
+        raise ReleaseError(f"--skip-build set, but {unsigned_apk} does not exist.")
 
     if not args.skip_sign:
         assert keystore is not None
