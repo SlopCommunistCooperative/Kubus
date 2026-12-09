@@ -47,6 +47,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.page.memos.SearchPage
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.ArchivedMemoPage
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.TagMemoPage
 import io.github.slopcommunistcooperative.meowmos.ui.page.resource.ResourceListPage
+import io.github.slopcommunistcooperative.meowmos.ui.page.resource.ResourceSearchPage
 import io.github.slopcommunistcooperative.meowmos.ui.page.settings.SettingsPage
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import io.github.slopcommunistcooperative.meowmos.ui.util.ContainerSceneExit
@@ -132,8 +133,14 @@ private fun KubusNavigation() {
             modifier = Modifier.fillMaxSize().clipToBounds()
                 .background(MaterialTheme.colorScheme.surface),
             crossfadeBetween = {
-                (initialState.destination.route == RouteName.MEMOS && targetState.isInputFromFab()) ||
-                    (initialState.isInputFromFab() && targetState.destination.route == RouteName.MEMOS)
+                val from = initialState.destination.route
+                val to = targetState.destination.route
+                (from == RouteName.MEMOS && targetState.isInputFromFab()) ||
+                    (initialState.isInputFromFab() && to == RouteName.MEMOS) ||
+                    (from == RouteName.MEMOS && to == RouteName.SEARCH) ||
+                    (from == RouteName.SEARCH && to == RouteName.MEMOS) ||
+                    ((from == RouteName.MEMOS || from == RouteName.RESOURCE) && to == RouteName.RESOURCE_SEARCH) ||
+                    (from == RouteName.RESOURCE_SEARCH && (to == RouteName.MEMOS || to == RouteName.RESOURCE))
             },
             crossfadeOnBack = { initialState.destination.route == MemoDetailDestination },
             slideBetween = { isMePageTransition(initialState.destination.route, targetState.destination.route) },
@@ -181,7 +188,15 @@ private fun KubusNavigation() {
             }
 
             composable(RouteName.RESOURCE) {
-                ResourceListPage(navController = navController)
+                ProvideContainerTransform(shared, this) {
+                    ResourceListPage(navController = navController)
+                }
+            }
+
+            composable(RouteName.RESOURCE_SEARCH) {
+                ProvideContainerTransform(shared, this) {
+                    ResourceSearchPage(navController = navController)
+                }
             }
 
             composable(RouteName.ARCHIVED) {
@@ -196,7 +211,9 @@ private fun KubusNavigation() {
             }
 
             composable(RouteName.SEARCH) {
-                SearchPage(navController = navController)
+                ProvideContainerTransform(shared, this) {
+                    SearchPage(navController = navController)
+                }
             }
 
             composable("${RouteName.TAG}/{tag}") { entry ->

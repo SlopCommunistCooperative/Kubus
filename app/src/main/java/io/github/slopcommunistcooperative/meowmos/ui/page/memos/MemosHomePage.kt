@@ -57,6 +57,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.component.KubusFilterChip
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusIconButton
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusPageFilterRail
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusPageTopBar
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSearchButton
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSegment
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSegmentTrack
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSegments
@@ -67,6 +68,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavCon
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
 import io.github.slopcommunistcooperative.meowmos.ui.page.memoinput.MemoSpacePicker
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.NewMemoBackgroundKey
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.SearchBarBackgroundKey
 import io.github.slopcommunistcooperative.meowmos.ui.util.SharedBackground
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusPillShape
@@ -224,11 +226,10 @@ private fun MemosHomePageContent(
                             onSync = { scope.launch { requestManualSync(SyncSource.AppBar) } },
                         )
                     }
-                    KubusIconButton(
+                    KubusSearchButton(
+                        backgroundKey = SearchBarBackgroundKey,
                         onClick = { rootNavController.navigate(RouteName.SEARCH) },
-                    ) {
-                        Icon(ImageVector.vectorResource(R.drawable.symbol_search), contentDescription = stringResource(R.string.search))
-                    }
+                    )
                 },
             )
         },

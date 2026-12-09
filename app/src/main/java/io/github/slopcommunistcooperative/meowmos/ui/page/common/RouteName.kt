@@ -1,6 +1,8 @@
 package io.github.slopcommunistcooperative.meowmos.ui.page.common
 
 internal data object NewMemoBackgroundKey
+internal data object SearchBarBackgroundKey
+internal data object GallerySearchBarBackgroundKey
 
 object RouteName {
     const val MEMOS = "memos"
@@ -15,6 +17,7 @@ object RouteName {
     const val SEARCH = "search"
     const val MEMO_DETAIL = "memo-detail"
     const val RESOURCE = "resource"
+    const val RESOURCE_SEARCH = "resource-search"
     const val SHARE = "share"
     const val ACCOUNT = "account"
     const val ME = "me"

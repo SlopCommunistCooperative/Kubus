@@ -64,7 +64,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
@@ -367,6 +369,7 @@ private fun ExpressiveFloatingNavigationBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Surface(
+            modifier = Modifier.zIndex(1f),
             shape = capsuleShape,
             color = KubusTheme.colors.menuSurface,
             contentColor = scheme.onSurface,
@@ -436,23 +439,28 @@ private fun ExpressiveFloatingNavigationBar(
 
         AnimatedVisibility(
             visible = selectedRoute == RouteName.MEMOS,
+            modifier = Modifier.zIndex(0f),
             enter = expandHorizontally(
                 animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                 expandFrom = Alignment.Start,
+                clip = false,
             ) + fadeIn(
                 animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
             ) + scaleIn(
                 animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-                initialScale = 0.8f,
+                initialScale = 0.6f,
+                transformOrigin = TransformOrigin(0.25f, 0.5f),
             ),
             exit = shrinkHorizontally(
                 animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
                 shrinkTowards = Alignment.Start,
+                clip = false,
             ) + fadeOut(
                 animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
             ) + scaleOut(
-                animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-                targetScale = 0.8f,
+                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                targetScale = 0.6f,
+                transformOrigin = TransformOrigin(0.25f, 0.5f),
             ),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {

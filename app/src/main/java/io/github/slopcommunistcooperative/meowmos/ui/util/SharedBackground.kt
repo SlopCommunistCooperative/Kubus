@@ -67,8 +67,8 @@ private const val CurveSamples = 28
  *   color transitions in the first 40%, foreground crossfades in the first 30%.
  * - **Return**: 340 ms continuous additive superposition of a damped spring (quick expressive bounce)
  *   and the opposite-side curved arc (e.g. right-then-down back into the FAB); color transitions in the
- *   first 40%, outgoing foreground fades out in the first 30%, and returning destination foreground fades
- *   in during the last 30%.
+ *   last 40% (mirroring Open), outgoing foreground fades out in the first 30%, and returning destination
+ *   foreground fades in during the last 30%.
  */
 @Immutable
 internal data class SharedBackgroundSpec(
@@ -83,6 +83,9 @@ internal data class SharedBackgroundSpec(
 
 internal object SharedBackgroundDefaults {
     val Spec = SharedBackgroundSpec()
+    val TopBarSpec = SharedBackgroundSpec(
+        arcBendFactor = 0.05f,
+    )
 }
 
 /**
@@ -147,11 +150,16 @@ internal enum class BackgroundMotion {
     fun <T> tweenSpec(spec: SharedBackgroundSpec = SharedBackgroundDefaults.Spec): TweenSpec<T> =
         tween(durationMillis = durationMillis(spec), easing = StandardExpressiveEasing)
 
-    fun <T> colorTweenSpec(spec: SharedBackgroundSpec = SharedBackgroundDefaults.Spec): TweenSpec<T> =
-        tween(
-            durationMillis = (durationMillis(spec) * spec.colorFraction).roundToInt(),
+    fun <T> colorTweenSpec(spec: SharedBackgroundSpec = SharedBackgroundDefaults.Spec): TweenSpec<T> {
+        val total = durationMillis(spec)
+        val colorDuration = (total * spec.colorFraction).roundToInt()
+        val delay = if (this == Return) total - colorDuration else 0
+        return tween(
+            durationMillis = colorDuration,
+            delayMillis = delay,
             easing = StandardExpressiveEasing,
         )
+    }
 
     fun <T> contentFadeSpec(
         entering: Boolean,
@@ -258,7 +266,7 @@ internal fun SharedBackground(
         val sharedState = rememberSharedContentState(key)
         val contentState = rememberSharedContentState(remember(key) { SharedBackgroundContentKey(key) })
         val transition = scene.visibility.transition
-        val isNavigating = transition.currentState != transition.targetState
+        val isNavigating = transition.currentState != transition.targetState || transition.isRunning
         val motion = transition.targetState.backgroundMotion(isDestination)
         val boundsTransform = remember(isNavigating, motion, spec) {
             if (isNavigating) motion.boundsTransform(spec) else SnapBounds

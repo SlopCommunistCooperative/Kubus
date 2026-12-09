@@ -218,7 +218,7 @@ internal class ContainerTransform internal constructor(
 ) {
     fun bounds(shape: Shape): Modifier = with(scene.shared) {
         val transition = scene.visibility.transition
-        val isNavigating = transition.currentState != transition.targetState
+        val isNavigating = transition.currentState != transition.targetState || transition.isRunning
         val bounds = Modifier.sharedBounds(
             sharedContentState = content,
             animatedVisibilityScope = scene.visibility,
