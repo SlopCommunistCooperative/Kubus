@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +27,7 @@ import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
 import io.github.slopcommunistcooperative.meowmos.ext.string
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalArchivedMemos
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalMemos
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
 
 @Composable
 fun ArchivedMemoCard(
@@ -40,23 +40,21 @@ fun ArchivedMemoCard(
         shape = MaterialTheme.shapes.medium,
         colors = kubusCardColors(),
     ) {
-        Column {
+        Column(Modifier.padding(top = KubusSpacing.Lg)) {
+            MemoContent(memo, previewMode = false)
+
             Row(
                 modifier = Modifier
-                    .padding(start = 16.dp, end = 4.dp, top = 4.dp)
+                    .padding(start = KubusSpacing.Lg, end = KubusSpacing.Xs, bottom = KubusSpacing.Xs)
                     .fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
+                KubusMemoTimestamp(
                     DateUtils.getRelativeTimeSpanString(memo.date.toEpochMilliseconds(), System.currentTimeMillis(), DateUtils.SECOND_IN_MILLIS).toString(),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
                 )
-                Spacer(modifier = Modifier.weight(1f))
                 ArchivedMemosCardActionButton(memo)
             }
-
-            MemoContent(memo, previewMode = false)
         }
     }
 }
@@ -81,7 +79,7 @@ fun ArchivedMemosCardActionButton(
     }
 
     if (showDeleteDialog) {
-        AlertDialog(
+        KubusAlertDialog(
             onDismissRequest = { showDeleteDialog = false },
             title = { Text(R.string.delete_this_memo.string) },
             confirmButton = {

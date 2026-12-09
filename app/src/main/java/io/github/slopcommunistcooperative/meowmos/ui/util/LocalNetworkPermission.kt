@@ -7,7 +7,6 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -22,6 +21,7 @@ import androidx.core.net.toUri
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusAlertDialog
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.ext.string
 import io.github.slopcommunistcooperative.meowmos.util.usesLocalNetwork
@@ -42,7 +42,7 @@ fun rememberLocalNetworkPermissionRequest(): suspend (String) -> Boolean {
     }
 
     if (showDeniedDialog) {
-        AlertDialog(
+        KubusAlertDialog(
             onDismissRequest = { showDeniedDialog = false },
             title = { Text(R.string.local_network_access.string) },
             text = { Text(R.string.local_network_access_denied.string) },

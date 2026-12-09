@@ -162,7 +162,10 @@ fun Attachment(
         DropdownMenu(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
-            properties = PopupProperties(focusable = false)
+            shape = KubusCardShape,
+            containerColor = KubusTheme.colors.menuSurface,
+            shadowElevation = 0.dp,
+            properties = PopupProperties(focusable = false),
         ) {
             DropdownMenuItem(
                 text = { Text(R.string.open.string) },

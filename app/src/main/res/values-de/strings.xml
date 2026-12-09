@@ -79,6 +79,8 @@
     <string name="view_more">Mehr anzeigen</string>
     <string name="accounts">Konten</string>
     <string name="preferences">Einstellungen</string>
+    <string name="appearance">Darstellung</string>
+    <string name="behaviour">Verhalten</string>
     <string name="edit_gesture">Bearbeitungsgeste</string>
     <string name="edit_gesture_none">Keine</string>
     <string name="edit_gesture_single">Einmal tippen</string>

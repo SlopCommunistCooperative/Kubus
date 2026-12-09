@@ -197,6 +197,24 @@ components:
     typography: "{typography.label-sm}"
     rounded: "{rounded.full}"
     padding: "4px 12px"
+  info-level-1:
+    backgroundColor: "{colors.light-primary}"
+    textColor: "{colors.light-on-primary}"
+    typography: "{typography.label-sm}"
+    rounded: "{rounded.none}"
+    padding: "4px 6px"
+  info-level-2:
+    backgroundColor: "{colors.light-surface-container}"
+    textColor: "{colors.light-on-surface-variant}"
+    typography: "{typography.label-sm}"
+    rounded: "{rounded.none}"
+    padding: "4px 6px"
+  info-level-3:
+    backgroundColor: "transparent"
+    textColor: "{colors.light-outline}"
+    typography: "{typography.label-sm}"
+    rounded: "{rounded.none}"
+    padding: "0px"
 ---
 
 # Kubus Design System
@@ -207,12 +225,14 @@ Colors: primary: electric-cobalt #0047FF; tertiary: neon-lime #B8FD4B; neutral: 
 Fonts: Sarasa Mono (display-lg, display-lg-mobile, headline-lg, headline-lg-mobile, headline-md, title-md, body-lg, body-md, label-lg, label-sm, mono-md)
 Spacing: gutter-xs 4px, gutter-sm 8px, gutter-md 12px, gutter-lg 16px, gutter-xl 24px, section 32px, page-margin 16px
 Radius: none 0px, sm 4px, DEFAULT 8px, md 12px, lg 20px, xl 28px, full 9999px
+Info Hierarchy: Lv1 important (coloured fill, frontmost — e.g. pinned, conflict); Lv2 medium (neutral fill, medium contrast, after Lv1 — e.g. published space); Lv3 low (no background, lower contrast, bottom of content — e.g. tags, memo date).
 North Star: "Bauhaus Industrial"
 Don't:
 - Don't use decorative borders, shadows or motion where tone, shape or color already communicates hierarchy.
 - Don't treat mockup navigation, sample data or prototype interactions as changes to Kubus product behavior.
 Do:
 - Do distinguish actions from status with shape, and convey state with more than color alone.
+- Do order pure informational components by importance (Lv1 frontmost, Lv2 after, Lv3 at the bottom of content).
 - Do maintain at least 48 × 48 dp touch targets and verify text contrast in both themes.
 Map: .impeccable/surfaces/app-shell.md
 Full: .impeccable/design-full.md (read a section when you need its detail)

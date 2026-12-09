@@ -71,6 +71,8 @@
     <string name="view_more">查看更多</string>
     <string name="accounts">账户</string>
     <string name="preferences">偏好设置</string>
+    <string name="appearance">外观</string>
+    <string name="behaviour">行为</string>
     <string name="dynamic_color">Material You 动态配色</string>
     <string name="dynamic_color_summary">使用系统配色</string>
     <string name="edit_gesture">编辑手势</string>

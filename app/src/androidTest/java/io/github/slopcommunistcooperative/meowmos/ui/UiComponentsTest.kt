@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -40,11 +42,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.material3.Card
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusAlertDialog
+import io.github.slopcommunistcooperative.meowmos.ui.component.kubusCardColors
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
@@ -57,6 +63,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -75,6 +82,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -109,6 +118,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.page.memos.KubusDestination
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.MemosNavigationScaffold
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.MemoSearchBar
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.MemoTabNavHost
+import io.github.slopcommunistcooperative.meowmos.ui.page.memos.ProfileActivityReveal
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.navigateToMemoTab
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.memoArrival
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.memoPlaceholderExit
@@ -119,6 +129,8 @@ import io.github.slopcommunistcooperative.meowmos.ui.util.ContainerSceneExit
 import io.github.slopcommunistcooperative.meowmos.ui.util.ContainerTransformNavHost
 import io.github.slopcommunistcooperative.meowmos.ui.util.LocalContainerTransformScene
 import io.github.slopcommunistcooperative.meowmos.ui.util.ProvideContainerTransform
+import io.github.slopcommunistcooperative.meowmos.ui.util.SharedBackground
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSquircle
 import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerChromeOpacity
 import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerTransform
 import org.junit.Assert.assertEquals
@@ -128,7 +140,288 @@ import org.junit.Test
 
 class UiComponentsTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun dialogMatchesTheRenderedMemoCardInEachPalette() {
+        var dark by mutableStateOf(false)
+        var dynamic by mutableStateOf(false)
+        var showDialog by mutableStateOf(false)
+        compose.setContent {
+            KubusTheme(darkTheme = dark, dynamicColor = dynamic) {
+                Card(colors = kubusCardColors()) {
+                    Box(Modifier.size(64.dp).testTag("card-fill"))
+                }
+                if (showDialog) KubusAlertDialog(
+                    onDismissRequest = {},
+                    confirmButton = {},
+                    text = { Box(Modifier.size(64.dp).testTag("dialog-fill")) },
+                )
+            }
+        }
+        fun center(tag: String) = compose.onNodeWithTag(tag).captureToImage().toPixelMap().let {
+            it[it.width / 2, it.height / 2]
+        }
+        for (darkMode in listOf(false, true)) {
+            for (dynamicColor in listOf(false, true)) {
+                compose.runOnIdle { dark = darkMode; dynamic = dynamicColor; showDialog = false }
+                val card = center("card-fill")
+                compose.runOnIdle { showDialog = true }
+                assertEquals(card, center("dialog-fill"))
+            }
+        }
+    }
+
+    @Test fun activityRevealsAtTheBottomAndDismissesAtTheTopOrWithBack() {
+        compose.setContent {
+            KubusTheme(dynamicColor = false) {
+                ProfileActivityReveal(
+                    modifier = Modifier.size(width = 300.dp, height = 340.dp).testTag("me-page"),
+                    activity = { Text("Calendar") },
+                ) {
+                    Text("Profile start")
+                    Spacer(Modifier.height(500.dp))
+                    Text("Profile")
+                }
+            }
+        }
+
+        val page = compose.onNodeWithTag("me-page")
+        compose.onNodeWithText("Calendar").assertDoesNotExist()
+        page.performTouchInput {
+            swipe(Offset(center.x, height * 0.15f), Offset(center.x, height * 0.9f))
+        }
+        compose.onNodeWithText("Calendar").assertDoesNotExist()
+
+        page.performTouchInput {
+            swipe(Offset(center.x, height * 0.9f), Offset(center.x, height * 0.15f))
+        }
+        compose.onNodeWithText("Profile").assertIsDisplayed()
+        compose.onNodeWithText("Calendar").assertDoesNotExist()
+
+        page.performTouchInput {
+            swipe(Offset(center.x, height * 0.9f), Offset(center.x, height * 0.7f))
+        }
+        compose.onNodeWithText("Calendar").assertDoesNotExist()
+
+        page.performTouchInput {
+            swipe(Offset(center.x, height * 0.9f), Offset(center.x, height * 0.15f))
+        }
+        compose.onNodeWithText("Calendar").assertIsDisplayed()
+        val profileBounds = compose.onNodeWithText("Profile").getUnclippedBoundsInRoot()
+        val activityBounds = compose.onNodeWithText(context.getString(R.string.activity)).getUnclippedBoundsInRoot()
+        assertTrue(activityBounds.top - profileBounds.bottom >= 16.dp)
+
+        page.performTouchInput {
+            swipe(Offset(center.x, height * 0.15f), Offset(center.x, height * 0.9f))
+        }
+        compose.onNodeWithText("Calendar").assertIsNotDisplayed()
+        compose.onNodeWithText("Calendar").assertExists()
+        page.performTouchInput {
+            swipe(Offset(center.x, height * 0.9f), Offset(center.x, height * 0.15f))
+        }
+        compose.onNodeWithText("Calendar").assertIsDisplayed()
+
+        Espresso.pressBack()
+        compose.onNodeWithText("Calendar").assertDoesNotExist()
+        compose.onNodeWithText("Profile").assertIsDisplayed()
+
+        page.performTouchInput {
+            swipe(Offset(center.x, height * 0.9f), Offset(center.x, height * 0.15f))
+        }
+        compose.onNodeWithText("Calendar").assertIsDisplayed()
+        val scrollable = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy))
+        scrollable.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -1000f) }
+        scrollable.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 64f) }
+        page.performTouchInput {
+            swipe(Offset(center.x, height * 0.10f), Offset(center.x, height * 0.93f))
+        }
+        compose.onNodeWithText("Profile start").assertIsDisplayed()
+        compose.onNodeWithText("Calendar").assertExists()
+
+        page.performTouchInput {
+            swipe(Offset(center.x, height * 0.15f), Offset(center.x, height * 0.35f))
+        }
+        compose.onNodeWithText("Calendar").assertExists()
+        compose.onNodeWithText("Profile start").assertIsDisplayed()
+
+        val profileStart = compose.onNodeWithText("Profile start")
+        val restingTop = profileStart.getUnclippedBoundsInRoot().top
+        page.performTouchInput {
+            down(Offset(center.x, height * 0.10f))
+            moveTo(Offset(center.x, height * 0.64f))
+        }
+        val armedTop = profileStart.getUnclippedBoundsInRoot().top
+        page.performTouchInput { moveTo(Offset(center.x, height * 0.93f)) }
+        val extendedTop = profileStart.getUnclippedBoundsInRoot().top
+        assertTrue("The page follows the pull up to the threshold", armedTop - restingTop > 24.dp)
+        assertTrue("The preview keeps moving with resistance past the threshold", extendedTop - armedTop in 3.dp..10.dp)
+        compose.onNodeWithText("Calendar").assertExists()
+
+        page.performTouchInput { up() }
+        compose.onNodeWithText("Calendar").assertDoesNotExist()
+        compose.onNodeWithText("Profile start").assertIsDisplayed()
+    }
+
+    @Test fun activityRisesFromTheBottomBeforeJoiningAShortMePage() {
+        compose.setContent {
+            KubusTheme(dynamicColor = false) {
+                ProfileActivityReveal(
+                    modifier = Modifier.size(width = 300.dp, height = 340.dp).testTag("short-me-page"),
+                    activity = { Text("Calendar") },
+                ) {
+                    Text("Profile")
+                }
+            }
+        }
+
+        val page = compose.onNodeWithTag("short-me-page")
+        val heading = compose.onNodeWithText(context.getString(R.string.activity))
+        compose.mainClock.autoAdvance = false
+        try {
+            page.performTouchInput {
+                swipe(Offset(center.x, height * 0.9f), Offset(center.x, height * 0.15f))
+            }
+            compose.mainClock.advanceTimeBy(64)
+            val enteringTop = heading.getUnclippedBoundsInRoot().top
+            compose.mainClock.advanceTimeBy(600)
+            val settledTop = heading.getUnclippedBoundsInRoot().top
+            assertTrue(enteringTop - settledTop > 32.dp)
+            heading.assertIsDisplayed()
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Test fun sharedBackgroundMovesWhileForegroundCrossfadesInPlace() {
+        lateinit var nav: NavHostController
+        compose.setContent {
+            nav = rememberNavController()
+            ContainerTransformNavHost(nav, "home", Modifier.fillMaxSize().background(Color.Black),
+                crossfadeBetween = { true }) { shared ->
+                for (route in listOf("home", "editor")) {
+                    composable(route) {
+                        ProvideContainerTransform(shared, this) {
+                            val editor = route == "editor"
+                            Box(Modifier.fillMaxSize()) {
+                                SharedBackground(
+                                    key = "compose",
+                                    isDestination = editor,
+                                    color = if (editor) Color.Blue else Color.Red,
+                                    shape = KubusSquircle(if (editor) 12.dp else 24.dp),
+                                    modifier = Modifier
+                                        .offset(if (editor) 16.dp else 208.dp, if (editor) 24.dp else 244.dp)
+                                        .size(if (editor) 240.dp else 48.dp, if (editor) 112.dp else 48.dp),
+                                ) {
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.size(12.dp).background(Color.Green))
+                                    }
+                                }
+                                if (editor) Box(Modifier.size(8.dp).background(Color.White))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        fun px(dp: Int) = with(compose.density) { dp.dp.roundToPx() }
+        fun frame() = compose.onRoot().captureToImage().toPixelMap()
+        fun assertCurvedPath(pixels: androidx.compose.ui.graphics.PixelMap) {
+            var left = 280
+            var right = 0
+            var top = 300
+            var bottom = 0
+            for (y in 12..300 step 2) for (x in 4..280 step 2) {
+                val pixel = pixels[px(x), px(y)]
+                if (maxOf(pixel.red, pixel.blue) > 0.35f && pixel.green < maxOf(pixel.red, pixel.blue)) {
+                    left = minOf(left, x)
+                    right = maxOf(right, x)
+                    top = minOf(top, y)
+                    bottom = maxOf(bottom, y)
+                }
+            }
+            val centerX = (left + right) / 2f
+            val centerY = (top + bottom) / 2f
+            val straightX = 136f + (centerY - 80f) * (232f - 136f) / (268f - 80f)
+            assertTrue("Surface center should bow away from the straight path: $centerX vs $straightX",
+                right > left && straightX - centerX > 8f)
+        }
+        assertEquals(Color.Green, frame()[px(232), px(268)])
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.runOnIdle { nav.navigate("editor") }
+            compose.mainClock.advanceTimeBy(176)
+            val moving = frame()
+            assertCurvedPath(moving)
+            val chrome = moving[px(4), px(4)].red
+            assertTrue("The editor chrome should be partway through its fade: $chrome", chrome in 0.01f..0.99f)
+            for ((x, y) in listOf(232 to 268, 136 to 80)) {
+                val opacity = moving[px(x), px(y)].green
+                assertTrue("Foreground should fade at its layout position ($x, $y): $opacity", opacity in 0.01f..0.99f)
+            }
+            val between = (138..242 step 2).map { y -> moving[px(185), px(y)] }
+            assertTrue("A blended fill should travel through the gap", between.any { it.red > 0.02f && it.blue > 0.02f })
+            // Red-to-blue interpolation in Oklab can contain green. Only the foreground is green-dominant.
+            for (y in 24..292 step 2) for (x in 16..256 step 2) {
+                if ((x in 129..143 && y in 73..87) || (x in 225..239 && y in 261..275)) continue
+                val pixel = moving[px(x), px(y)]
+                assertTrue("Foreground travelled to ($x, $y)", pixel.green <= maxOf(pixel.red, pixel.blue) + 0.02f)
+            }
+            compose.mainClock.advanceTimeBy(96)
+            val laterOpacity = frame()[px(4), px(4)].red
+            assertTrue("Crossfade should still be progressing at 272 ms", laterOpacity > chrome && laterOpacity < 0.99f)
+            compose.mainClock.advanceTimeBy(208)
+            assertEquals(Color.Green, frame()[px(136), px(80)])
+            compose.runOnIdle { nav.popBackStack() }
+            fun returnEdgeAfter96ms(): Int {
+                compose.mainClock.advanceTimeBy(96)
+                val pixels = frame()
+                return (24..268).first { y ->
+                    val fill = pixels[px(216), px(y)]
+                    maxOf(fill.red, fill.blue) > 0.3f
+                }
+            }
+            val early = returnEdgeAfter96ms()
+            val middle = returnEdgeAfter96ms()
+            assertCurvedPath(frame())
+            val returningIcon = frame()[px(232), px(268)].green
+            assertTrue("Return should start gently: $returningIcon", returningIcon in 0.05f..0.35f)
+            val late = returnEdgeAfter96ms()
+            assertTrue("Return should accelerate toward the button: $early, $middle, $late",
+                middle > early && late - middle > middle - early)
+            // Allow the entry to compose and register its shared element before its 360 ms return.
+            compose.mainClock.advanceTimeBy(144)
+            assertEquals(Color.Green, frame()[px(232), px(268)])
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test fun settingsReturnRevealsMeFromTheLeft() {
+        lateinit var nav: NavHostController
+        compose.setContent {
+            nav = rememberNavController()
+            ContainerTransformNavHost(
+                nav, RouteName.MEMOS, Modifier.fillMaxSize(),
+                slideRightOnBack = { initialState.destination.route == RouteName.SETTINGS },
+            ) {
+                composable(RouteName.MEMOS) { Box(Modifier.fillMaxSize().background(Color.Blue)) }
+                composable(RouteName.SETTINGS) { Box(Modifier.fillMaxSize().background(Color.Red)) }
+            }
+        }
+        compose.runOnIdle { nav.navigate(RouteName.SETTINGS) }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.runOnIdle { nav.popBackStack() }
+            compose.mainClock.advanceTimeBy(112)
+            val frame = compose.onRoot().captureToImage().toPixelMap()
+            assertEquals(Color.Blue, frame[frame.width / 10, frame.height / 2])
+            assertEquals(Color.Red, frame[frame.width * 9 / 10, frame.height / 2])
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
 
     @Test fun sharedContainerMovesAndResizesBeforeChromeFadesIn() {
         lateinit var nav: NavHostController

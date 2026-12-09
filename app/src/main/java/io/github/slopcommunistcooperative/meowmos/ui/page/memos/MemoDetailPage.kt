@@ -76,8 +76,10 @@ import io.github.slopcommunistcooperative.meowmos.ext.navigateToMemoEditor
 import io.github.slopcommunistcooperative.meowmos.ext.popBackStackIfLifecycleIsResumed
 import io.github.slopcommunistcooperative.meowmos.ext.string
 import io.github.slopcommunistcooperative.meowmos.ext.titleResource
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusMediumInfoBadge
 import io.github.slopcommunistcooperative.meowmos.ui.component.MemoContent
 import io.github.slopcommunistcooperative.meowmos.ui.component.MemoCardTransformKey
+import io.github.slopcommunistcooperative.meowmos.ui.component.kubusLowInfoColor
 import io.github.slopcommunistcooperative.meowmos.ui.component.MemosCardActionButton
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusEmptyState
 import java.util.Locale
@@ -289,53 +291,44 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                 color = KubusTheme.colors.cardSurface,
             ) {
                 Column {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    val showPendingSync = currentAccount !is Account.Local && !hasConflict &&
+                        (localMemo?.needsSync == true || spaceEntity?.needsSync == true)
+                    val timestamp = DateUtils.getRelativeTimeSpanString(
+                        memo.date.toEpochMilliseconds(), System.currentTimeMillis(), DateUtils.SECOND_IN_MILLIS,
+                        DateUtils.FORMAT_ABBREV_RELATIVE,
+                    ).toString()
+                    val author = remoteMemo?.creator?.name ?: currentUser?.name?.takeIf {
+                        localMemo != null && currentAccount !is Account.Local && it.isNotBlank()
+                    }
+                    val footerMeta = listOfNotNull(author, timestamp).joinToString(" · ")
+                    if (memo.pinned || hasConflict || showPendingSync || familyMemo) {
                         FlowRow(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 12.dp),
                             itemVerticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
+                            // Lv1: important markers frontmost
                             if (memo.pinned) KubusPinnedLabel()
                             if (hasConflict) KubusConflictLabel()
-                            val timestamp = DateUtils.getRelativeTimeSpanString(
-                                memo.date.toEpochMilliseconds(), System.currentTimeMillis(), DateUtils.SECOND_IN_MILLIS,
-                                DateUtils.FORMAT_ABBREV_RELATIVE,
-                            ).toString()
-                            val author = remoteMemo?.creator?.name ?: currentUser?.name?.takeIf {
-                                localMemo != null && currentAccount !is Account.Local && it.isNotBlank()
+                            if (showPendingSync) {
+                                Icon(
+                                    imageVector = ImageVector.vectorResource(R.drawable.symbol_cloud_off),
+                                    contentDescription = R.string.memo_sync_pending.string,
+                                    modifier = Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.error,
+                                )
                             }
-                            KubusMemoTimestamp(listOfNotNull(author, timestamp).joinToString(" · "))
-                        }
-                        if (familyMemo) {
-                            Surface(color = scheme.surfaceContainerLow, contentColor = scheme.onSurfaceVariant) {
-                                Text(
-                                    (spaceLabel ?: stringResource(R.string.kubus_family_space)).uppercase(Locale.ROOT),
-                                    Modifier.widthIn(max = 116.dp).padding(horizontal = 8.dp, vertical = 4.dp),
-                                    style = MaterialTheme.typography.labelSmall,
+                            // Lv2: medium informational indicator after Lv1
+                            if (familyMemo) {
+                                KubusMediumInfoBadge(
+                                    text = (spaceLabel ?: stringResource(R.string.kubus_family_space)).uppercase(Locale.ROOT),
+                                    modifier = Modifier.widthIn(max = 160.dp),
                                 )
                             }
                         }
-                        if (currentAccount !is Account.Local && !hasConflict && (localMemo?.needsSync == true || spaceEntity?.needsSync == true)) {
-                            Icon(
-                                imageVector = ImageVector.vectorResource(R.drawable.symbol_cloud_off),
-                                contentDescription = R.string.memo_sync_pending.string,
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.error,
-                            )
-                        }
-                        if (currentUser?.defaultVisibility != memo.visibility) {
-                            Icon(
-                                imageVector = memo.visibility.icon,
-                                contentDescription = stringResource(memo.visibility.titleResource),
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                    } else {
+                        Spacer(modifier = Modifier.height(16.dp))
                     }
                     if (hasConflict && spaceEntity != null) {
                         Row(
@@ -395,6 +388,24 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                             }
                         } else null,
                     )
+                    // Lv3: low informational metadata at bottom of content
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        KubusMemoTimestamp(footerMeta, Modifier.weight(1f))
+                        if (currentUser?.defaultVisibility != memo.visibility) {
+                            Icon(
+                                imageVector = memo.visibility.icon,
+                                contentDescription = stringResource(memo.visibility.titleResource),
+                                modifier = Modifier.size(16.dp),
+                                tint = kubusLowInfoColor(),
+                            )
+                        }
+                    }
                 }
             }
 

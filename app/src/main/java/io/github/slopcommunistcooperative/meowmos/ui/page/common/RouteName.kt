@@ -1,11 +1,14 @@
 package io.github.slopcommunistcooperative.meowmos.ui.page.common
 
+internal data object NewMemoBackgroundKey
+
 object RouteName {
     const val MEMOS = "memos"
     const val SETTINGS = "settings"
     const val ADD_ACCOUNT = "add-account"
     const val LOGIN = "login"
     const val INPUT = "input"
+    const val INPUT_FROM_FAB = "$INPUT?fromFab=true"
     const val ARCHIVED = "archived"
     const val EDIT = "edit"
     const val TAG = "tag"

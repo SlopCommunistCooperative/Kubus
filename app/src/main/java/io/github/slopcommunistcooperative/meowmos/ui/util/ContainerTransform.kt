@@ -8,6 +8,8 @@ import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
@@ -24,6 +26,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,6 +54,12 @@ private val ContainerBounds = BoundsTransform { _, _ -> tween(TransformDuration,
 private val ContainerEnter = fadeIn(tween(180, delayMillis = 70, easing = TransformEasing))
 private val ContainerExit = fadeOut(tween(180, delayMillis = 35))
 private val ContainerBackExit = fadeOut(tween(TransformDuration, easing = LinearEasing))
+private val BackSlideEnter = slideInHorizontally(tween(280, easing = TransformEasing)) { -it / 4 }
+private val BackSlideExit = slideOutHorizontally(tween(280, easing = TransformEasing)) { it }
+private val BackgroundSceneEnter = fadeIn(BackgroundMotion.Open.tweenSpec())
+private val BackgroundSceneExit = fadeOut(BackgroundMotion.Open.tweenSpec())
+private val BackgroundBackEnter = fadeIn(BackgroundMotion.Return.tweenSpec())
+private val BackgroundBackExit = fadeOut(BackgroundMotion.Return.tweenSpec())
 internal val ContainerSceneExit = fadeOut(tween(190))
 
 internal class ContainerTransformScene internal constructor(
@@ -91,31 +100,54 @@ internal fun ContainerTransformNavHost(
     navController: NavHostController,
     startDestination: String,
     modifier: Modifier = Modifier,
+    crossfadeBetween: AnimatedContentTransitionScope<NavBackStackEntry>.() -> Boolean = { false },
     crossfadeOnBack: AnimatedContentTransitionScope<NavBackStackEntry>.() -> Boolean = { false },
+    slideRightOnBack: AnimatedContentTransitionScope<NavBackStackEntry>.() -> Boolean = { false },
     builder: NavGraphBuilder.(SharedTransitionScope) -> Unit,
 ) {
     val motionScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]
-    fun backExit() = if (motionScale?.scaleFactor == 0f) ExitTransition.None else ContainerBackExit
+    fun AnimatedContentTransitionScope<NavBackStackEntry>.backEnter() = when {
+        motionScale?.scaleFactor == 0f || crossfadeOnBack() -> EnterTransition.None
+        crossfadeBetween() -> BackgroundBackEnter
+        slideRightOnBack() -> BackSlideEnter
+        else -> null
+    }
+    fun AnimatedContentTransitionScope<NavBackStackEntry>.backExit() = when {
+        motionScale?.scaleFactor == 0f -> ExitTransition.None
+        crossfadeOnBack() -> ContainerBackExit
+        crossfadeBetween() -> BackgroundBackExit
+        slideRightOnBack() -> BackSlideExit
+        else -> null
+    }
 
-    SharedTransitionLayout {
-        val shared = this
-        NavHost(
-            navController = navController,
-            startDestination = startDestination,
-            modifier = modifier,
-            popEnterTransition = {
-                if (crossfadeOnBack()) EnterTransition.None else DefaultNavTransitions.enterTransition.invoke(this)
-            },
-            popExitTransition = {
-                if (crossfadeOnBack()) backExit() else DefaultNavTransitions.exitTransition.invoke(this)
-            },
-            predictivePopEnterTransition = { edge ->
-                if (crossfadeOnBack()) EnterTransition.None else DefaultNavTransitions.predictivePopEnterTransition.invoke(this, edge)
-            },
-            predictivePopExitTransition = { edge ->
-                if (crossfadeOnBack()) backExit() else DefaultNavTransitions.predictivePopExitTransition.invoke(this, edge)
-            },
-        ) { builder(shared) }
+    val backgroundStyles = remember { mutableStateMapOf<BackgroundEndpoint, BackgroundStyle>() }
+    CompositionLocalProvider(LocalBackgroundStyles provides backgroundStyles) {
+        SharedTransitionLayout {
+            val shared = this
+            NavHost(
+                navController = navController,
+                startDestination = startDestination,
+                modifier = modifier,
+                enterTransition = {
+                    if (crossfadeBetween()) BackgroundSceneEnter else DefaultNavTransitions.enterTransition.invoke(this)
+                },
+                exitTransition = {
+                    if (crossfadeBetween()) BackgroundSceneExit else DefaultNavTransitions.exitTransition.invoke(this)
+                },
+                popEnterTransition = {
+                    backEnter() ?: DefaultNavTransitions.enterTransition.invoke(this)
+                },
+                popExitTransition = {
+                    backExit() ?: DefaultNavTransitions.exitTransition.invoke(this)
+                },
+                predictivePopEnterTransition = { edge ->
+                    backEnter() ?: DefaultNavTransitions.predictivePopEnterTransition.invoke(this, edge)
+                },
+                predictivePopExitTransition = { edge ->
+                    backExit() ?: DefaultNavTransitions.predictivePopExitTransition.invoke(this, edge)
+                },
+            ) { builder(shared) }
+        }
     }
 }
 

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -39,9 +38,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusAlertDialog
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocation
 import io.github.slopcommunistcooperative.meowmos.data.model.coordinatesText
+import io.github.slopcommunistcooperative.meowmos.ui.util.autoFocusKeyboard
 import io.github.slopcommunistcooperative.meowmos.util.currentDeviceLocation
 import io.github.slopcommunistcooperative.meowmos.util.hasLocationPermission
 
@@ -112,7 +113,7 @@ internal fun MemoLocationDialog(
         }
     }
 
-    AlertDialog(
+    KubusAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.memo_location)) },
         text = {
@@ -141,7 +142,7 @@ internal fun MemoLocationDialog(
                 OutlinedTextField(
                     value = placeholder, onValueChange = { placeholder = it },
                     label = { Text(stringResource(R.string.location_name)) },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !locating,
+                    modifier = Modifier.fillMaxWidth().autoFocusKeyboard(enabled = !locating), singleLine = true, enabled = !locating,
                 )
                 OutlinedTextField(
                     value = latitude, onValueChange = { latitude = it },

@@ -31,6 +31,8 @@ import kotlinx.coroutines.launch
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.ResourceEntity
 import io.github.slopcommunistcooperative.meowmos.ext.string
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import io.github.slopcommunistcooperative.meowmos.ui.util.currentAccountHttpClient
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
 import io.github.slopcommunistcooperative.meowmos.viewmodel.MemoInputViewModel
@@ -72,9 +74,13 @@ fun InputImage(
                 },
             contentScale = ContentScale.Crop
         )
-        DropdownMenu(expanded = menuExpanded,
+        DropdownMenu(
+            expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
-            properties = PopupProperties(focusable = false)
+            shape = KubusCardShape,
+            containerColor = KubusTheme.colors.menuSurface,
+            shadowElevation = 0.dp,
+            properties = PopupProperties(focusable = false),
         ) {
             DropdownMenuItem(
                 text = { Text(R.string.remove.string) },

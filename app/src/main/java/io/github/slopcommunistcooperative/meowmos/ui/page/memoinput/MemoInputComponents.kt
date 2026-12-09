@@ -25,7 +25,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
@@ -64,7 +63,8 @@ import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.draganddrop.mimeTypes
 import androidx.compose.ui.draganddrop.toAndroidDragEvent
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusAlertDialog
+import io.github.slopcommunistcooperative.meowmos.ui.util.autoFocusKeyboard
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -550,7 +550,7 @@ internal fun MemoInputEditor(
             BasicTextField(
                 value = text,
                 onValueChange = onTextChange,
-                modifier = Modifier.fillMaxWidth().weight(1f).focusRequester(focusRequester),
+                modifier = Modifier.fillMaxWidth().weight(1f).autoFocusKeyboard(focusRequester = focusRequester),
                 textStyle = inputStyle.copy(color = scheme.onSurface),
                 cursorBrush = SolidColor(scheme.primary),
                 interactionSource = interaction,
@@ -635,7 +635,7 @@ internal fun SaveChangesDialog(
     onDiscard: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    KubusAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.save_changes_title)) },
         text = { Text(stringResource(R.string.save_changes_message)) },

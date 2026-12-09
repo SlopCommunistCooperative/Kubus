@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -37,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusAlertDialog
 import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
 import io.github.slopcommunistcooperative.meowmos.data.model.getOrNull
 import io.github.slopcommunistcooperative.meowmos.R
@@ -65,6 +66,8 @@ import io.github.slopcommunistcooperative.meowmos.ui.component.SyncStatusBadge
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavController
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
 import io.github.slopcommunistcooperative.meowmos.ui.page.memoinput.MemoSpacePicker
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.NewMemoBackgroundKey
+import io.github.slopcommunistcooperative.meowmos.ui.util.SharedBackground
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusPillShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.rememberPressedShape
@@ -232,27 +235,30 @@ private fun MemosHomePageContent(
         floatingActionButton = {
             if (showComposeFab) {
                 val interactionSource = remember { MutableInteractionSource() }
-                ExtendedFloatingActionButton(
-                    onClick = { rootNavController.navigate(RouteName.INPUT) },
-                    expanded = expandedFab,
-                    shape = rememberPressedShape(interactionSource, KubusPillShape),
-                    interactionSource = interactionSource,
-                    containerColor = KubusTheme.colors.wayfindingContainer,
-                    contentColor = KubusTheme.colors.onWayfindingContainer,
-                    elevation = FloatingActionButtonDefaults.elevation(
-                        defaultElevation = 0.dp,
-                        pressedElevation = 0.dp,
-                        focusedElevation = 0.dp,
-                        hoveredElevation = 0.dp,
-                    ),
-                    text = { Text(stringResource(R.string.new_memo)) },
-                    icon = {
-                        Icon(
-                            ImageVector.vectorResource(R.drawable.symbol_edit),
-                            contentDescription = stringResource(R.string.compose),
-                        )
-                    },
-                )
+                val fabShape = rememberPressedShape(interactionSource, KubusPillShape)
+                SharedBackground(NewMemoBackgroundKey, fabShape, KubusTheme.colors.wayfindingContainer) {
+                    ExtendedFloatingActionButton(
+                        onClick = { rootNavController.navigate(RouteName.INPUT_FROM_FAB) },
+                        expanded = expandedFab,
+                        shape = fabShape,
+                        interactionSource = interactionSource,
+                        containerColor = Color.Transparent,
+                        contentColor = KubusTheme.colors.onWayfindingContainer,
+                        elevation = FloatingActionButtonDefaults.elevation(
+                            defaultElevation = 0.dp,
+                            pressedElevation = 0.dp,
+                            focusedElevation = 0.dp,
+                            hoveredElevation = 0.dp,
+                        ),
+                        text = { Text(stringResource(R.string.new_memo)) },
+                        icon = {
+                            Icon(
+                                ImageVector.vectorResource(R.drawable.symbol_edit),
+                                contentDescription = stringResource(R.string.compose),
+                            )
+                        },
+                    )
+                }
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -351,7 +357,7 @@ private fun MemosHomePageContent(
     when (val alert = syncAlert) {
         null, ManualSyncResult.Completed, is ManualSyncResult.Failed -> Unit
         is ManualSyncResult.Blocked -> {
-            AlertDialog(
+            KubusAlertDialog(
                 onDismissRequest = { syncAlert = null },
                 title = { Text(R.string.unsupported_memos_version_title.string) },
                 text = { Text(alert.message) },
@@ -363,7 +369,7 @@ private fun MemosHomePageContent(
             )
         }
         is ManualSyncResult.RequiresConfirmation -> {
-            AlertDialog(
+            KubusAlertDialog(
                 onDismissRequest = { syncAlert = null },
                 title = { Text(R.string.unsupported_memos_version_title.string) },
                 text = { Text(alert.message) },

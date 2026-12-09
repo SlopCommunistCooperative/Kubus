@@ -20,6 +20,7 @@ data class KubusExtendedColors(
     val wayfindingContainer: Color,
     val onWayfindingContainer: Color,
     val cardSurface: Color,
+    val menuSurface: Color,
     val heatmapEmpty: Color,
     val heatmapLevel1: Color,
     val heatmapLevel2: Color,
@@ -34,14 +35,20 @@ internal fun kubusExtendedColorsFor(
     val heatmapEmpty = colorScheme.surfaceContainer
     val heatmapPeak = colorScheme.onSurface
     val cardSurface = if (darkTheme) {
-        colorScheme.surfaceContainerHigh
+        colorScheme.surfaceContainer
     } else {
-        colorScheme.surfaceContainerLowest
+        lerp(colorScheme.surfaceContainerLowest, colorScheme.surfaceContainerLow, 0.65f)
+    }
+    val menuSurface = if (darkTheme) {
+        colorScheme.surfaceContainerHighest
+    } else {
+        Color.White
     }
     return KubusExtendedColors(
         wayfindingContainer = colorScheme.tertiaryContainer,
         onWayfindingContainer = colorScheme.onTertiaryContainer,
         cardSurface = cardSurface,
+        menuSurface = menuSurface,
         heatmapEmpty = heatmapEmpty,
         heatmapLevel1 = lerp(heatmapEmpty, heatmapPeak, 0.22f),
         heatmapLevel2 = lerp(heatmapEmpty, heatmapPeak, 0.44f),

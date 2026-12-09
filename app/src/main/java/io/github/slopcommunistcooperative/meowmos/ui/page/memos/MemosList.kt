@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +41,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusAlertDialog
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
@@ -274,7 +274,7 @@ fun MemosList(
     when (val alert = syncAlert) {
         null -> Unit
         is PullRefreshSyncAlert.Blocked -> {
-            AlertDialog(
+            KubusAlertDialog(
                 onDismissRequest = { syncAlert = null },
                 title = { Text(R.string.unsupported_memos_version_title.string) },
                 text = { Text(alert.message) },
@@ -286,7 +286,7 @@ fun MemosList(
             )
         }
         is PullRefreshSyncAlert.RequiresConfirmation -> {
-            AlertDialog(
+            KubusAlertDialog(
                 onDismissRequest = { syncAlert = null },
                 title = { Text(R.string.unsupported_memos_version_title.string) },
                 text = { Text(alert.message) },
@@ -321,7 +321,7 @@ fun MemosList(
             )
         }
         is PullRefreshSyncAlert.Failed -> {
-            AlertDialog(
+            KubusAlertDialog(
                 onDismissRequest = { syncAlert = null },
                 title = { Text(R.string.sync_failed.string) },
                 text = { Text(alert.message) },

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -29,6 +28,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusAlertDialog
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.data.model.displayTitle
@@ -176,7 +176,7 @@ private fun TransferLocalMemosDialog(
 ) {
     var selected by remember { mutableStateOf(targets.first()) }
 
-    AlertDialog(
+    KubusAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(R.string.transfer_local_memos.string) },
         text = {

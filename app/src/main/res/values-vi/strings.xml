@@ -93,6 +93,8 @@
     <string name="sync_status_unsynced">Có thay đổi chưa đồng bộ</string>
     <string name="memo_sync_pending">Ghi nhớ chưa được đồng bộ</string>
     <string name="preferences">Tùy chọn</string>
+    <string name="appearance">Giao diện</string>
+    <string name="behaviour">Hành vi</string>
     <string name="edit_gesture">Cử chỉ chỉnh sửa</string>
     <string name="edit_gesture_none">Không có</string>
     <string name="edit_gesture_single">Chạm một lần</string>

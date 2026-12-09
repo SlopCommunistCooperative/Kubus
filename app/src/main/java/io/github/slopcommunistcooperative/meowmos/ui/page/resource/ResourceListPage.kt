@@ -57,6 +57,8 @@ import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
+import io.github.slopcommunistcooperative.meowmos.ui.util.LocalFloatingNavBarClearance
+import io.github.slopcommunistcooperative.meowmos.ui.util.autoFocusKeyboard
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalMemos
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
 import io.github.slopcommunistcooperative.meowmos.viewmodel.ResourceListViewModel
@@ -153,7 +155,11 @@ fun ResourceListPage(
                     value = query,
                     onValueChange = { query = it },
                     placeholder = { Text(stringResource(R.string.kubus_search_media)) },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = KubusSpacing.PageInset).padding(top = KubusSpacing.Sm),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = KubusSpacing.PageInset)
+                        .padding(top = KubusSpacing.Sm)
+                        .autoFocusKeyboard(key = searching, enabled = searching),
                     singleLine = true,
                     shape = MaterialTheme.shapes.medium,
                     colors = TextFieldDefaults.colors(
@@ -199,7 +205,7 @@ fun ResourceListPage(
                         start = KubusSpacing.PageInset,
                         end = KubusSpacing.PageInset,
                         top = KubusSpacing.Sm,
-                        bottom = KubusSpacing.Lg,
+                        bottom = KubusSpacing.Lg + LocalFloatingNavBarClearance.current,
                     ),
                     horizontalArrangement = Arrangement.spacedBy(KubusSpacing.Md),
                     verticalArrangement = Arrangement.spacedBy(KubusSpacing.Lg),

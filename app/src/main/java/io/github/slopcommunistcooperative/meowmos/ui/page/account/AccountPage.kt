@@ -12,7 +12,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -37,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavHostController
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusAlertDialog
 import io.github.slopcommunistcooperative.meowmos.data.model.onSuccess
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -223,7 +223,7 @@ fun AccountPage(
     }
 
     importPreview?.let { preview ->
-        AlertDialog(
+        KubusAlertDialog(
             onDismissRequest = viewModel::dismissImportPreview,
             title = { Text(R.string.import_local_account.string) },
             text = {
@@ -255,7 +255,7 @@ fun AccountPage(
     }
 
     importResult?.let { result ->
-        AlertDialog(
+        KubusAlertDialog(
             onDismissRequest = viewModel::clearBackupMessage,
             title = { Text(R.string.local_import_complete.string) },
             text = { Text(navController.context.getString(R.string.local_import_result,
@@ -265,7 +265,7 @@ fun AccountPage(
     }
 
     backupError?.let { message ->
-        AlertDialog(
+        KubusAlertDialog(
             onDismissRequest = viewModel::clearBackupMessage,
             title = { Text(R.string.local_backup_failed.string) },
             text = { Text(message) },

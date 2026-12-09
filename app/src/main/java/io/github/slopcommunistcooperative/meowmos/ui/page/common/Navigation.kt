@@ -57,6 +57,11 @@ import io.github.slopcommunistcooperative.meowmos.util.usesLocalNetwork
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalMemos
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
 
+private const val MemoInputDestination = "${RouteName.INPUT}?fromFab={fromFab}"
+
+private fun NavBackStackEntry.isInputFromFab() =
+    destination.route == MemoInputDestination && arguments?.getBoolean("fromFab") == true
+
 private const val MemoDetailDestination = "${RouteName.MEMO_DETAIL}?memoId={memoId}&fromCard={fromCard}"
 
 private fun NavBackStackEntry.isMemoOpenedFromCard() =
@@ -67,6 +72,11 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.isMemoContainerTra
 
 @Composable
 fun Navigation(dynamicColor: Boolean) {
+    KubusTheme(dynamicColor = dynamicColor) { KubusNavigation() }
+}
+
+@Composable
+private fun KubusNavigation() {
     val navController = rememberNavController()
     val userStateViewModel = LocalUserState.current
     val memosViewModel = LocalMemos.current
@@ -100,87 +110,93 @@ fun Navigation(dynamicColor: Boolean) {
         LocalPreparedMemoDetail provides memoPreparation,
         io.github.slopcommunistcooperative.meowmos.ui.component.LocalKubusDiscussionActivity provides discussion,
     ) {
-        KubusTheme(dynamicColor = dynamicColor) {
-            ContainerTransformNavHost(
-                navController = navController,
-                startDestination = RouteName.MEMOS,
-                modifier = Modifier.fillMaxSize().clipToBounds()
-                    .background(MaterialTheme.colorScheme.surface),
-                crossfadeOnBack = { initialState.destination.route == MemoDetailDestination },
-            ) { shared ->
-                composable(
-                    RouteName.MEMOS,
-                    exitTransition = { ContainerSceneExit.takeIf { isMemoContainerTransform() } },
-                ) {
-                    ProvideContainerTransform(shared, this) {
-                        val departure = LocalContainerTransformScene.current?.departure() ?: Modifier
-                        Box(Modifier.fillMaxSize().then(departure)) {
-                            KubusTheme { MemosPage() }
-                        }
+        ContainerTransformNavHost(
+            navController = navController,
+            startDestination = RouteName.MEMOS,
+            modifier = Modifier.fillMaxSize().clipToBounds()
+                .background(MaterialTheme.colorScheme.surface),
+            crossfadeBetween = {
+                (initialState.destination.route == RouteName.MEMOS && targetState.isInputFromFab()) ||
+                    (initialState.isInputFromFab() && targetState.destination.route == RouteName.MEMOS)
+            },
+            crossfadeOnBack = { initialState.destination.route == MemoDetailDestination },
+            slideRightOnBack = { initialState.destination.route == RouteName.SETTINGS && targetState.destination.route == RouteName.MEMOS },
+        ) { shared ->
+            composable(
+                RouteName.MEMOS,
+                exitTransition = { ContainerSceneExit.takeIf { isMemoContainerTransform() } },
+            ) {
+                ProvideContainerTransform(shared, this) {
+                    val departure = LocalContainerTransformScene.current?.departure() ?: Modifier
+                    Box(Modifier.fillMaxSize().then(departure)) {
+                        MemosPage()
                     }
                 }
+            }
 
-                composable(RouteName.SETTINGS) {
-                    SettingsPage(navController = navController)
+            composable(RouteName.SETTINGS) {
+                SettingsPage(navController = navController)
+            }
+
+            composable(RouteName.ADD_ACCOUNT) {
+                AddAccountPage(navController = navController)
+            }
+
+            composable(RouteName.LOGIN) {
+                LoginPage(navController = navController)
+            }
+
+            composable(
+                MemoInputDestination,
+                arguments = listOf(navArgument("fromFab") { type = NavType.BoolType; defaultValue = false }),
+            ) { entry ->
+                ProvideContainerTransform(shared, this, enabled = entry.isInputFromFab()) {
+                    MemoInputPage()
                 }
+            }
 
-                composable(RouteName.ADD_ACCOUNT) {
-                    AddAccountPage(navController = navController)
-                }
+            composable(RouteName.SHARE) {
+                MemoInputPage(shareContent = shareContent)
+            }
 
-                composable(RouteName.LOGIN) {
-                    LoginPage(navController = navController)
-                }
+            composable("${RouteName.EDIT}?memoId={id}"
+            ) { entry ->
+                MemoInputPage(memoIdentifier = entry.arguments?.getString("id")?.let(Uri::decode))
+            }
 
-                composable(RouteName.INPUT) {
-                    KubusTheme { MemoInputPage() }
-                }
+            composable(RouteName.RESOURCE) {
+                ResourceListPage(navController = navController)
+            }
 
-                composable(RouteName.SHARE) {
-                    KubusTheme { MemoInputPage(shareContent = shareContent) }
-                }
+            composable(RouteName.ARCHIVED) {
+                ArchivedMemoPage(navController = navController)
+            }
 
-                composable("${RouteName.EDIT}?memoId={id}"
-                ) { entry ->
-                    KubusTheme { MemoInputPage(memoIdentifier = entry.arguments?.getString("id")?.let(Uri::decode)) }
-                }
+            composable("${RouteName.ACCOUNT}?accountKey={accountKey}") { entry ->
+                AccountPage(
+                    navController = navController,
+                    selectedAccountKey = entry.arguments?.getString("accountKey") ?: ""
+                )
+            }
 
-                composable(RouteName.RESOURCE) {
-                    KubusTheme { ResourceListPage(navController = navController) }
-                }
+            composable(RouteName.SEARCH) {
+                SearchPage(navController = navController)
+            }
 
-                composable(RouteName.ARCHIVED) {
-                    ArchivedMemoPage(navController = navController)
-                }
+            composable("${RouteName.TAG}/{tag}") { entry ->
+                val tag = entry.arguments?.getString("tag")?.let(Uri::decode) ?: ""
+                TagMemoPage(tag = tag, navController = navController)
+            }
 
-                composable("${RouteName.ACCOUNT}?accountKey={accountKey}") { entry ->
-                    AccountPage(
-                        navController = navController,
-                        selectedAccountKey = entry.arguments?.getString("accountKey") ?: ""
-                    )
-                }
-
-                composable(RouteName.SEARCH) {
-                    KubusTheme { SearchPage(navController = navController) }
-                }
-
-                composable("${RouteName.TAG}/{tag}") { entry ->
-                    val tag = entry.arguments?.getString("tag")?.let(Uri::decode) ?: ""
-                    KubusTheme { TagMemoPage(tag = tag, navController = navController) }
-                }
-
-                composable(
-                    MemoDetailDestination,
-                    arguments = listOf(navArgument("fromCard") { type = NavType.BoolType; defaultValue = false }),
-                    enterTransition = { EnterTransition.None.takeIf { isMemoContainerTransform() } },
-                ) { entry ->
-                    val memoId = entry.arguments?.getString("memoId")
-                    if (memoId != null) {
-                        ProvideContainerTransform(shared, this, enabled = entry.isMemoOpenedFromCard()) {
-                            KubusTheme {
-                                MemoDetailPage(navController = navController, memoIdentifier = Uri.decode(memoId))
-                            }
-                        }
+            composable(
+                MemoDetailDestination,
+                arguments = listOf(navArgument("fromCard") { type = NavType.BoolType; defaultValue = false }),
+                enterTransition = { EnterTransition.None.takeIf { isMemoContainerTransform() } },
+            ) { entry ->
+                val memoId = entry.arguments?.getString("memoId")
+                if (memoId != null) {
+                    ProvideContainerTransform(shared, this, enabled = entry.isMemoOpenedFromCard()) {
+                        MemoDetailPage(navController = navController, memoIdentifier = Uri.decode(memoId))
                     }
                 }
             }

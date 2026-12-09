@@ -114,24 +114,6 @@ fun MemoContent(
             preparedState = prepared?.titleState,
             onTagClick = handleTagClick,
         )
-        if (detail && tags.isNotEmpty()) FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            tags.forEachIndexed { index, tag ->
-                val scheme = MaterialTheme.colorScheme
-                val interactionSource = remember { MutableInteractionSource() }
-                Surface(
-                    onClick = { handleTagClick(tag) },
-                    shape = rememberPressedShape(interactionSource, KubusPillShape, MaterialTheme.shapes.small.topStart),
-                    interactionSource = interactionSource,
-                    color = if (index == 0) scheme.tertiary else scheme.surfaceContainerLow,
-                    contentColor = if (index == 0) scheme.onTertiary else scheme.onSurface,
-                ) {
-                    Text("#$tag", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.labelSmall)
-                }
-            }
-        }
         if (body.isNotBlank()) Markdown(
             body,
             imageBaseUrl = imageBaseUrl,
@@ -153,6 +135,21 @@ fun MemoContent(
             MemoResourceContent(memo, wide = detail)
         }
         memo.location?.let { MemoLocationRow(it) }
+
+        // Lv3: optional tags at the bottom of content, no background fill, lower contrast
+        if (detail && tags.isNotEmpty()) FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            tags.forEach { tag ->
+                KubusLowInfoText(
+                    text = "#$tag",
+                    modifier = Modifier
+                        .clickable { handleTagClick(tag) }
+                        .padding(vertical = 2.dp),
+                )
+            }
+        }
 
         if (previewed && onViewMore != null) {
             Row {

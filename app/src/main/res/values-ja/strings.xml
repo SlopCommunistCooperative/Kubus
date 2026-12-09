@@ -70,6 +70,8 @@
     <string name="view_more">もっと見る</string>
     <string name="accounts">アカウント</string>
     <string name="preferences">設定</string>
+    <string name="appearance">外観</string>
+    <string name="behaviour">動作</string>
     <string name="edit_gesture">編集ジェスチャー</string>
     <string name="edit_gesture_none">なし</string>
     <string name="edit_gesture_single">1回タップ</string>

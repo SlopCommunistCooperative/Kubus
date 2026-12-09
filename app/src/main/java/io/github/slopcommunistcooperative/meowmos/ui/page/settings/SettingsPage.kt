@@ -5,11 +5,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusAlertDialog
 import io.github.slopcommunistcooperative.meowmos.ui.component.ActionIconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
@@ -224,7 +224,7 @@ fun SettingsPage(
 
             item {
                 WayfindingSectionHeader(
-                    title = R.string.preferences.string,
+                    title = R.string.appearance.string,
                     modifier = Modifier.padding(top = 12.dp),
                 )
                 SettingsGroup(Modifier.padding(horizontal = KubusSpacing.PageInset)) {
@@ -247,6 +247,15 @@ fun SettingsPage(
                     ) {
                         showLanguageDialog = true
                     }
+                }
+            }
+
+            item {
+                WayfindingSectionHeader(
+                    title = R.string.behaviour.string,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+                SettingsGroup(Modifier.padding(horizontal = KubusSpacing.PageInset)) {
                     SettingItem(
                         icon = ImageVector.vectorResource(R.drawable.symbol_edit),
                         text = R.string.edit_gesture.string,
@@ -339,7 +348,7 @@ fun SettingsPage(
         }
     }
     if (showLanguageDialog) {
-        AlertDialog(
+        KubusAlertDialog(
             onDismissRequest = { showLanguageDialog = false },
             title = { Text(R.string.language.string) },
             text = {
@@ -369,7 +378,7 @@ fun SettingsPage(
         )
     }
     if (showRemoveCertificateDialog) {
-        AlertDialog(
+        KubusAlertDialog(
             onDismissRequest = {
                 showRemoveCertificateDialog = false
             },
@@ -402,7 +411,7 @@ fun SettingsPage(
         )
     }
     if (showEditGestureDialog) {
-        AlertDialog(
+        KubusAlertDialog(
             onDismissRequest = { showEditGestureDialog = false },
             title = { Text(R.string.edit_gesture.string) },
             text = {

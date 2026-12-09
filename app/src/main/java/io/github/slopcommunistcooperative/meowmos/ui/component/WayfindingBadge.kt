@@ -156,3 +156,53 @@ fun kubusCardColors(
     containerColor = containerColor,
     contentColor = MaterialTheme.colorScheme.onSurface,
 )
+
+/**
+ * Level 2 informational indicator: neutral background fill with medium contrast,
+ * placed after Level 1 markers (e.g. memo published Space).
+ */
+@Composable
+fun KubusMediumInfoBadge(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/**
+ * Level 3 informational color: no background fill, lower contrast, readable in both light and dark modes.
+ */
+@Composable
+fun kubusLowInfoColor(): Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+
+/**
+ * Level 3 informational text: optional metadata without background fill and with lower contrast,
+ * placed near the end / bottom of content (e.g. tags, memo date).
+ */
+@Composable
+fun KubusLowInfoText(
+    text: String,
+    modifier: Modifier = Modifier,
+    maxLines: Int = 1,
+) {
+    Text(
+        text = text,
+        modifier = modifier,
+        color = kubusLowInfoColor(),
+        style = MaterialTheme.typography.labelSmall,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+    )
+}

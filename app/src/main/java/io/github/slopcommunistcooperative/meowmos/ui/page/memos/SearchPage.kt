@@ -1,6 +1,9 @@
 package io.github.slopcommunistcooperative.meowmos.ui.page.memos
 
 import android.net.Uri
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -9,16 +12,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -40,6 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -54,6 +59,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.component.WayfindingTone
 import io.github.slopcommunistcooperative.meowmos.ui.component.kubusCardColors
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
 import io.github.slopcommunistcooperative.meowmos.ui.theme.rememberPressedShape
+import io.github.slopcommunistcooperative.meowmos.ui.util.AutoFocusAndShowKeyboard
 import io.github.slopcommunistcooperative.meowmos.util.archivedSearchResults
 import io.github.slopcommunistcooperative.meowmos.viewmodel.ArchivedMemoListViewModel
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalArchivedMemos
@@ -218,17 +224,41 @@ private fun SearchTagsPanel(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun MemoSearchBar(searchText: TextFieldState, onBack: () -> Unit) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
+    val leadingInteractionSource = remember { MutableInteractionSource() }
+    val trailingInteractionSource = remember { MutableInteractionSource() }
+    val leadingPressed by leadingInteractionSource.collectIsPressedAsState()
+    val trailingPressed by trailingInteractionSource.collectIsPressedAsState()
+    val effectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Dp>()
+    val startCornerRadius by animateDpAsState(
+        targetValue = if (leadingPressed) 20.dp else 28.dp,
+        animationSpec = effectsSpec,
+        label = "SearchBarStartCorner",
+    )
+    val endCornerRadius by animateDpAsState(
+        targetValue = if (trailingPressed) 20.dp else 28.dp,
+        animationSpec = effectsSpec,
+        label = "SearchBarEndCorner",
+    )
+    val searchBarShape = remember(startCornerRadius, endCornerRadius) {
+        RoundedCornerShape(
+            topStart = startCornerRadius,
+            bottomStart = startCornerRadius,
+            topEnd = endCornerRadius,
+            bottomEnd = endCornerRadius,
+        )
+    }
     SearchBar(
         state = rememberSearchBarState(),
         modifier = Modifier
             .windowInsetsPadding(SearchBarDefaults.windowInsets)
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .fillMaxWidth(),
+        shape = searchBarShape,
         colors = SearchBarDefaults.colors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
@@ -242,7 +272,11 @@ internal fun MemoSearchBar(searchText: TextFieldState, onBack: () -> Unit) {
                 modifier = Modifier.focusRequester(focusRequester),
                 placeholder = { Text(stringResource(R.string.search)) },
                 leadingIcon = {
-                    ActionIconButton(label = stringResource(R.string.back), onClick = onBack) {
+                    ActionIconButton(
+                        label = stringResource(R.string.back),
+                        onClick = onBack,
+                        interactionSource = leadingInteractionSource,
+                    ) {
                         Icon(ImageVector.vectorResource(R.drawable.symbol_arrow_back), contentDescription = null)
                     }
                 },
@@ -254,6 +288,7 @@ internal fun MemoSearchBar(searchText: TextFieldState, onBack: () -> Unit) {
                                 searchText.edit { replace(0, length, "") }
                                 focusRequester.requestFocus()
                             },
+                            interactionSource = trailingInteractionSource,
                         ) {
                             Icon(ImageVector.vectorResource(R.drawable.symbol_close), contentDescription = null)
                         }
@@ -262,5 +297,5 @@ internal fun MemoSearchBar(searchText: TextFieldState, onBack: () -> Unit) {
             )
         },
     )
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    AutoFocusAndShowKeyboard(focusRequester)
 }

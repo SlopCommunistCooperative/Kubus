@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,9 +41,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusAlertDialog
 import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.model.Memo
@@ -63,6 +64,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.page.memoinput.applyMarkdow
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import io.github.slopcommunistcooperative.meowmos.ui.theme.kubusButtonShapes
+import io.github.slopcommunistcooperative.meowmos.ui.util.autoFocusKeyboard
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalMemos
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
@@ -89,7 +91,8 @@ internal fun KubusCommentSheet(
         if (edit == null) value = viewModel.commentSettings(accountKey).first()
     }
     var text by rememberSaveable(edit?.remoteId, stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(TextFieldValue(edit?.content.orEmpty()))
+        val initialContent = edit?.content.orEmpty()
+        mutableStateOf(TextFieldValue(initialContent, selection = TextRange(initialContent.length)))
     }
     var selected by rememberSaveable { mutableStateOf<MemoVisibility?>(null) }
     var expanded by remember { mutableStateOf(false) }
@@ -213,7 +216,10 @@ internal fun KubusCommentSheet(
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             } else {
                 MemoEditorTextField(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 138.dp, max = 168.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 138.dp, max = 168.dp)
+                        .autoFocusKeyboard(key = edit?.remoteId, enabled = !preview),
                     text = text,
                     onTextChange = { text = it },
                     label = stringResource(if (edit == null) R.string.kubus_markdown_reply_hint else R.string.memo_comment_write),
@@ -252,7 +258,7 @@ internal fun KubusCommentSheet(
                 }
             }
             if (confirmingDelete) {
-                AlertDialog(
+                KubusAlertDialog(
                     onDismissRequest = { confirmingDelete = false },
                     title = { Text(stringResource(R.string.kubus_delete_comment)) },
                     confirmButton = {

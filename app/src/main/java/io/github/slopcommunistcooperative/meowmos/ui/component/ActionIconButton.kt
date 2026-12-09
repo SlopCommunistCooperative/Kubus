@@ -1,5 +1,6 @@
 package io.github.slopcommunistcooperative.meowmos.ui.component
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButton
@@ -23,6 +24,7 @@ fun ActionIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    interactionSource: MutableInteractionSource? = null,
     content: @Composable () -> Unit,
 ) {
     TooltipBox(
@@ -34,6 +36,7 @@ fun ActionIconButton(
             onClick = onClick,
             enabled = enabled,
             modifier = modifier,
+            interactionSource = interactionSource,
             shapes = IconButtonDefaults.shapes(
                 shape = MaterialTheme.shapes.large,
                 pressedShape = MaterialTheme.shapes.medium,

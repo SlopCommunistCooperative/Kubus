@@ -71,6 +71,8 @@
     <string name="view_more">Показати більше</string>
     <string name="accounts">Акаунти</string>
     <string name="preferences">Налаштування</string>
+    <string name="appearance">Зовнішній вигляд</string>
+    <string name="behaviour">Поведінка</string>
     <string name="edit_gesture">Жест редагування</string>
     <string name="edit_gesture_none">Ні</string>
     <string name="edit_gesture_single">Один натиск</string>

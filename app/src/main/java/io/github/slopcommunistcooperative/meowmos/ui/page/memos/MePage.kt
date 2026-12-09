@@ -16,10 +16,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -35,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -55,6 +54,7 @@ import coil3.ImageLoader
 import coil3.annotation.ExperimentalCoilApi
 import coil3.compose.AsyncImage
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusAlertDialog
 import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
@@ -135,16 +135,16 @@ fun MePage() {
         topBar = { KubusPageTopBar(title = R.string.nav_me) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        LazyColumn(
-            Modifier.fillMaxSize().consumeWindowInsets(padding).padding(horizontal = KubusSpacing.PageInset),
-            contentPadding = edgeToEdgeContentPadding(padding, KubusSpacing.Lg),
-            verticalArrangement = Arrangement.spacedBy(KubusSpacing.Lg),
-        ) {
-            item(key = "profile") {
-                Column(
-                    Modifier.fillParentMaxHeight().padding(top = KubusSpacing.Sm),
-                    verticalArrangement = Arrangement.spacedBy(KubusSpacing.Lg),
-                ) {
+        key(accountKey) {
+            ProfileActivityReveal(
+                modifier = Modifier.fillMaxSize().consumeWindowInsets(padding),
+                contentPadding = edgeToEdgeContentPadding(padding, KubusSpacing.Lg),
+                activity = {
+                    Stats()
+                    ProfileHeatmap()
+                },
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(KubusSpacing.Lg)) {
                     ProfilePanel {
                         Row(horizontalArrangement = Arrangement.spacedBy(KubusSpacing.Md), verticalAlignment = Alignment.CenterVertically) {
                             ProfileIdentity(account, user, openAccount)
@@ -214,6 +214,11 @@ fun MePage() {
                         }
                     }
                     SettingsGroup {
+                        ProfileAction(R.string.archived, R.drawable.symbol_inventory_2) {
+                            nav.navigate(RouteName.ARCHIVED)
+                        }
+                    }
+                    SettingsGroup {
                         ProfileAction(R.string.settings, R.drawable.symbol_settings, stringResource(R.string.kubus_settings_description)) {
                             nav.navigate(RouteName.SETTINGS)
                         }
@@ -238,18 +243,11 @@ fun MePage() {
                     }
                 }
             }
-            item(key = "archive") {
-                SettingsGroup(Modifier.padding(top = KubusSpacing.Sm)) {
-                    ProfileAction(R.string.archived, R.drawable.symbol_inventory_2) { nav.navigate(RouteName.ARCHIVED) }
-                }
-            }
-            item(key = "stats") { ProfilePanel { Stats() } }
-            item(key = "activity") { ProfilePanel { ProfileHeatmap() } }
         }
     }
 
     when (action) {
-        ProfileDialog.Switch -> AlertDialog(
+        ProfileDialog.Switch -> KubusAlertDialog(
             onDismissRequest = { action = null },
             title = { Text(stringResource(R.string.kubus_switch_server)) },
             text = {
@@ -278,7 +276,7 @@ fun MePage() {
             dismissButton = { TextButton(onClick = { action = null }) { Text(stringResource(R.string.cancel)) } },
         )
         ProfileDialog.SignOut -> if (accountKey != null) {
-            AlertDialog(
+            KubusAlertDialog(
                 onDismissRequest = { action = null },
                 title = { Text(stringResource(R.string.sign_out)) },
                 confirmButton = {
@@ -298,7 +296,7 @@ fun MePage() {
                 dismissButton = { TextButton(onClick = { action = null }) { Text(stringResource(R.string.cancel)) } },
             )
         }
-        ProfileDialog.Family -> AlertDialog(
+        ProfileDialog.Family -> KubusAlertDialog(
             onDismissRequest = { action = null },
             title = { Text(stringResource(R.string.kubus_family_members)) },
             text = {
@@ -318,7 +316,7 @@ fun MePage() {
     val alert = compatibility
     if (alert is ManualSyncResult.Blocked || alert is ManualSyncResult.RequiresConfirmation) {
         val confirmation = alert as? ManualSyncResult.RequiresConfirmation
-        AlertDialog(
+        KubusAlertDialog(
             onDismissRequest = { compatibility = null },
             title = { Text(stringResource(R.string.unsupported_memos_version_title)) },
             text = { Text(confirmation?.message ?: (alert as ManualSyncResult.Blocked).message) },
@@ -419,14 +417,15 @@ private fun ProfileAction(label: Int, @DrawableRes icon: Int, supporting: String
 private fun ProfileHeatmap() {
     val firstDay = remember { WeekFields.of(Locale.getDefault()).firstDayOfWeek }
     val colors = KubusTheme.colors
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.activity), style = MaterialTheme.typography.titleSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.heatmap_less), style = MaterialTheme.typography.labelSmall)
-            listOf(colors.heatmapEmpty, colors.heatmapLevel1, colors.heatmapLevel2, colors.heatmapLevel3, colors.heatmapLevel4)
-                .forEach { Box(Modifier.size(10.dp).background(it)) }
-            Text(stringResource(R.string.heatmap_more), style = MaterialTheme.typography.labelSmall)
-        }
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(KubusSpacing.Xs, Alignment.End),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.heatmap_less), style = MaterialTheme.typography.labelSmall)
+        listOf(colors.heatmapEmpty, colors.heatmapLevel1, colors.heatmapLevel2, colors.heatmapLevel3, colors.heatmapLevel4)
+            .forEach { Box(Modifier.size(10.dp).background(it)) }
+        Text(stringResource(R.string.heatmap_more), style = MaterialTheme.typography.labelSmall)
     }
     Row(Modifier.fillMaxWidth().height(112.dp)) {
         Column(Modifier.fillMaxHeight().padding(end = 8.dp), verticalArrangement = Arrangement.SpaceBetween) {

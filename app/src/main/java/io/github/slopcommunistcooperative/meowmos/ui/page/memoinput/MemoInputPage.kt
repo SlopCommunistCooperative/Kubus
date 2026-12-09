@@ -92,6 +92,9 @@ import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSegmentTrack
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSegments
 import io.github.slopcommunistcooperative.meowmos.ui.component.memoPinIcon
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
+import io.github.slopcommunistcooperative.meowmos.ui.util.LocalContainerTransformScene
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.NewMemoBackgroundKey
+import io.github.slopcommunistcooperative.meowmos.ui.util.SharedBackground
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
@@ -492,7 +495,8 @@ fun MemoInputPage(
             SnackbarHost(hostState = snackbarState)
         }
     ) { innerPadding ->
-        if (!initialized) {
+        val transformKey = NewMemoBackgroundKey.takeIf { LocalContainerTransformScene.current != null }
+        if (!initialized && transformKey == null) {
             Box(Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
@@ -503,7 +507,7 @@ fun MemoInputPage(
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).height(editorHeight),
             ) {
-                if (stackHeader) {
+                if (initialized && stackHeader) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
                         modeSelector()
                     }
@@ -536,60 +540,71 @@ fun MemoInputPage(
                         )
                     }
                 }
-                MemoInputEditor(
-                    modifier = Modifier.weight(1f)
+                SharedBackground(
+                    key = transformKey,
+                    isDestination = true,
+                    shape = KubusCardShape,
+                    color = KubusTheme.colors.cardSurface,
+                    modifier = Modifier.weight(1f).fillMaxWidth()
                         .padding(horizontal = KubusSpacing.PageInset)
-                        .padding(top = KubusSpacing.Sm, bottom = KubusSpacing.PageInset)
-                        .clip(KubusCardShape).background(KubusTheme.colors.cardSurface),
-                    text = text,
-                    onTextChange = { updated ->
-                        if (
-                            text.text != updated.text &&
-                            updated.selection.start == updated.selection.end &&
-                            updated.text.length == text.text.length + 1 &&
-                            updated.selection.start > 0 &&
-                            updated.text[updated.selection.start - 1] == '\n'
-                        ) {
-                            val handled = handleEnterInText(text)
-                            if (handled != null) {
-                                text = handled
-                                return@MemoInputEditor
+                        .padding(top = KubusSpacing.Sm, bottom = KubusSpacing.PageInset),
+                ) {
+                    if (!initialized) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                        return@SharedBackground
+                    }
+                    MemoInputEditor(
+                        modifier = Modifier.fillMaxSize().clip(KubusCardShape),
+                        text = text,
+                        onTextChange = { updated ->
+                            if (
+                                text.text != updated.text &&
+                                updated.selection.start == updated.selection.end &&
+                                updated.text.length == text.text.length + 1 &&
+                                updated.selection.start > 0 &&
+                                updated.text[updated.selection.start - 1] == '\n'
+                            ) {
+                                val handled = handleEnterInText(text)
+                                if (handled != null) {
+                                    text = handled
+                                    return@MemoInputEditor
+                                }
                             }
-                        }
-                        text = updated
-                    },
-                    focusRequester = focusRequester,
-                    validMimeTypePrefixes = validMimeTypePrefixes,
-                    onDroppedText = { text = text.copy(text = text.text + it) },
-                    uploadResources = uploadResources,
-                    inputViewModel = viewModel,
-                    location = locationState.value,
-                    onLocationClick = { showLocationDialog = true },
-                    title = title,
-                    onTitleChange = { title = it.replace('\n', ' ').replace('\r', ' ') },
-                    previewContent = text.text.takeIf { preview },
-                    host = currentHost,
-                    taskCount = taskCount,
-                    accessoryMaxHeight = maxOf(88.dp, editorHeight / 4),
-                    tags = {
-                        if (tags.isNotEmpty() && !preview) LazyRow(
-                            contentPadding = PaddingValues(
-                                start = KubusSpacing.Lg,
-                                top = KubusSpacing.Sm,
-                                end = KubusSpacing.Lg,
-                            ),
-                            horizontalArrangement = Arrangement.spacedBy(KubusSpacing.Sm),
-                        ) {
-                            items(tags, key = { it }) { tag ->
-                                val selected = tag in metadata.tags
-                                KubusFilterChip(
-                                    "#$tag", selected, { text = toggleEditorTag(text, tag, selected) },
-                                    unselectedColor = scheme.surfaceContainerLow,
-                                )
+                            text = updated
+                        },
+                        focusRequester = focusRequester,
+                        validMimeTypePrefixes = validMimeTypePrefixes,
+                        onDroppedText = { text = text.copy(text = text.text + it) },
+                        uploadResources = uploadResources,
+                        inputViewModel = viewModel,
+                        location = locationState.value,
+                        onLocationClick = { showLocationDialog = true },
+                        title = title,
+                        onTitleChange = { title = it.replace('\n', ' ').replace('\r', ' ') },
+                        previewContent = text.text.takeIf { preview },
+                        host = currentHost,
+                        taskCount = taskCount,
+                        accessoryMaxHeight = maxOf(88.dp, editorHeight / 4),
+                        tags = {
+                            if (tags.isNotEmpty() && !preview) LazyRow(
+                                contentPadding = PaddingValues(
+                                    start = KubusSpacing.Lg,
+                                    top = KubusSpacing.Sm,
+                                    end = KubusSpacing.Lg,
+                                ),
+                                horizontalArrangement = Arrangement.spacedBy(KubusSpacing.Sm),
+                            ) {
+                                items(tags, key = { it }) { tag ->
+                                    val selected = tag in metadata.tags
+                                    KubusFilterChip(
+                                        "#$tag", selected, { text = toggleEditorTag(text, tag, selected) },
+                                        unselectedColor = scheme.surfaceContainerLow,
+                                    )
+                                }
                             }
-                        }
-                    },
-                )
+                        },
+                    )
+                }
             }
         }
     }

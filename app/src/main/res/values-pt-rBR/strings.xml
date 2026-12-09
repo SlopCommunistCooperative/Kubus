@@ -82,6 +82,8 @@
     <string name="sync_status_unsynced">Mudanças não sincronizadas</string>
     <string name="memo_sync_pending">Memo não sincronizado</string>
     <string name="preferences">Preferências</string>
+    <string name="appearance">Aparência</string>
+    <string name="behaviour">Comportamento</string>
     <string name="edit_gesture">Editar gesto</string>
     <string name="edit_gesture_none">Nenhum</string>
     <string name="edit_gesture_single">Toque único</string>

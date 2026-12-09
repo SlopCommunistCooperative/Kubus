@@ -71,6 +71,8 @@
     <string name="view_more">Показать больше</string>
     <string name="accounts">Аккаунты</string>
     <string name="preferences">Настройки</string>
+    <string name="appearance">Внешний вид</string>
+    <string name="behaviour">Поведение</string>
     <string name="edit_gesture">Жест редактирования</string>
     <string name="edit_gesture_none">Нет</string>
     <string name="edit_gesture_single">Одно нажатие</string>

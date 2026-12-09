@@ -12,7 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -54,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusAlertDialog
 import io.github.slopcommunistcooperative.meowmos.data.model.suspendOnSuccess
 import kotlinx.coroutines.launch
 import io.github.slopcommunistcooperative.meowmos.R
@@ -62,6 +62,7 @@ import io.github.slopcommunistcooperative.meowmos.ext.popBackStackIfLifecycleIsR
 import io.github.slopcommunistcooperative.meowmos.ext.string
 import io.github.slopcommunistcooperative.meowmos.ext.suspendOnErrorMessage
 import io.github.slopcommunistcooperative.meowmos.ui.component.Markdown
+import io.github.slopcommunistcooperative.meowmos.ui.util.autoFocusKeyboard
 import io.github.slopcommunistcooperative.meowmos.ui.util.rememberLocalNetworkPermissionRequest
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
@@ -151,7 +152,7 @@ fun LoginPage(
     }
 
     if (loginCompatibilityWarning != null) {
-        AlertDialog(
+        KubusAlertDialog(
             onDismissRequest = { loginCompatibilityWarning = null },
             title = { Text(text = R.string.unsupported_memos_version_title.string) },
             text = { Text(text = loginCompatibilityWarning ?: "") },
@@ -247,7 +248,7 @@ fun LoginPage(
                     .fillMaxWidth()
             ) {
                 OutlinedTextField(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().autoFocusKeyboard(),
                     value = accountLabel,
                     onValueChange = { accountLabel = it },
                     singleLine = true,

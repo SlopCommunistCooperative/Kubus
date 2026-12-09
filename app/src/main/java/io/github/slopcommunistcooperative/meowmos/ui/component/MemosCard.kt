@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.text.format.DateUtils
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.LocalIndication
@@ -15,7 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.Surface
@@ -56,6 +57,7 @@ import io.github.slopcommunistcooperative.meowmos.ext.navigateToMemoEditor
 import io.github.slopcommunistcooperative.meowmos.ext.string
 import io.github.slopcommunistcooperative.meowmos.ext.titleResource
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavController
+import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.SpaceConflictResolverSheet
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
@@ -64,6 +66,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
 import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerTransform
 import io.github.slopcommunistcooperative.meowmos.ui.theme.rememberPressedShape
 import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
+import java.net.URLEncoder
 import java.util.Locale
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalMemos
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
@@ -87,6 +90,7 @@ fun MemosCard(
     val currentAccount by userStateViewModel.currentAccount.collectAsStateWithLifecycle()
     val user by userStateViewModel.currentUser.collectAsStateWithLifecycle()
     val cachedSpaceEntities by memosViewModel.cachedSpaceEntities.collectAsStateWithLifecycle()
+    val spacesState by memosViewModel.spacesState.collectAsStateWithLifecycle()
     val rootNavController = LocalRootNavController.current
     val scope = rememberCoroutineScope()
     val localMemo = memo as? MemoEntity
@@ -129,8 +133,19 @@ fun MemosCard(
     val tags = remember(memo.content) { extractCustomTags(memo.content).take(2).toSet() }
     val author = remoteMemo?.creator?.name
         ?: user?.name?.takeIf { localMemo != null && showSyncStatus && it.isNotBlank() }
-    val summary = remember(author, tags) {
-        (listOfNotNull(author) + tags.map { "#$it" }).joinToString(" · ")
+    val spaceLabel = remember(spacesState, localMemo?.space) {
+        localMemo?.space?.takeIf { it.isNotBlank() }?.let { spaceName ->
+            spacesState?.second?.firstOrNull { it.name == spaceName }?.title?.takeIf { it.isNotBlank() }
+                ?: spaceName.substringAfterLast('/').takeIf { it.isNotBlank() }
+        }
+    }
+    val handleTagClick = remember(rootNavController, onTagClick) {
+        onTagClick ?: { tag ->
+            rootNavController.navigate("${RouteName.TAG}/${URLEncoder.encode(tag, "UTF-8")}") {
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
     }
     val showPendingSync = showSyncStatus && !hasConflict && (localMemo?.needsSync == true || spaceEntity?.needsSync == true)
     val showVisibility = localMemo != null && localMemo.space == null &&
@@ -139,6 +154,9 @@ fun MemosCard(
         memo.date.toEpochMilliseconds(), System.currentTimeMillis(), DateUtils.SECOND_IN_MILLIS,
         DateUtils.FORMAT_ABBREV_RELATIVE,
     ).toString()
+    val footerMeta = remember(author, timestamp) {
+        listOfNotNull(author, timestamp).joinToString(" · ")
+    }
 
     Card(
         modifier = cardModifier,
@@ -146,7 +164,7 @@ fun MemosCard(
         colors = kubusCardColors(),
     ) {
         Column(Modifier.padding(top = KubusSpacing.Lg)) {
-            if (memo.pinned || hasConflict || summary.isNotEmpty() || showPendingSync || showVisibility) {
+            if (memo.pinned || hasConflict || showPendingSync || spaceLabel != null) {
                 FlowRow(
                     modifier = Modifier.fillMaxWidth().padding(
                         start = KubusSpacing.Lg, end = KubusSpacing.Lg, bottom = KubusSpacing.Sm,
@@ -155,15 +173,9 @@ fun MemosCard(
                     verticalArrangement = Arrangement.spacedBy(KubusSpacing.Xs),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
+                    // Lv1: important markers frontmost with coloured fill
                     if (memo.pinned) KubusPinnedLabel()
                     if (hasConflict) KubusConflictLabel()
-                    if (summary.isNotEmpty()) Text(
-                        summary, Modifier.weight(1f, fill = false),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
                     if (showPendingSync) {
                         Icon(
                             ImageVector.vectorResource(R.drawable.symbol_cloud_off),
@@ -172,12 +184,11 @@ fun MemosCard(
                             tint = MaterialTheme.colorScheme.error,
                         )
                     }
-                    if (showVisibility) {
-                        Icon(
-                            memo.visibility.icon,
-                            contentDescription = stringResource(memo.visibility.titleResource),
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    // Lv2: medium informational indicator after Lv1
+                    if (spaceLabel != null) {
+                        KubusMediumInfoBadge(
+                            text = spaceLabel.uppercase(Locale.ROOT),
+                            modifier = Modifier.widthIn(max = 140.dp),
                         )
                     }
                 }
@@ -213,8 +224,27 @@ fun MemosCard(
                     }
                 } else null,
                 onViewMore = onClick,
-                onTagClick = onTagClick,
+                onTagClick = handleTagClick,
             )
+            // Lv3: low informational metadata (tags & date) at bottom of content
+            if (tags.isNotEmpty()) {
+                FlowRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = KubusSpacing.Lg, end = KubusSpacing.Lg, top = KubusSpacing.Xs, bottom = KubusSpacing.Xs),
+                    horizontalArrangement = Arrangement.spacedBy(KubusSpacing.Md),
+                    verticalArrangement = Arrangement.spacedBy(KubusSpacing.Xs),
+                ) {
+                    tags.forEach { tag ->
+                        KubusLowInfoText(
+                            text = "#$tag",
+                            modifier = Modifier
+                                .clickable { handleTagClick(tag) }
+                                .padding(vertical = 2.dp),
+                        )
+                    }
+                }
+            }
             if (hasConflict && spaceEntity != null) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(
@@ -241,9 +271,17 @@ fun MemosCard(
                     start = KubusSpacing.Lg, end = KubusSpacing.Xs, bottom = KubusSpacing.Xs,
                 ),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(KubusSpacing.Xs),
+                horizontalArrangement = Arrangement.spacedBy(KubusSpacing.Sm),
             ) {
-                KubusMemoTimestamp(timestamp, Modifier.weight(1f))
+                KubusMemoTimestamp(footerMeta, Modifier.weight(1f))
+                if (showVisibility) {
+                    Icon(
+                        memo.visibility.icon,
+                        contentDescription = stringResource(memo.visibility.titleResource),
+                        modifier = Modifier.size(15.dp),
+                        tint = kubusLowInfoColor(),
+                    )
+                }
                 footer?.invoke()
                 MemosCardActionButton(
                     memo = memo,
@@ -304,7 +342,7 @@ internal fun KubusConflictLabel() {
 
 @Composable
 internal fun KubusMemoTimestamp(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+    KubusLowInfoText(text, modifier)
 }
 
 @Composable
@@ -404,7 +442,7 @@ fun MemosCardActionButton(
     }
 
     if (showDeleteDialog) {
-        AlertDialog(
+        KubusAlertDialog(
             onDismissRequest = { showDeleteDialog = false },
             title = { Text(R.string.delete_this_memo.string) },
             confirmButton = {

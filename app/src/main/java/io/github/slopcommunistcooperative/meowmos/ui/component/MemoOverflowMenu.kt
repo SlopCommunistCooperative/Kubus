@@ -25,6 +25,7 @@ import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusInsetItemShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 
 internal class MemoMenuAction(
     @param:StringRes val label: Int,
@@ -49,7 +50,7 @@ internal fun MemoOverflowMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
             shape = KubusCardShape,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = KubusTheme.colors.menuSurface,
             shadowElevation = 0.dp,
         ) {
             val itemPadding = Modifier.padding(horizontal = KubusSpacing.Xs)

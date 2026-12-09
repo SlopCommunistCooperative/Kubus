@@ -1,5 +1,7 @@
 package io.github.slopcommunistcooperative.meowmos.ui.page.memos
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -14,7 +16,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.vectorResource
@@ -47,11 +53,14 @@ import io.github.slopcommunistcooperative.meowmos.data.model.MemoPermissions
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoRepresentable
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
 import io.github.slopcommunistcooperative.meowmos.ui.component.ActionIconButton
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusLowInfoText
 import io.github.slopcommunistcooperative.meowmos.ui.component.LocalKubusDiscussionActivity
 import io.github.slopcommunistcooperative.meowmos.ui.component.MemoContent
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusInsetItemShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusPillShape
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import io.github.slopcommunistcooperative.meowmos.ui.theme.rememberPressedShape
 import io.github.slopcommunistcooperative.meowmos.viewmodel.COMMENT_PREVIEW_SIZE
@@ -177,13 +186,15 @@ internal fun MemoComments(
                     }
                 }
             } else {
+                val baseTitle = stringResource(if (family) R.string.kubus_family_comments else R.string.memo_comments).uppercase(Locale.ROOT)
+                val headerTitle = if (comments.isNotEmpty()) "$baseTitle · ${comments.size}" else baseTitle
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        stringResource(if (family) R.string.kubus_family_comments else R.string.memo_comments).uppercase(Locale.ROOT),
+                        headerTitle,
                         Modifier.weight(1f),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -192,7 +203,7 @@ internal fun MemoComments(
                         Surface(color = MaterialTheme.colorScheme.tertiary, contentColor = MaterialTheme.colorScheme.onTertiary) {
                             Text(
                                 stringResource(R.string.kubus_unread_count, count).uppercase(Locale.ROOT),
-                                Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
                                 style = MaterialTheme.typography.labelSmall,
                             )
                         }
@@ -200,27 +211,44 @@ internal fun MemoComments(
                 }
             }
             if (!preview) {
-                comments.forEach { comment ->
-                    key(comment.remoteId) {
-                        CommentBody(
-                            comment,
-                            onEdit = if (MemoPermissions.canEditComment(comment, memo.archived, currentUser, account)) {
-                                { editingId = comment.remoteId }
-                            } else null,
-                        )
+                if (comments.isNotEmpty()) {
+                    val scheme = MaterialTheme.colorScheme
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        shape = KubusCardShape,
+                        color = KubusTheme.colors.cardSurface,
+                    ) {
+                        Column {
+                            comments.forEachIndexed { index, comment ->
+                                if (index > 0) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(horizontal = 16.dp),
+                                        color = scheme.outlineVariant.copy(alpha = 0.5f),
+                                    )
+                                }
+                                key(comment.remoteId) {
+                                    CommentBody(
+                                        comment,
+                                        onEdit = if (MemoPermissions.canEditComment(comment, memo.archived, currentUser, account)) {
+                                            { editingId = comment.remoteId }
+                                        } else null,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
                 when {
                     response == null -> Row(
-                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        LoadingIndicator(modifier = Modifier.size(24.dp))
+                        LoadingIndicator(modifier = Modifier.size(20.dp))
                         Text(stringResource(R.string.loading), style = MaterialTheme.typography.bodySmall)
                     }
                     response is ApiResult.Failure -> Row(
-                        Modifier.padding(horizontal = 15.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(stringResource(R.string.memo_comment_load_failed), Modifier.weight(1f))
@@ -234,7 +262,7 @@ internal fun MemoComments(
                     nextPage != null -> TextButton(
                         onClick = { request = CommentPageRequest(nextPage) },
                         shapes = ButtonDefaults.shapes(),
-                        modifier = Modifier.padding(horizontal = 15.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp),
                     ) { Text(stringResource(R.string.view_more)) }
                 }
             }
@@ -264,6 +292,9 @@ internal fun MemoComments(
 
 @Composable
 private fun CommentBody(comment: Memo, onEdit: (() -> Unit)?) {
+    val context = LocalContext.current
+    val clipboardManager = context.getSystemService(ClipboardManager::class.java)
+    val commentLabel = stringResource(R.string.memo_comments)
     val author = comment.creator?.name?.takeIf { it.isNotBlank() }
     val time = DateUtils.getRelativeTimeSpanString(
         comment.date.toEpochMilliseconds(), System.currentTimeMillis(), DateUtils.SECOND_IN_MILLIS,
@@ -271,38 +302,98 @@ private fun CommentBody(comment: Memo, onEdit: (() -> Unit)?) {
     ).toString()
     val authorAccent = ((comment.creator?.identifier?.hashCode() ?: 0) and 1) == 0
     val scheme = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = KubusCardShape,
-        color = KubusTheme.colors.cardSurface,
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = {},
+                onLongClick = { menuExpanded = true },
+            ),
     ) {
-        Column {
-            Row(
-                Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp).fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (author != null) {
-                    Box(
-                        Modifier.size(24.dp).background(if (authorAccent) KubusCobalt else scheme.inverseSurface),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            author.take(1).uppercase(),
-                            color = if (authorAccent) androidx.compose.ui.graphics.Color.White else scheme.inverseOnSurface,
-                            style = MaterialTheme.typography.labelSmall,
+        Row(
+            Modifier
+                .padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 2.dp)
+                .fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (author != null) {
+                Box(
+                    Modifier
+                        .size(20.dp)
+                        .background(if (authorAccent) KubusCobalt else scheme.inverseSurface),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        author.take(1).uppercase(),
+                        color = if (authorAccent) androidx.compose.ui.graphics.Color.White else scheme.inverseOnSurface,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+                Text(
+                    author,
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            } else {
+                Box(Modifier.weight(1f))
+            }
+            Box {
+                ActionIconButton(stringResource(R.string.more_options), { menuExpanded = true }) {
+                    Icon(
+                        ImageVector.vectorResource(R.drawable.symbol_more_vert),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = scheme.onSurfaceVariant,
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                    shape = KubusCardShape,
+                    containerColor = KubusTheme.colors.menuSurface,
+                    shadowElevation = 0.dp,
+                ) {
+                    val itemPadding = Modifier.padding(horizontal = KubusSpacing.Xs)
+                    val labelPadding = Modifier.padding(start = KubusSpacing.Sm)
+                    if (onEdit != null) {
+                        DropdownMenuItem(
+                            onClick = {
+                                menuExpanded = false
+                                onEdit()
+                            },
+                            text = { Text(stringResource(R.string.kubus_edit_comment), modifier = labelPadding) },
+                            shape = KubusInsetItemShape,
+                            modifier = itemPadding,
+                            leadingIcon = {
+                                Icon(ImageVector.vectorResource(R.drawable.symbol_edit), contentDescription = null)
+                            },
                         )
                     }
-                    Text(author, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Text(time, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (onEdit != null) {
-                    ActionIconButton(stringResource(R.string.kubus_edit_comment), onEdit) {
-                        Icon(ImageVector.vectorResource(R.drawable.symbol_edit), contentDescription = null)
-                    }
+                    DropdownMenuItem(
+                        onClick = {
+                            menuExpanded = false
+                            clipboardManager?.setPrimaryClip(ClipData.newPlainText(commentLabel, comment.content))
+                        },
+                        text = { Text(stringResource(R.string.copy), modifier = labelPadding) },
+                        shape = KubusInsetItemShape,
+                        modifier = itemPadding,
+                        leadingIcon = {
+                            Icon(ImageVector.vectorResource(R.drawable.symbol_content_copy), contentDescription = null)
+                        },
+                    )
                 }
             }
-            MemoContent(comment, selectable = true)
         }
+        MemoContent(comment, selectable = true)
+        // Lv3: comment timestamp at bottom of content, no background fill, lower contrast
+        KubusLowInfoText(
+            text = time,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+        )
     }
 }

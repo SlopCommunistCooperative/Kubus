@@ -197,6 +197,24 @@ components:
     typography: "{typography.label-sm}"
     rounded: "{rounded.full}"
     padding: "4px 12px"
+  info-level-1:
+    backgroundColor: "{colors.light-primary}"
+    textColor: "{colors.light-on-primary}"
+    typography: "{typography.label-sm}"
+    rounded: "{rounded.none}"
+    padding: "4px 6px"
+  info-level-2:
+    backgroundColor: "{colors.light-surface-container}"
+    textColor: "{colors.light-on-surface-variant}"
+    typography: "{typography.label-sm}"
+    rounded: "{rounded.none}"
+    padding: "4px 6px"
+  info-level-3:
+    backgroundColor: "transparent"
+    textColor: "{colors.light-outline}"
+    typography: "{typography.label-sm}"
+    rounded: "{rounded.none}"
+    padding: "0px"
 ---
 
 # Kubus Design System
@@ -234,11 +252,19 @@ The mobile reference is 390 px wide, with a 4/8 px grid, 16 px page margins and 
 
 ## Elevation & Depth
 
-Use `surface` for the canvas. Raised Kubus surfaces (cards, navigation, sheets, and neutral controls) use `surface-container-lowest` in light mode and `surface-container-high` in dark mode, so they remain lighter than the canvas. Embedded Markdown blocks use `surface-container-low`. Use high-contrast color blocks for emphasis rather than decorative outlines or drop shadows.
+Use `surface` for the canvas. Raised memo cards sit one tonal step below floating context menus — interpolated between `surface-container-lowest` and `surface-container-low` (`#F6F6F6`) in light mode, and `surface-container` (`#222222`) in dark mode — so they remain clearly lighter than the canvas and embedded Markdown blocks (`surface-container-low`) while staying slightly softer than floating context menus. Floating context menus sit above cards as the topmost layer, using `#FFFFFF` in light mode and `surface-container-highest` (`#363636`) in dark mode, with zero drop shadows. Navigation, sheets, and neutral controls use `surface-container-lowest` in light mode and `surface-container-high` in dark mode. Use high-contrast color blocks and tonal separation for emphasis rather than decorative outlines or drop shadows.
 
 ## Shapes
 
 Interactive controls, including buttons, tabs, filter chips, tappable cards and the compose FAB, use G2 squircle smoothing. Nest radii concentrically: inner radius = outer radius − padding, such as a 12 px track with 4 px padding around 8 px tabs. Informational badges, member initial tiles, Markdown blocks and read-only cards use square corners.
+
+## Informational Hierarchy
+
+Separate pure informational components into 3 levels according to importance, and enforce their visual order from top to bottom:
+
+1. **Level 1 — Important (Frontmost):** Coloured background fill to emphasise (`primary` / `on-primary` for `PINNED`; `error-container` / `on-error-container` for sync conflict; `tertiary` / `on-tertiary` for unread comment count). Square corners. Placed frontmost at the top of the card or header.
+2. **Level 2 — Medium (After Level 1):** Informational indicator with a neutral background fill (`surface-container`) and medium contrast (`on-surface-variant`), e.g. memo published Space. Square corners. Placed directly after Level 1 markers.
+3. **Level 3 — Low (Near End / Bottom of Content):** Optional informational metadata with **no background fill** and **lower contrast** (`on-surface-variant` at ~72% alpha / `outline`, readable in both light and dark modes), e.g. tags, memo date, comment timestamp, and secondary visibility/author cues. Placed at the bottom of content.
 
 ## Motion & Micro-interaction
 

@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
@@ -24,7 +25,6 @@ import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -49,13 +49,6 @@ import io.github.slopcommunistcooperative.meowmos.ui.theme.rememberPressedShape
 private val SpaceInsetShape = KubusSquircle(12.dp)
 private val ModeInsetShape = KubusSquircle(8.dp)
 
-@Composable
-internal fun KubusMark(modifier: Modifier = Modifier) {
-    Box(modifier.size(36.dp).background(KubusCobalt), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(14.dp).background(MaterialTheme.colorScheme.tertiary))
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun KubusPageTopBar(
@@ -64,20 +57,14 @@ internal fun KubusPageTopBar(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val surface = MaterialTheme.colorScheme.surface
-    TopAppBar(
+    CenterAlignedTopAppBar(
         title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(KubusSpacing.Md),
-            ) {
-                KubusMark()
-                Text(
-                    stringResource(title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            Text(
+                stringResource(title),
+                style = MaterialTheme.typography.headlineMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         },
         navigationIcon = navigationIcon,
         actions = {
