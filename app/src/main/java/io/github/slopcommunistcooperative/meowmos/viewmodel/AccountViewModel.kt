@@ -2,7 +2,6 @@ package io.github.slopcommunistcooperative.meowmos.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.slopcommunistcooperative.meowmos.data.api.safeApiCall
 import io.github.slopcommunistcooperative.meowmos.data.model.getOrNull
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -58,12 +57,10 @@ class AccountViewModel @AssistedInject constructor(
     private val memosApi = selectedAccount.map { account ->
         when (account) {
             is Account.MemosV0 -> {
-                val (_, api) = accountService.createMemosV0Client(account.info.host, account.info.accessToken)
-                return@map RemoteApi.MemosV0(api)
+                return@map RemoteApi.MemosV0(accountService.createMemosV0Api(account.info.host, account.info.accessToken))
             }
             is Account.MemosV1 -> {
-                val (_, api) = accountService.createMemosV1Client(account.info.host, account.info.accessToken)
-                return@map RemoteApi.MemosV1(api)
+                return@map RemoteApi.MemosV1(accountService.createMemosV1Api(account.info.host, account.info.accessToken))
             }
             else -> null
         }
@@ -75,11 +72,11 @@ class AccountViewModel @AssistedInject constructor(
     suspend fun loadInstanceProfile() = withContext(viewModelScope.coroutineContext) {
         when (val memosApi = memosApi.firstOrNull()) {
             is RemoteApi.MemosV0 -> {
-                val profile = safeApiCall { memosApi.api.status() }.getOrNull()?.profile
+                val profile = memosApi.api.status().getOrNull()?.profile
                 _instanceProfile.value = profile
             }
             is RemoteApi.MemosV1 -> {
-                val profile = safeApiCall { memosApi.api.getProfile() }.getOrNull()
+                val profile = memosApi.api.getProfile().getOrNull()
                 _instanceProfile.value = profile
             }
             else -> {

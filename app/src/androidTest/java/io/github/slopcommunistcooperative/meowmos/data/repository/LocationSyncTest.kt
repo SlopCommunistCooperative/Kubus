@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
-import retrofit2.Response
 import kotlinx.coroutines.runBlocking
 import io.github.slopcommunistcooperative.meowmos.data.api.*
 import io.github.slopcommunistcooperative.meowmos.data.local.FileStorage
@@ -37,9 +36,9 @@ class LocationSyncTest {
         database = Room.inMemoryDatabaseBuilder(context, KubusDatabase::class.java).build()
         val api = Proxy.newProxyInstance(MemosV1Api::class.java.classLoader, arrayOf(MemosV1Api::class.java)) { _, method, args ->
             when (method.name) {
-                "getCurrentUser" -> Response.success(GetCurrentUserResponse(MemosV1User("users/a", username = "a")))
-                "getUserSetting" -> Response.success(MemosV1UserSetting(MemosV1UserSettingGeneralSetting(memoVisibility = MemosVisibility.PRIVATE)))
-                "listMemos" -> Response.success(ListMemosResponse(remote.values.filter { it.state == args[2] }, null))
+                "getCurrentUser" -> ApiResult.Success(GetCurrentUserResponse(MemosV1User("users/a", username = "a")))
+                "getUserSetting" -> ApiResult.Success(MemosV1UserSetting(MemosV1UserSettingGeneralSetting(memoVisibility = MemosVisibility.PRIVATE)))
+                "listMemos" -> ApiResult.Success(ListMemosResponse(remote.values.filter { it.state == args[2] }, null))
                 "createMemo" -> {
                     val request = args[0] as MemosV1CreateMemoRequest
                     val memo = MemosV1Memo(
@@ -49,7 +48,7 @@ class LocationSyncTest {
                         space = request.space,
                     )
                     remote[memo.name] = memo
-                    Response.success(memo)
+                    ApiResult.Success(memo)
                 }
                 "updateMemo" -> {
                     val name = "memos/${args[0]}"
@@ -66,9 +65,9 @@ class LocationSyncTest {
                         space = if ("space" in mask) request.space else previous.space,
                     )
                     remote[name] = memo
-                    Response.success(memo)
+                    ApiResult.Success(memo)
                 }
-                "listResources" -> Response.success(ListResourceResponse(emptyList()))
+                "listResources" -> ApiResult.Success(ListResourceResponse(emptyList()))
                 else -> error("Unexpected API call: ${method.name}")
             }
         } as MemosV1Api

@@ -2,7 +2,6 @@ package io.github.slopcommunistcooperative.meowmos.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.slopcommunistcooperative.meowmos.data.api.safeApiCall
 import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
 import io.github.slopcommunistcooperative.meowmos.data.model.mapSuccess
 import io.github.slopcommunistcooperative.meowmos.data.model.suspendOnSuccess
@@ -112,7 +111,7 @@ class UserStateViewModel @Inject constructor(
         accountLabel: String,
     ): ApiResult<Unit> = withContext(viewModelScope.coroutineContext) {
         try {
-            val resp = safeApiCall { accountService.createMemosV0Client(host, accessToken).second.me() }
+            val resp = accountService.createMemosV0Api(host, accessToken).me()
             if (resp !is ApiResult.Success) {
                 return@withContext resp.mapSuccess {}
             }
@@ -130,7 +129,7 @@ class UserStateViewModel @Inject constructor(
         accountLabel: String,
     ): ApiResult<Unit> = withContext(viewModelScope.coroutineContext) {
         try {
-            val resp = safeApiCall { accountService.createMemosV1Client(host, accessToken).second.getCurrentUser() }
+            val resp = accountService.createMemosV1Api(host, accessToken).getCurrentUser()
             if (resp !is ApiResult.Success) {
                 return@withContext resp.mapSuccess {}
             }

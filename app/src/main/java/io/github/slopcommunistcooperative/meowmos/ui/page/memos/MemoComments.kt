@@ -116,7 +116,8 @@ internal fun MemoComments(
                 if (!preview) {
                     val seen = discussion?.seenThrough(accountKey, parent) ?: Long.MAX_VALUE
                     if (firstOpenUnread == null) firstOpenUnread = result.data.first.count {
-                        ownId != null && it.creator != null && it.creator.identifier != ownId && it.date.toEpochMilliseconds() > seen
+                        val creator = it.creator
+                        ownId != null && creator != null && creator.identifier != ownId && it.date.toEpochMilliseconds() > seen
                     }
                     discussion?.markSeen(accountKey, parent, result.data.first)
                 }
@@ -126,7 +127,8 @@ internal fun MemoComments(
         val nextPage = (response as? ApiResult.Success)?.data?.second
         val seen = discussion?.seenThrough(accountKey, parent) ?: Long.MAX_VALUE
         val unread = if (preview && ownId != null) comments.count {
-            it.creator != null && it.creator.identifier != ownId && it.date.toEpochMilliseconds() > seen
+            val creator = it.creator
+            creator != null && creator.identifier != ownId && it.date.toEpochMilliseconds() > seen
         } else 0
 
         Column(modifier.padding(top = if (preview) 0.dp else 16.dp)) {

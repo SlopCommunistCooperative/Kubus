@@ -41,6 +41,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocation
+import io.github.slopcommunistcooperative.meowmos.data.model.coordinatesText
 import io.github.slopcommunistcooperative.meowmos.util.currentDeviceLocation
 import io.github.slopcommunistcooperative.meowmos.util.hasLocationPermission
 

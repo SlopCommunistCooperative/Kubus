@@ -311,8 +311,9 @@ internal fun SpaceConflictResolverSheet(
                     }
                 }
 
-                if (entity.conflictRemotePinned != null && entity.conflictRemotePinned != entity.pinned) {
-                    val serverPinText = stringResource(if (entity.conflictRemotePinned) R.string.pinned else R.string.unpin)
+                val remotePinned = entity.conflictRemotePinned
+                if (remotePinned != null && remotePinned != entity.pinned) {
+                    val serverPinText = stringResource(if (remotePinned) R.string.pinned else R.string.unpin)
                     val localPinText = stringResource(if (entity.pinned) R.string.pinned else R.string.unpin)
                     Column(
                         Modifier
@@ -331,9 +332,9 @@ internal fun SpaceConflictResolverSheet(
                                 "${stringResource(R.string.kubus_conflict_server)}: $serverPinText",
                                 "${stringResource(R.string.kubus_conflict_mine)}: $localPinText",
                             ),
-                            selectedIndex = if (useRemotePinned == entity.conflictRemotePinned) 0 else 1,
+                            selectedIndex = if (useRemotePinned == remotePinned) 0 else 1,
                             onSelect = { idx ->
-                                useRemotePinned = if (idx == 0) entity.conflictRemotePinned else entity.pinned
+                                useRemotePinned = if (idx == 0) remotePinned else entity.pinned
                             },
                             modifier = Modifier.fillMaxWidth(),
                         )

@@ -86,10 +86,11 @@ android {
     }
 
     namespace = 'io.github.slopcommunistcooperative.meowmos'
-    sourceSets.androidTest.assets.srcDirs += "$projectDir/schemas"
+    sourceSets.androidTest.assets.srcDirs += "$rootDir/shared/schemas"
 }
 
 dependencies {
+    implementation project(':shared')
     implementation "androidx.core:core-ktx:${rootProject.ext.core_ktx_version}"
     implementation "androidx.collection:collection:1.6.0"
     implementation "androidx.compose.ui:ui:${rootProject.ext.compose_version}"
@@ -104,11 +105,7 @@ dependencies {
     implementation "androidx.lifecycle:lifecycle-process:${rootProject.ext.lifecycle_version}"
     implementation "androidx.activity:activity-compose:${rootProject.ext.activity_compose_version}"
     implementation "androidx.navigation:navigation-compose:${rootProject.ext.nav_version}"
-    implementation "androidx.room:room-runtime:${rootProject.ext.room_version}"
     implementation "androidx.room:room-ktx:${rootProject.ext.room_version}"
-    ksp "androidx.room:room-compiler:${rootProject.ext.room_version}"
-    implementation "com.squareup.retrofit2:retrofit:${rootProject.ext.retrofit_version}"
-    implementation "com.squareup.retrofit2:converter-kotlinx-serialization:${rootProject.ext.retrofit_version}"
     implementation "com.squareup.okhttp3:okhttp:${rootProject.ext.okhttp_version}"
     implementation "com.squareup.okhttp3:okhttp-urlconnection:${rootProject.ext.okhttp_version}"
     implementation "io.coil-kt.coil3:coil-compose:${rootProject.ext.coil_version}"
@@ -129,7 +126,6 @@ dependencies {
     implementation "org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0"
     implementation "org.jetbrains.kotlinx:kotlinx-datetime:${rootProject.ext.datetime_version}"
     implementation "com.jakewharton.timber:timber:5.0.1"
-    implementation "net.swiftzer.semver:semver:${rootProject.ext.semver_version}"
 
     testImplementation 'junit:junit:4.13.2'
     testImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0"
@@ -144,8 +140,4 @@ dependencies {
     implementation "androidx.glance:glance-appwidget:${rootProject.ext.glance_version}"
     implementation "androidx.glance:glance-material3:${rootProject.ext.glance_version}"
     implementation "androidx.work:work-runtime-ktx:${rootProject.ext.work_version}"
-}
-
-ksp {
-    arg("room.schemaLocation", "$projectDir/schemas")
 }

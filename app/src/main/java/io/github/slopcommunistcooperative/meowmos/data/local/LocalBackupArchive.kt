@@ -5,6 +5,7 @@ import kotlinx.serialization.Required
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocation
+import io.github.slopcommunistcooperative.meowmos.data.model.hasValidCoordinates
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream

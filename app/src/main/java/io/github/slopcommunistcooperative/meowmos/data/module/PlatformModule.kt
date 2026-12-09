@@ -9,12 +9,22 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import io.github.slopcommunistcooperative.meowmos.KubusSharedGraph
 import io.github.slopcommunistcooperative.meowmos.R
+import io.github.slopcommunistcooperative.meowmos.data.local.KubusDatabase
 import io.github.slopcommunistcooperative.meowmos.data.model.Settings
 import io.github.slopcommunistcooperative.meowmos.data.platform.AppStrings
 import io.github.slopcommunistcooperative.meowmos.data.platform.AttachmentMetadataResolver
+import io.github.slopcommunistcooperative.meowmos.data.platform.KubusLogger
+import io.github.slopcommunistcooperative.meowmos.data.platform.PlatformFileStorage
+import io.github.slopcommunistcooperative.meowmos.data.platform.PlatformHttpClientFactory
 import io.github.slopcommunistcooperative.meowmos.data.platform.ResolvedAttachmentMetadata
+import io.github.slopcommunistcooperative.meowmos.data.platform.TokenStorage
 import io.github.slopcommunistcooperative.meowmos.data.platform.WidgetRefresher
+import io.github.slopcommunistcooperative.meowmos.data.service.AccountService
+import io.github.slopcommunistcooperative.meowmos.data.service.MemoService
+import io.github.slopcommunistcooperative.meowmos.data.service.SecureTokenStorage
+import timber.log.Timber
 import io.github.slopcommunistcooperative.meowmos.ext.settingsDataStore
 import io.github.slopcommunistcooperative.meowmos.ext.toAndroidUri
 import io.github.slopcommunistcooperative.meowmos.util.AppLanguage
@@ -34,6 +44,42 @@ object PlatformModule {
 
     @Singleton
     @Provides
+    fun provideTokenStorage(secureTokenStorage: SecureTokenStorage): TokenStorage = secureTokenStorage
+
+    @Singleton
+    @Provides
+    fun providePlatformHttpClientFactory(factory: AndroidHttpClientFactory): PlatformHttpClientFactory = factory
+
+    @Singleton
+    @Provides
+    fun provideKubusSharedGraph(
+        database: KubusDatabase,
+        settingsDataStore: DataStore<Settings>,
+        fileStorage: PlatformFileStorage,
+        tokenStorage: TokenStorage,
+        httpClientFactory: PlatformHttpClientFactory,
+        strings: AppStrings,
+        logger: KubusLogger,
+    ): KubusSharedGraph = KubusSharedGraph(
+        database = database,
+        settingsDataStore = settingsDataStore,
+        fileStorage = fileStorage,
+        tokenStorage = tokenStorage,
+        httpClientFactory = httpClientFactory,
+        strings = strings,
+        logger = logger,
+    )
+
+    @Singleton
+    @Provides
+    fun provideAccountService(graph: KubusSharedGraph): AccountService = graph.accountService
+
+    @Singleton
+    @Provides
+    fun provideMemoService(graph: KubusSharedGraph): MemoService = graph.memoService
+
+    @Singleton
+    @Provides
     fun provideWidgetRefresher(@ApplicationContext context: Context): WidgetRefresher {
         return WidgetRefresher {
             WidgetUpdater.updateWidgets(context)
@@ -44,6 +90,22 @@ object PlatformModule {
     @Provides
     fun provideAppStrings(@ApplicationContext context: Context): AppStrings {
         return AndroidAppStrings(context)
+    }
+
+    @Singleton
+    @Provides
+    fun provideKubusLogger(): KubusLogger = object : KubusLogger {
+        override fun d(tag: String, message: String) {
+            Timber.tag(tag).d(message)
+        }
+
+        override fun w(tag: String, message: String, throwable: Throwable?) {
+            if (throwable != null) Timber.tag(tag).w(throwable, message) else Timber.tag(tag).w(message)
+        }
+
+        override fun e(tag: String, message: String, throwable: Throwable?) {
+            if (throwable != null) Timber.tag(tag).e(throwable, message) else Timber.tag(tag).e(message)
+        }
     }
 
     @Singleton

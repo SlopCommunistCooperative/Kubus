@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocation
+import io.github.slopcommunistcooperative.meowmos.data.model.displayText
+import io.github.slopcommunistcooperative.meowmos.data.model.hasValidCoordinates
 
 @Composable
 fun MemoLocationRow(location: MemoLocation, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {

@@ -8,8 +8,10 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.github.slopcommunistcooperative.meowmos.data.local.FileStorage
 import io.github.slopcommunistcooperative.meowmos.data.local.KubusDatabase
+import io.github.slopcommunistcooperative.meowmos.data.local.createKubusDatabase
 import io.github.slopcommunistcooperative.meowmos.data.local.dao.MemoDao
 import io.github.slopcommunistcooperative.meowmos.data.platform.AppStrings
+import io.github.slopcommunistcooperative.meowmos.data.platform.PlatformFileStorage
 import io.github.slopcommunistcooperative.meowmos.data.repository.LocalDatabaseRepository
 import javax.inject.Singleton
 
@@ -20,8 +22,12 @@ object DatabaseModule {
     @Singleton
     @Provides
     fun provideDatabase(@ApplicationContext context: Context): KubusDatabase {
-        return KubusDatabase.getDatabase(context)
+        return createKubusDatabase(context)
     }
+
+    @Singleton
+    @Provides
+    fun providePlatformFileStorage(fileStorage: FileStorage): PlatformFileStorage = fileStorage
     
     @Singleton
     @Provides

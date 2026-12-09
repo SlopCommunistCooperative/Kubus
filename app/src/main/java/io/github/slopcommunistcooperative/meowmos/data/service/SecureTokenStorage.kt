@@ -6,6 +6,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.slopcommunistcooperative.meowmos.data.platform.TokenStorage
 import java.nio.charset.StandardCharsets
 import java.security.GeneralSecurityException
 import java.security.KeyStore
@@ -20,7 +21,7 @@ import javax.inject.Singleton
 @Singleton
 class SecureTokenStorage @Inject constructor(
     @ApplicationContext context: Context
-) {
+) : TokenStorage {
     private val sharedPreferences: SharedPreferences by lazy {
         context.getSharedPreferences(TOKENS_FILE_NAME, Context.MODE_PRIVATE)
     }
@@ -29,7 +30,7 @@ class SecureTokenStorage @Inject constructor(
         KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
     }
 
-    fun getToken(accountKey: String): String? {
+    override fun getToken(accountKey: String): String? {
         val encrypted = sharedPreferences.getString(accountKey, null) ?: return null
         val decrypted = decrypt(encrypted)
         if (decrypted == null) {
@@ -38,7 +39,7 @@ class SecureTokenStorage @Inject constructor(
         return decrypted
     }
 
-    fun saveToken(accountKey: String, accessToken: String) {
+    override fun saveToken(accountKey: String, accessToken: String) {
         if (accessToken.isBlank()) {
             removeToken(accountKey)
             return
@@ -50,7 +51,7 @@ class SecureTokenStorage @Inject constructor(
         sharedPreferences.edit { putString(accountKey, encrypted) }
     }
 
-    fun removeToken(accountKey: String) {
+    override fun removeToken(accountKey: String) {
         sharedPreferences.edit { remove(accountKey) }
     }
 

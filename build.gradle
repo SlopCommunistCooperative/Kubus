@@ -8,8 +8,6 @@ buildscript {
         material3_adaptive = '1.3.0'
         // https://square.github.io/okhttp/changelogs/changelog/
         okhttp_version = '5.5.0'
-        // https://github.com/square/retrofit/tags
-        retrofit_version = '3.0.0'
         // https://developer.android.com/jetpack/androidx/releases/datastore
         datastore = "1.2.1"
         // https://developer.android.com/jetpack/androidx/releases/navigation
@@ -38,8 +36,6 @@ buildscript {
         markdown_version = "0.7.13"
         // https://github.com/mikepenz/multiplatform-markdown-renderer/releases
         markdown_renderer_version = "0.45.0"
-        // https://github.com/swiftzer/semver/releases
-        semver_version = "2.1.0"
         // https://github.com/Kotlin/kotlinx-datetime/releases
         datetime_version = "0.7.1"
     }
@@ -48,8 +44,10 @@ buildscript {
 plugins {
     id 'com.android.application' version '9.4.0' apply false
     id 'com.android.library' version '9.4.0' apply false
+    id 'com.android.kotlin.multiplatform.library' version '9.4.0' apply false
     id 'com.google.devtools.ksp' version '2.3.12' apply false
     id 'com.google.dagger.hilt.android' version '2.60.1' apply false
+    id 'org.jetbrains.kotlin.multiplatform' version '2.4.20' apply false
     id 'org.jetbrains.kotlin.plugin.serialization' version '2.4.20' apply false
     id 'org.jetbrains.kotlin.plugin.compose' version '2.4.20' apply false
 }
