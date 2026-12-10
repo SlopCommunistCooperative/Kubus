@@ -5,9 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.EnterTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,9 +48,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.page.resource.ResourceListP
 import io.github.slopcommunistcooperative.meowmos.ui.page.resource.ResourceSearchPage
 import io.github.slopcommunistcooperative.meowmos.ui.page.settings.SettingsPage
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
-import io.github.slopcommunistcooperative.meowmos.ui.util.ContainerSceneExit
 import io.github.slopcommunistcooperative.meowmos.ui.util.ContainerTransformNavHost
-import io.github.slopcommunistcooperative.meowmos.ui.util.LocalContainerTransformScene
 import io.github.slopcommunistcooperative.meowmos.ui.util.ProvideContainerTransform
 import io.github.slopcommunistcooperative.meowmos.ui.util.pageScrim
 import io.github.slopcommunistcooperative.meowmos.ui.util.rememberLocalNetworkPermissionRequest
@@ -79,13 +75,10 @@ internal fun AnimatedVisibilityScope.mePageScrim(): Modifier {
 private fun NavBackStackEntry.isInputFromFab() =
     destination.route == MemoInputDestination && arguments?.getBoolean("fromFab") == true
 
-private const val MemoDetailDestination = "${RouteName.MEMO_DETAIL}?memoId={memoId}&fromCard={fromCard}"
+private const val MemoDetailDestination = "${RouteName.MEMO_DETAIL}?memoId={memoId}&fromCard={fromCard}&fromMosaic={fromMosaic}"
 
 private fun NavBackStackEntry.isMemoOpenedFromCard() =
     destination.route == MemoDetailDestination && arguments?.getBoolean("fromCard") == true
-
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.isMemoContainerTransform() =
-    initialState.destination.route == RouteName.MEMOS && targetState.isMemoOpenedFromCard()
 
 @Composable
 fun Navigation(dynamicColor: Boolean) {
@@ -137,21 +130,22 @@ private fun KubusNavigation() {
                 val to = targetState.destination.route
                 (from == RouteName.MEMOS && targetState.isInputFromFab()) ||
                     (initialState.isInputFromFab() && to == RouteName.MEMOS) ||
+                    (from == RouteName.MEMOS && targetState.isMemoOpenedFromCard()) ||
+                    (initialState.isMemoOpenedFromCard() && to == RouteName.MEMOS) ||
                     (from == RouteName.MEMOS && to == RouteName.SEARCH) ||
                     (from == RouteName.SEARCH && to == RouteName.MEMOS) ||
                     ((from == RouteName.MEMOS || from == RouteName.RESOURCE) && to == RouteName.RESOURCE_SEARCH) ||
                     (from == RouteName.RESOURCE_SEARCH && (to == RouteName.MEMOS || to == RouteName.RESOURCE))
             },
-            crossfadeOnBack = { initialState.destination.route == MemoDetailDestination },
+            crossfadeOnBack = {
+                initialState.destination.route == MemoDetailDestination &&
+                    !(initialState.isMemoOpenedFromCard() && targetState.destination.route == RouteName.MEMOS)
+            },
             slideBetween = { isMePageTransition(initialState.destination.route, targetState.destination.route) },
         ) { shared ->
-            composable(
-                RouteName.MEMOS,
-                exitTransition = { ContainerSceneExit.takeIf { isMemoContainerTransform() } },
-            ) {
+            composable(RouteName.MEMOS) {
                 ProvideContainerTransform(shared, this) {
-                    val departure = LocalContainerTransformScene.current?.departure() ?: Modifier
-                    Box(Modifier.fillMaxSize().then(departure).then(mePageScrim())) {
+                    Box(Modifier.fillMaxSize().then(mePageScrim())) {
                         MemosPage()
                     }
                 }
@@ -223,13 +217,15 @@ private fun KubusNavigation() {
 
             composable(
                 MemoDetailDestination,
-                arguments = listOf(navArgument("fromCard") { type = NavType.BoolType; defaultValue = false }),
-                enterTransition = { EnterTransition.None.takeIf { isMemoContainerTransform() } },
+                arguments = listOf(
+                    navArgument("fromCard") { type = NavType.BoolType; defaultValue = false },
+                    navArgument("fromMosaic") { type = NavType.BoolType; defaultValue = false },
+                ),
             ) { entry ->
                 val memoId = entry.arguments?.getString("memoId")
                 if (memoId != null) {
                     ProvideContainerTransform(shared, this, enabled = entry.isMemoOpenedFromCard()) {
-                        MemoDetailPage(navController = navController, memoIdentifier = Uri.decode(memoId))
+                        MemoDetailPage(navController, Uri.decode(memoId), entry.arguments?.getBoolean("fromMosaic") == true)
                     }
                 }
             }

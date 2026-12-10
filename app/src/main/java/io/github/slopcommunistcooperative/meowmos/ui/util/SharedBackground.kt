@@ -10,6 +10,7 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.animateFloat
@@ -86,6 +87,8 @@ internal data class SharedBackgroundSpec(
     val returnDampingRatio: Float = 0.80f,
     val contentScale: ContentScale = ContentScale.Fit,
     val jellyStretch: Float = 0f,
+    val jellyVerticalOnly: Boolean = false,
+    val openCompanionRevealStartFraction: Float = 0.6f,
 )
 
 internal object SharedBackgroundDefaults {
@@ -94,6 +97,8 @@ internal object SharedBackgroundDefaults {
         returnColorEasing = CubicBezierEasing(0.4f, 0f, 0.6f, 1f),
         jellyStretch = 0.14f,
     )
+    val MemoDetailSpec = Spec.copy(arcBendFactor = 0f, jellyStretch = 0.07f, jellyVerticalOnly = true)
+    val MosaicMemoDetailSpec = Spec.copy(jellyStretch = MemoDetailSpec.jellyStretch)
     val TopBarSpec = SharedBackgroundSpec(
         returnColorEasing = CubicBezierEasing(0.1f, 0.42f, 0.35f, 1f),
         arcBendFactor = 0f,
@@ -118,14 +123,14 @@ private fun underdampedSpringProgress(u: Float, dampingRatio: Float): Float {
 
 /**
  * Superimposes an additive perpendicular arc onto a smooth position + size transition.
- * During spring overshoot (`progress > 1f`), keeps the target aspect ratio intact with a gentle
- * uniform compression rather than squashing non-uniformly along the longer start axis.
+ * Spring overshoot adds a small compression, limited to height for vertical-only jelly.
  */
 private fun sampleAdditiveRect(
     start: Rect,
     end: Rect,
     progress: Float,
     normal: Offset,
+    verticalOnly: Boolean,
 ): Rect {
     val clamped = progress.coerceIn(0f, 1f)
     val arcOffset = normal * (clamped * (1f - clamped))
@@ -136,10 +141,10 @@ private fun sampleAdditiveRect(
             height = lerp(start.height, end.height, progress),
         )
     } else {
-        val uniformScale = (1f - (progress - 1f)).coerceIn(0.95f, 1.05f)
+        val scale = (2f - progress).coerceAtLeast(0.95f)
         Size(
-            width = end.width * uniformScale,
-            height = end.height * uniformScale,
+            width = if (verticalOnly) end.width else end.width * scale,
+            height = end.height * scale,
         )
     }
     return Rect(
@@ -201,7 +206,7 @@ internal enum class BackgroundMotion {
                     val u = step.toFloat() / CurveSamples
                     val time = (total * u).roundToInt()
                     val progress = pathProgress(u, spec)
-                    sampleAdditiveRect(start, end, progress, normal) at time using LinearEasing
+                    sampleAdditiveRect(start, end, progress, normal, spec.jellyVerticalOnly) at time using LinearEasing
                 }
                 end at total
             }
@@ -239,6 +244,25 @@ private fun CacheDrawScope.interpolateCorners(
         bottomEnd = corner(start.bottomEnd, end.bottomEnd),
         bottomStart = corner(start.bottomStart, end.bottomStart),
     )
+}
+
+/** Reveals destination content outside the shared surface without changing its layout. */
+@Composable
+internal fun rememberSharedBackgroundEnterReveal(spec: SharedBackgroundSpec): Modifier {
+    val scene = LocalContainerTransformScene.current ?: return Modifier
+    val total = spec.openDurationMillis
+    val delay = (total * spec.openCompanionRevealStartFraction).roundToInt()
+    val progress = scene.visibility.transition.animateFloat(
+        transitionSpec = {
+            if (initialState == EnterExitState.PreEnter && targetState == EnterExitState.Visible) {
+                tween(total - delay, delayMillis = delay, easing = FastOutSlowInEasing)
+            } else {
+                snap()
+            }
+        },
+        label = "SharedBackgroundCompanionReveal",
+    ) { if (it == EnterExitState.PreEnter) 0f else 1f }
+    return Modifier.graphicsLayer { alpha = progress.value }
 }
 
 /**
@@ -350,15 +374,19 @@ internal fun SharedBackground(
                                 val after = (u + step).coerceAtMost(1f)
                                 val speed = abs(motion.pathProgress(after, spec) - motion.pathProgress(before, spec)) /
                                     (after - before)
-                                val path = motion.pathProgress(u, spec)
-                                val bend = if (path < 1f) 4f * spec.arcBendFactor * (1f - 2f * path) else 0f
-                                val tangent = travel + Offset(travel.y, -travel.x) * bend
                                 val stretch = spec.jellyStretch * (speed / 2f).coerceAtMost(1f) * (4f * u * (1f - u))
-                                val angle = atan2(tangent.y, tangent.x) * (180f / PI.toFloat())
                                 withTransform({
-                                    rotate(angle)
-                                    scale(1f + stretch, 1f - stretch * 0.6f)
-                                    rotate(-angle)
+                                    if (spec.jellyVerticalOnly) {
+                                        scale(1f, 1f + stretch)
+                                    } else {
+                                        val path = motion.pathProgress(u, spec)
+                                        val bend = if (path < 1f) 4f * spec.arcBendFactor * (1f - 2f * path) else 0f
+                                        val tangent = travel + Offset(travel.y, -travel.x) * bend
+                                        val angle = atan2(tangent.y, tangent.x) * (180f / PI.toFloat())
+                                        rotate(angle)
+                                        scale(1f + stretch, 1f - stretch * 0.6f)
+                                        rotate(-angle)
+                                    }
                                 }) { drawOutline(outline, fill) }
                             }
                         }

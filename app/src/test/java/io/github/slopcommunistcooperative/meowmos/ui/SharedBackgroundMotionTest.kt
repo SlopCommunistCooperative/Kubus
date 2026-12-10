@@ -14,15 +14,58 @@ import org.junit.Test
 @OptIn(ExperimentalSharedTransitionApi::class)
 class SharedBackgroundMotionTest {
     @Test fun searchOpensQuicklyAndSlowsDownAlongAStraightLine() {
-        val travel = searchTravel(BackgroundMotion.Open)
+        val travel = straightTravel(BackgroundMotion.Open, SharedBackgroundDefaults.TopBarSpec)
         assertTrue(travel[2] - travel[0] > travel[4] - travel[2])
         assertTrue(travel.zipWithNext().all { (from, to) -> from < to })
     }
 
     @Test fun searchReturnsWithSpringOvershootOnTheSameStraightLine() {
-        val travel = searchTravel(BackgroundMotion.Return)
+        val travel = straightTravel(BackgroundMotion.Return, SharedBackgroundDefaults.TopBarSpec)
         assertTrue(travel.any { it > 1f })
         assertEquals(1f, travel.last(), 0f)
+    }
+
+    @Test fun singleColumnMemoDetailUsesAStraightPathWithEasingAndReturnOvershoot() {
+        val spec = SharedBackgroundDefaults.MemoDetailSpec
+        val opening = straightTravel(BackgroundMotion.Open, spec)
+        assertTrue(opening[2] - opening[0] > opening[4] - opening[2])
+        val returning = straightTravel(BackgroundMotion.Return, spec)
+        assertTrue(returning.any { it > 1f })
+        assertEquals(1f, returning.last(), 0f)
+    }
+
+    @Test fun singleColumnReturnBouncesVerticallyWithoutChangingWidth() {
+        val start = Rect(16f, 48f, 384f, 248f)
+        val end = Rect(16f, 320f, 384f, 448f)
+        val animation = TargetBasedAnimation(
+            BackgroundMotion.Return.boundsTransform(SharedBackgroundDefaults.MemoDetailSpec)
+                .createAnimationSpec(start, end),
+            Rect.VectorConverter, start, end,
+        )
+        var bounced = false
+        for (time in 0L..animation.durationNanos step 4_000_000L) {
+            val bounds = animation.getValueFromNanos(time)
+            assertEquals(end.left, bounds.left, 0.001f)
+            assertEquals(end.right, bounds.right, 0.001f)
+            if (bounds.center.y > end.center.y && bounds.height < end.height) bounced = true
+        }
+        assertTrue("The vertical overshoot and compression should still occur", bounced)
+        assertEquals(end, animation.getValueFromNanos(animation.durationNanos))
+    }
+
+    @Test fun mosaicMemoDetailBendsAwayFromTheStraightPathInBothDirections() {
+        val start = Rect(10f, 20f, 50f, 60f)
+        val end = Rect(100f, 140f, 240f, 200f)
+        val spec = SharedBackgroundDefaults.MosaicMemoDetailSpec
+        for (motion in BackgroundMotion.entries) {
+            val animation = TargetBasedAnimation(
+                motion.boundsTransform(spec).createAnimationSpec(start, end), Rect.VectorConverter, start, end,
+            )
+            val center = animation.getValueFromNanos(animation.durationNanos / 4).center
+            val x = (center.x - start.center.x) / (end.center.x - start.center.x)
+            val y = (center.y - start.center.y) / (end.center.y - start.center.y)
+            assertTrue(x - y > 0.05f)
+        }
     }
 
     @Test fun returnColorStartsImmediatelyAndFinishesWithTheBounds() {
@@ -57,10 +100,9 @@ class SharedBackgroundMotionTest {
     private fun colorAnimation(motion: BackgroundMotion, spec: SharedBackgroundSpec = SharedBackgroundDefaults.Spec) =
         TargetBasedAnimation(motion.colorTweenSpec(spec), Float.VectorConverter, 0f, 1f)
 
-    private fun searchTravel(motion: BackgroundMotion): List<Float> {
+    private fun straightTravel(motion: BackgroundMotion, spec: SharedBackgroundSpec): List<Float> {
         val start = Rect(10f, 20f, 50f, 60f)
         val end = Rect(100f, 140f, 240f, 200f)
-        val spec = SharedBackgroundDefaults.TopBarSpec
         val animation = TargetBasedAnimation(
             motion.boundsTransform(spec).createAnimationSpec(start, end),
             Rect.VectorConverter,

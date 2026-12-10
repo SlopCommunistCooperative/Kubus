@@ -38,7 +38,6 @@ import kotlinx.coroutines.withContext
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusEmptyState
 import io.github.slopcommunistcooperative.meowmos.ui.component.LocalPreparedMemoDetail
-import io.github.slopcommunistcooperative.meowmos.ui.component.MemoCardTransformKey
 import io.github.slopcommunistcooperative.meowmos.ui.component.PreparedMemoDetail
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavController
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
@@ -49,27 +48,30 @@ import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalUserState
 private val MemoSplitWidth = 840.dp
 
 @Composable
-internal fun MemoBrowser(listPane: @Composable ((String) -> Unit) -> Unit) {
+internal fun MemoBrowser(
+    allowSplitPane: Boolean = true,
+    listPane: @Composable ((String, Boolean) -> Unit) -> Unit,
+) {
     val account by LocalUserState.current.currentAccount.collectAsStateWithLifecycle()
     val rootNav = LocalRootNavController.current
     val focus = LocalFocusManager.current
     // A selected memo and its pane history belong to one account only.
     key(account?.accountKey()) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            if (maxWidth < MemoSplitWidth) {
+            if (!allowSplitPane || maxWidth < MemoSplitWidth) {
                 val scene = LocalContainerTransformScene.current
                 val preparation = LocalPreparedMemoDetail.current.takeIf { scene != null }
                 val model = LocalMemos.current
                 val scope = rememberCoroutineScope()
                 var opening by remember { mutableStateOf<Job?>(null) }
-                listPane { identifier ->
+                listPane { identifier, fromMosaic ->
                     focus.clearFocus()
                     opening?.cancel()
                     val memo = if (scene != null && preparation != null) {
                         model.memos.value.firstOrNull { it.identifier == identifier && it.accountKey == account?.accountKey() }
                     } else null
                     val fromCard = memo != null
-                    val route = "${RouteName.MEMO_DETAIL}?memoId=${Uri.encode(identifier)}&fromCard=$fromCard"
+                    val route = "${RouteName.MEMO_DETAIL}?memoId=${Uri.encode(identifier)}&fromCard=$fromCard&fromMosaic=$fromMosaic"
                     if (scene == null || preparation == null || memo == null) {
                         rootNav.navigate(route) { launchSingleTop = true }
                     } else {
@@ -78,21 +80,16 @@ internal fun MemoBrowser(listPane: @Composable ((String) -> Unit) -> Unit) {
                             val prepared = preparation.value?.takeIf { it.source == memo.content }
                                 ?: withContext(Dispatchers.Default) { PreparedMemoDetail(memo.content) }
                             if (rootNav.currentBackStackEntry !== sourceEntry) return@launch
-                            // Finish the feed fade before its nested host loses the visible entry.
-                            scene.openFrom(MemoCardTransformKey(memo.accountKey, memo.identifier)) {
-                                if (rootNav.currentBackStackEntry !== sourceEntry) return@openFrom false
-                                preparation.value = prepared
-                                rootNav.navigate(route) { launchSingleTop = true }
-                                true
-                            }
+                            preparation.value = prepared
+                            rootNav.navigate(route) { launchSingleTop = true }
                         }
                     }
                 }
             } else {
                 CompositionLocalProvider(LocalContainerTransformScene provides null) {
                     MemoListDetailLayout(
-                        listPane = listPane,
-                        detailPane = { identifier, onBack -> MemoDetailContent(identifier, onBack) },
+                        listPane = { onClick -> listPane { identifier, _ -> onClick(identifier) } },
+                        detailPane = { identifier, onBack -> MemoDetailContent(identifier, onBack = onBack) }
                     )
                 }
             }

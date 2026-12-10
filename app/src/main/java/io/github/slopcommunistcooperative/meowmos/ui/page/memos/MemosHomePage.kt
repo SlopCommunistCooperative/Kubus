@@ -10,7 +10,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -86,7 +87,7 @@ import kotlinx.coroutines.launch
 fun MemosHomePage(
     showComposeFab: Boolean = true,
 ) {
-    MemoBrowser { onMemoClick ->
+    MemoBrowser(allowSplitPane = false) { onMemoClick ->
         MemosHomePageContent(
             showComposeFab = showComposeFab,
             onMemoClick = onMemoClick,
@@ -98,9 +99,9 @@ fun MemosHomePage(
 @Composable
 private fun MemosHomePageContent(
     showComposeFab: Boolean,
-    onMemoClick: (String) -> Unit,
+    onMemoClick: (String, Boolean) -> Unit,
 ) {
-    val listState = rememberLazyListState()
+    val listState = rememberLazyStaggeredGridState()
     val scope = rememberCoroutineScope()
     val rootNavController = LocalRootNavController.current
     val memosViewModel = LocalMemos.current
@@ -267,7 +268,7 @@ private fun MemosHomePageContent(
         content = { innerPadding ->
             MemosList(
                 onMemoClick = onMemoClick,
-                lazyListState = listState,
+                feedState = listState,
                 contentPadding = innerPadding,
                 tag = activeTag,
                 familyScope = if (remoteAccount) familyScope else null,
@@ -287,7 +288,7 @@ private fun MemosHomePageContent(
                 selectedSpaceName = selectedSpace?.name,
                 spaceLoadFailed = spaceLoadFailed,
                 headerContent = {
-                    if (hasFilters) item(key = "home:filters") {
+                    if (hasFilters) item(key = "home:filters", span = StaggeredGridItemSpan.FullLine) {
                         Column {
                             if (spaces.isNotEmpty()) {
                                 HomeSpaceTabs(

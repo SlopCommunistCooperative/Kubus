@@ -1,6 +1,8 @@
 package io.github.slopcommunistcooperative.meowmos.ui.page.memos
 
 import android.net.Uri
+import android.content.res.Configuration
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.offset
@@ -10,11 +12,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridScope
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -68,17 +73,20 @@ import io.github.slopcommunistcooperative.meowmos.viewmodel.ManualSyncResult
 import io.github.slopcommunistcooperative.meowmos.viewmodel.spaceMemoIdentifier
 import timber.log.Timber
 
+internal fun memoFeedColumns(width: Dp, landscape: Boolean): Int =
+    if (width < (if (landscape) 480.dp else 600.dp)) 1 else maxOf(2, (width / 300.dp).toInt())
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MemosList(
     contentPadding: PaddingValues,
-    lazyListState: LazyListState = rememberLazyListState(),
+    feedState: LazyStaggeredGridState = rememberLazyStaggeredGridState(),
     tag: String? = null,
     searchString: String? = null,
     additionalBottomPadding: Dp = 16.dp,
     onRefresh: (suspend () -> Unit)? = null,
     onTagClick: ((String) -> Unit)? = null,
-    onMemoClick: ((String) -> Unit)? = null,
+    onMemoClick: ((String, Boolean) -> Unit)? = null,
     archivedResults: List<MemoEntity> = emptyList(),
     showComments: Boolean = false,
     showInitialPlaceholder: Boolean = false,
@@ -87,7 +95,7 @@ fun MemosList(
     spaceMemos: List<Memo>? = null,
     selectedSpaceName: String? = null,
     spaceLoadFailed: Boolean = false,
-    headerContent: (LazyListScope.() -> Unit)? = null,
+    headerContent: (LazyStaggeredGridScope.() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val navController = LocalRootNavController.current
@@ -138,6 +146,7 @@ fun MemosList(
     val arrival = key(accountKey) {
         rememberMemoFeedReveal(loading, filteredMemos.isNotEmpty())
     }
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     PullToRefreshBox(
         isRefreshing = isRefreshing,
@@ -175,69 +184,73 @@ fun MemosList(
         },
         modifier = if (showComments) Modifier.fillMaxSize().imePadding() else Modifier.fillMaxSize()
     ) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .consumeWindowInsets(contentPadding),
-            state = lazyListState,
-            contentPadding = listContentPadding
-        ) {
-            headerContent?.invoke(this)
-            if (loading) {
-                item(key = "loading") { MemoFeedPlaceholder() }
-            } else if (spaceLoadFailed) {
-                item(key = "space-error") {
-                    Column(Modifier.padding(horizontal = KubusSpacing.PageInset, vertical = KubusSpacing.Sm)) {
-                        Text(stringResource(R.string.kubus_space_load_failed))
-                        if (onRefresh != null) TextButton(onClick = { scope.launch { onRefresh() } }) {
-                            Text(stringResource(R.string.retry))
+        BoxWithConstraints(Modifier.fillMaxSize().consumeWindowInsets(contentPadding)) {
+            val columns = memoFeedColumns(maxWidth, landscape)
+            val mosaic = columns > 1
+            LazyVerticalStaggeredGrid(
+                columns = StaggeredGridCells.Fixed(columns),
+                modifier = Modifier.fillMaxSize(),
+                state = feedState,
+                contentPadding = listContentPadding,
+            ) {
+                headerContent?.invoke(this)
+                if (loading) {
+                    item(key = "loading", span = StaggeredGridItemSpan.FullLine) { MemoFeedPlaceholder() }
+                } else if (spaceLoadFailed) {
+                    item(key = "space-error", span = StaggeredGridItemSpan.FullLine) {
+                        Column(Modifier.padding(horizontal = KubusSpacing.PageInset, vertical = KubusSpacing.Sm)) {
+                            Text(stringResource(R.string.kubus_space_load_failed))
+                            if (onRefresh != null) TextButton(onClick = { scope.launch { onRefresh() } }) {
+                                Text(stringResource(R.string.retry))
+                            }
                         }
                     }
+                } else if (filteredMemos.isEmpty() && archivedResults.isEmpty()) {
+                    item(key = "empty", span = StaggeredGridItemSpan.FullLine) {
+                        KubusEmptyState(
+                            icon = ImageVector.vectorResource(R.drawable.symbol_sticky_note_2),
+                            title = stringResource(R.string.no_memos),
+                            modifier = Modifier.padding(top = KubusSpacing.Sm),
+                        )
+                    }
                 }
-            } else if (filteredMemos.isEmpty() && archivedResults.isEmpty()) {
-                item(key = "empty") {
-                    KubusEmptyState(
-                        icon = ImageVector.vectorResource(R.drawable.symbol_sticky_note_2),
-                        title = stringResource(R.string.no_memos),
-                        modifier = Modifier.padding(top = KubusSpacing.Sm),
+                items(filteredMemos, key = { it.feedIdentifier() }) { memo ->
+                    val identifier = memo.feedIdentifier()
+                    val memoSpace = when (memo) {
+                        is MemoEntity -> memo.space
+                        is Memo -> memo.space
+                        else -> null
+                    }
+                    val openMemo = {
+                        if (onMemoClick != null) {
+                            onMemoClick(identifier, mosaic)
+                        } else navController.navigate(
+                            "${RouteName.MEMO_DETAIL}?memoId=${Uri.encode(identifier)}"
+                        )
+                    }
+                    MemosCard(
+                        memo = memo,
+                        onClick = openMemo,
+                        modifier = Modifier.memoArrival(arrival),
+                        editGesture = editGesture ?: MemoEditGesture.NONE,
+                        previewMode = true,
+                        showSyncStatus = currentAccount !is Account.Local,
+                        onTagClick = onTagClick,
+                        mosaic = mosaic,
+                        footer = if (showComments && currentAccount !is Account.Local && memo.remoteId != null && accountKey != null) {
+                            { MemoComments(memo, accountKey, memoSpace, onViewAll = openMemo, previewModifier = Modifier) }
+                        } else null,
                     )
                 }
-            }
-            items(filteredMemos, key = { it.feedIdentifier() }) { memo ->
-                val identifier = memo.feedIdentifier()
-                val memoSpace = when (memo) {
-                    is MemoEntity -> memo.space
-                    is Memo -> memo.space
-                    else -> null
-                }
-                val openMemo = {
-                    if (onMemoClick != null) {
-                        onMemoClick(identifier)
-                    } else navController.navigate(
-                        "${RouteName.MEMO_DETAIL}?memoId=${Uri.encode(identifier)}"
-                    )
-                }
-                MemosCard(
-                    memo = memo,
-                    onClick = openMemo,
-                    modifier = Modifier.memoArrival(arrival),
-                    editGesture = editGesture ?: MemoEditGesture.NONE,
-                    previewMode = true,
-                    showSyncStatus = currentAccount !is Account.Local,
-                    onTagClick = onTagClick,
-                    footer = if (showComments && currentAccount !is Account.Local && memo.remoteId != null && accountKey != null) {
-                        { MemoComments(memo, accountKey, memoSpace, onViewAll = openMemo, previewModifier = Modifier) }
-                    } else null,
-                )
-            }
-            if (archivedResults.isNotEmpty()) {
-                item(key = "archived-header") {
-                    WayfindingSectionHeader(
-                        title = stringResource(R.string.archived),
-                    )
-                }
-                items(archivedResults, key = { "archived-${it.identifier}" }) { memo ->
-                    ArchivedMemoCard(memo)
+                if (archivedResults.isNotEmpty()) {
+                    item(key = "archived-header", span = StaggeredGridItemSpan.FullLine) {
+                        WayfindingSectionHeader(
+                            title = stringResource(R.string.archived),
+                        )
+                    }
+                    items(archivedResults, key = { "archived-${it.identifier}" }) { memo ->
+                        ArchivedMemoCard(memo)
+                    }
                 }
             }
         }
@@ -245,12 +258,12 @@ fun MemosList(
             val firstMemoKey = filteredMemos.first().feedIdentifier()
             MemoFeedPlaceholder(
                 modifier = Modifier.offset {
-                    val layout = lazyListState.layoutInfo
+                    val layout = feedState.layoutInfo
                     val first = layout.visibleItemsInfo.firstOrNull { it.key == firstMemoKey }
-                    IntOffset(0, (first?.offset ?: 0) - layout.viewportStartOffset)
+                    IntOffset(0, (first?.offset?.y ?: 0) - layout.viewportStartOffset)
                 }
                     .memoPlaceholderExit(arrival) {
-                        lazyListState.firstVisibleItemIndex == 0 && lazyListState.firstVisibleItemScrollOffset == 0
+                        feedState.firstVisibleItemIndex == 0 && feedState.firstVisibleItemScrollOffset == 0
                     },
                 announceLoading = false,
             )
@@ -266,7 +279,7 @@ fun MemosList(
     LaunchedEffect(filteredMemos.firstOrNull()?.feedIdentifier()) {
         val firstId = filteredMemos.firstOrNull()?.feedIdentifier()
         if (listTopId != null && firstId != null && listTopId != firstId) {
-            lazyListState.scrollToItem(0)
+            feedState.scrollToItem(0)
         }
         listTopId = firstId
     }

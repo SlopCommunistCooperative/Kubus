@@ -44,7 +44,7 @@ fun TagMemoPage(
 private fun TagMemoPageContent(
     tag: String,
     navController: NavHostController,
-    onMemoClick: (String) -> Unit,
+    onMemoClick: (String, Boolean) -> Unit,
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()

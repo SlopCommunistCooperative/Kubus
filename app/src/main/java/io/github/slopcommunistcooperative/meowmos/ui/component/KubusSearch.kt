@@ -52,7 +52,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.util.AutoFocusAndShowKeyboa
 import io.github.slopcommunistcooperative.meowmos.ui.util.LocalContainerTransformScene
 import io.github.slopcommunistcooperative.meowmos.ui.util.SharedBackground
 import io.github.slopcommunistcooperative.meowmos.ui.util.SharedBackgroundDefaults
-import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerChromeReveal
+import io.github.slopcommunistcooperative.meowmos.ui.util.rememberSharedBackgroundEnterReveal
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -225,7 +225,7 @@ internal fun KubusSearchScaffold(
     placeholder: String = stringResource(R.string.search),
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    val chromeReveal = rememberContainerChromeReveal()
+    val contentReveal = rememberSharedBackgroundEnterReveal(SharedBackgroundDefaults.TopBarSpec)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
@@ -239,7 +239,7 @@ internal fun KubusSearchScaffold(
     ) { innerPadding ->
         // Prevent search result items from matching source-page shared elements during the Search transition.
         CompositionLocalProvider(LocalContainerTransformScene provides null) {
-            Box(Modifier.fillMaxSize().then(chromeReveal.chrome(slot = 0))) {
+            Box(Modifier.fillMaxSize().then(contentReveal)) {
                 content(innerPadding)
             }
         }

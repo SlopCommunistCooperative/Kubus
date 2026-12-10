@@ -8,21 +8,17 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
 import java.util.Locale
-import androidx.compose.animation.EnterTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Button
@@ -36,20 +32,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.material3.Card
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusAlertDialog
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSearchButton
+import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSearchScaffold
 import io.github.slopcommunistcooperative.meowmos.ui.component.kubusCardColors
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -98,7 +91,6 @@ import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.launch
 import io.github.slopcommunistcooperative.meowmos.R
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoSpace
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
@@ -128,16 +120,12 @@ import io.github.slopcommunistcooperative.meowmos.ui.page.memos.memoPlaceholderE
 import io.github.slopcommunistcooperative.meowmos.ui.page.memos.rememberMemoFeedReveal
 import io.github.slopcommunistcooperative.meowmos.ui.page.settings.SettingSwitchItem
 import io.github.slopcommunistcooperative.meowmos.ui.util.edgeToEdgeContentPadding
-import io.github.slopcommunistcooperative.meowmos.ui.util.ContainerSceneExit
 import io.github.slopcommunistcooperative.meowmos.ui.util.ContainerTransformNavHost
 import io.github.slopcommunistcooperative.meowmos.ui.util.SharedBackgroundDefaults
-import io.github.slopcommunistcooperative.meowmos.ui.util.LocalContainerTransformScene
 import io.github.slopcommunistcooperative.meowmos.ui.util.ProvideContainerTransform
 import io.github.slopcommunistcooperative.meowmos.ui.util.SharedBackground
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSquircle
-import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerChromeOpacity
-import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerEnterReveal
-import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerTransform
+import io.github.slopcommunistcooperative.meowmos.ui.util.rememberSharedBackgroundEnterReveal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -325,10 +313,7 @@ class UiComponentsTest {
                                 }
                                 if (editor) {
                                     Box(Modifier.size(8.dp).background(Color.White))
-                                    val barsReveal = rememberContainerEnterReveal(
-                                        SharedBackgroundDefaults.NewMemoSpec.openDurationMillis,
-                                        0.6f,
-                                    )
+                                    val barsReveal = rememberSharedBackgroundEnterReveal(SharedBackgroundDefaults.NewMemoSpec)
                                     Box(Modifier.offset(x = 8.dp).size(8.dp).then(barsReveal).background(Color.White))
                                     Box(
                                         Modifier.align(Alignment.BottomStart).size(8.dp)
@@ -487,10 +472,10 @@ class UiComponentsTest {
         }
     }
 
-    @Test fun sharedContainerMovesAndResizesBeforeChromeFadesIn() {
+    @Test fun memoCardSharedBackgroundExpandsAndSupportsPredictiveReturn() {
         lateinit var nav: NavHostController
-        lateinit var open: () -> Unit
         val backInput = DirectNavigationEventInput()
+        val spec = SharedBackgroundDefaults.MemoDetailSpec
         compose.setContent {
             nav = rememberNavController()
             val dispatcher = requireNotNull(LocalNavigationEventDispatcherOwner.current).navigationEventDispatcher
@@ -498,49 +483,25 @@ class UiComponentsTest {
                 dispatcher.addInput(backInput)
                 onDispose { dispatcher.removeInput(backInput) }
             }
-            ContainerTransformNavHost(
-                nav, "feed", Modifier.fillMaxSize().background(Color.Black),
-                crossfadeOnBack = { initialState.destination.route == "detail" },
-            ) { shared ->
+            ContainerTransformNavHost(nav, "feed", Modifier.fillMaxSize().background(Color.Black),
+                crossfadeBetween = { true }) { shared ->
                 for (route in listOf("feed", "detail")) {
-                    composable(
-                        route,
-                        enterTransition = { EnterTransition.None.takeIf { route == "detail" } },
-                        exitTransition = { ContainerSceneExit.takeIf { route == "feed" } },
-                    ) {
+                    composable(route) {
                         ProvideContainerTransform(shared, this) {
                             val detail = route == "detail"
-                            val container = requireNotNull(rememberContainerTransform("memo-42"))
-                            val departure = if (detail) Modifier else {
-                                val scene = requireNotNull(LocalContainerTransformScene.current)
-                                val scope = rememberCoroutineScope()
-                                SideEffect {
-                                    open = {
-                                        scope.launch {
-                                            scene.openFrom("memo-42") {
-                                                nav.navigate("detail")
-                                                true
-                                            }
-                                        }
-                                    }
-                                }
-                                scene.departure()
-                            }
-                            val chromeOpacity = if (detail) rememberContainerChromeOpacity() else null
-                            Box(Modifier.fillMaxSize().then(departure).drawBehind {
-                                if (detail) drawRect(Color.DarkGray, alpha = chromeOpacity?.value ?: 1f)
-                            }) {
-                                Box(
-                                    Modifier.offset(x = if (detail) 24.dp else 132.dp, y = if (detail) 64.dp else 250.dp)
-                                        .size(width = if (detail) 236.dp else 90.dp, height = if (detail) 170.dp else 56.dp)
-                                        .then(container.bounds(RectangleShape))
-                                        .background(Color.Red),
-                                )
+                            Box(Modifier.fillMaxSize()) {
+                                SharedBackground(
+                                    key = "memo-42",
+                                    shape = KubusSquircle(12.dp),
+                                    color = Color.Red,
+                                    isDestination = detail,
+                                    spec = spec,
+                                    modifier = Modifier
+                                        .offset(x = if (detail) 24.dp else 132.dp, y = if (detail) 64.dp else 250.dp)
+                                        .size(width = if (detail) 236.dp else 90.dp, height = if (detail) 170.dp else 56.dp),
+                                ) {}
                                 if (detail) {
-                                    Box(Modifier.offset(x = 8.dp, y = 8.dp).size(24.dp)
-                                        .graphicsLayer { alpha = chromeOpacity?.value ?: 1f }.background(Color.Green))
-                                } else {
-                                    Box(Modifier.offset(x = 8.dp, y = 56.dp).size(24.dp).background(Color.Blue))
+                                    Box(Modifier.size(32.dp).then(rememberSharedBackgroundEnterReveal(spec)).background(Color.Green))
                                 }
                             }
                         }
@@ -550,164 +511,52 @@ class UiComponentsTest {
         }
         fun frame() = compose.onRoot().captureToImage().toPixelMap()
         fun px(dp: Int) = with(compose.density) { dp.dp.roundToPx() }
-        val source = frame()
-        assertEquals(Color.Red, source[px(150), px(263)])
-        assertEquals(Color.Black, source[px(120), px(192)])
+        fun seekBack() {
+            compose.runOnIdle {
+                backInput.backStarted(NavigationEvent(swipeEdge = NavigationEvent.EDGE_LEFT))
+                backInput.backProgressed(NavigationEvent(swipeEdge = NavigationEvent.EDGE_LEFT, progress = 0.5f))
+            }
+            compose.mainClock.advanceTimeBy(80)
+        }
 
+        assertEquals(Color.Red, frame()[px(150), px(263)])
         compose.mainClock.autoAdvance = false
         try {
-            compose.runOnIdle { open() }
-            compose.mainClock.advanceTimeBy(80)
-            val departing = frame()
-            assertTrue("Feed content must fade rather than cut", departing[px(18), px(66)].blue in 0.05f..0.9f)
-            assertEquals(Color.Red, departing[px(150), px(263)])
-            compose.mainClock.advanceTimeBy(224)
+            compose.runOnIdle { nav.navigate("detail") }
+            compose.mainClock.advanceTimeBy(96)
             val moving = frame()
-            assertTrue("The expanding card must cover the area between its start and end", moving[px(120), px(192)].red > 0.5f)
-            assertEquals(Color.Black, moving[px(50), px(78)])
-            assertEquals(Color.Black, moving[px(18), px(18)])
+            assertTrue("The moving card must cross the gap between its resting bounds",
+                (24..260 step 4).any { moving[px(it), px(242)].red > 0.5f })
+            assertEquals(Color.Black, moving[px(16), px(16)])
+            compose.mainClock.advanceTimeBy(256)
+            assertTrue(frame()[px(16), px(16)].green in 0.05f..0.99f)
+            compose.mainClock.advanceTimeBy(spec.openDurationMillis.toLong())
+            assertEquals(Color.Red, frame()[px(50), px(78)])
+            assertEquals(Color.Green, frame()[px(16), px(16)])
 
-            compose.mainClock.advanceTimeBy(160)
-            assertEquals(Color.Black, frame()[px(18), px(18)])
-            val reveal = (1..8).map {
-                compose.mainClock.advanceTimeBy(48)
-                val frame = frame()
-                val opacity = frame[px(18), px(18)].green
-                if (opacity > 0f) assertEquals(Color.Red, frame[px(50), px(78)])
-                opacity
-            }
-            val intermediate = reveal.filter { it > 0.05f && it < 0.95f }
-            assertTrue("Detail chrome must gradually reveal after the card lands: $reveal", intermediate.distinct().size >= 2)
-            compose.mainClock.advanceTimeBy(192)
-            val opened = frame()
-            assertEquals(Color.Red, opened[px(50), px(78)])
-            assertEquals(Color.DarkGray, opened[px(150), px(263)])
-            assertEquals(Color.Green, opened[px(18), px(18)])
-
-            fun seekBack(progress: Float) {
-                compose.runOnIdle {
-                    backInput.backStarted(NavigationEvent(swipeEdge = NavigationEvent.EDGE_LEFT))
-                    backInput.backProgressed(NavigationEvent(swipeEdge = NavigationEvent.EDGE_LEFT, progress = progress))
-                }
-                compose.mainClock.advanceTimeBy(80)
-            }
-
-            seekBack(0.5f)
+            seekBack()
             val preview = frame()
-            val canvas = preview[px(18), px(180)].red
-            val controls = preview[px(18), px(18)].green
-            val feed = preview[px(18), px(66)].blue
-            assertTrue("Detail canvas and controls must fade to the feed during the gesture: $canvas / $controls / $feed",
-                canvas in 0.03f..0.23f && controls in 0.08f..0.92f && feed in 0.15f..0.95f)
-            assertTrue("The shared card must move during the gesture", preview[px(50), px(78)].red < 0.9f)
-
+            val chrome = preview[px(16), px(16)].green
             compose.runOnIdle {
                 backInput.backProgressed(NavigationEvent(swipeEdge = NavigationEvent.EDGE_LEFT, progress = 0.75f))
             }
-            compose.mainClock.advanceTimeBy(64)
+            compose.mainClock.advanceTimeBy(96)
             val deeper = frame()
-            assertTrue(deeper[px(18), px(18)].green < controls && deeper[px(18), px(66)].blue > feed)
-
+            val oldCard = deeper[px(50), px(78)].red
+            val returningCard = deeper[px(150), px(263)].red
+            assertTrue("The card must return toward its source during Back: old=$oldCard, source=$returningCard",
+                oldCard < 0.9f && returningCard > 0.5f)
+            assertTrue("Detail controls must fade as Back progresses: $chrome", chrome in 0.01f..0.99f)
             compose.runOnIdle { backInput.backCancelled() }
-            compose.mainClock.advanceTimeBy(480)
-            val cancelled = frame()
-            assertEquals(Color.DarkGray, cancelled[px(18), px(180)])
-            assertEquals(Color.Green, cancelled[px(18), px(18)])
-            assertEquals(Color.Red, cancelled[px(50), px(78)])
+            compose.mainClock.advanceTimeBy(640)
+            assertEquals(Color.Red, frame()[px(50), px(78)])
+            assertEquals(Color.Green, frame()[px(16), px(16)])
 
-            seekBack(0.65f)
+            seekBack()
             compose.runOnIdle { backInput.backCompleted() }
-            compose.mainClock.advanceTimeBy(480)
-            val closed = frame()
-            assertEquals(Color.Red, closed[px(150), px(263)])
-            assertEquals(Color.Black, closed[px(50), px(78)])
-            assertEquals(Color.Black, closed[px(18), px(18)])
-
-            compose.runOnIdle { open() }
-            compose.mainClock.advanceTimeBy(304)
-            val opening = frame()
-            assertEquals(Color.Black, opening[px(18), px(18)])
-            assertTrue("Back must interrupt the shared card before it lands", opening[px(120), px(192)].red > 0.5f)
-            assertEquals(Color.Black, opening[px(50), px(78)])
-
-            seekBack(0.45f)
-            compose.mainClock.advanceTimeBy(384)
-            assertEquals(Color.Black, frame()[px(18), px(18)])
-            for (progress in listOf(0.30f, 0.18f, 0.06f)) {
-                compose.runOnIdle {
-                    backInput.backProgressed(NavigationEvent(swipeEdge = NavigationEvent.EDGE_LEFT, progress = progress))
-                }
-                compose.mainClock.advanceTimeBy(48)
-            }
-            compose.runOnIdle { backInput.backCancelled() }
-            val resumedReveal = (1..14).map {
-                compose.mainClock.advanceTimeBy(48)
-                frame()[px(18), px(18)].green
-            }
-            assertTrue("Detail controls must fade in after an interrupted opening resumes: $resumedReveal",
-                resumedReveal.any { it in 0.05f..0.95f })
-            val resumed = frame()
-            assertEquals(Color.Red, resumed[px(50), px(78)])
-            assertEquals(Color.DarkGray, resumed[px(18), px(180)])
-            assertEquals(Color.Green, resumed[px(18), px(18)])
-            compose.runOnIdle { nav.popBackStack() }
-            compose.mainClock.advanceTimeBy(144)
-            val ordinaryBack = frame()
-            assertTrue("Ordinary Back must also fade the detail controls",
-                ordinaryBack[px(18), px(18)].green in 0.05f..0.95f)
-            compose.mainClock.advanceTimeBy(384)
-            assertEquals(Color.Blue, frame()[px(18), px(66)])
-        } finally {
-            compose.mainClock.autoAdvance = true
-        }
-    }
-
-    @Test fun resizingToSplitPaneDuringDepartureRestoresFeedOpacity() {
-        var width by mutableStateOf(240.dp)
-        lateinit var open: () -> Unit
-        lateinit var nav: NavHostController
-        compose.setContent {
-            nav = rememberNavController()
-            ContainerTransformNavHost(nav, "feed", Modifier.fillMaxSize().background(Color.Black)) { shared ->
-                composable("feed") {
-                    ProvideContainerTransform(shared, this) {
-                        val scene = requireNotNull(LocalContainerTransformScene.current)
-                        BoxWithConstraints(
-                            Modifier.wrapContentWidth(Alignment.Start).width(width).fillMaxHeight().then(scene.departure()),
-                        ) {
-                            if (maxWidth < 300.dp) {
-                                val scope = rememberCoroutineScope()
-                                SideEffect {
-                                    open = {
-                                        scope.launch {
-                                            scene.openFrom("memo-42") {
-                                                nav.navigate("detail")
-                                                true
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            Box(Modifier.size(48.dp).background(if (maxWidth < 300.dp) Color.Blue else Color.Green))
-                        }
-                    }
-                }
-                composable("detail") { Box(Modifier.fillMaxSize().background(Color.Red)) }
-            }
-        }
-        val sample = with(compose.density) { 24.dp.roundToPx() }
-        fun color() = compose.onRoot().captureToImage().toPixelMap()[sample, sample]
-        assertEquals(Color.Blue, color())
-
-        compose.mainClock.autoAdvance = false
-        try {
-            compose.runOnIdle { open() }
-            compose.mainClock.advanceTimeBy(80)
-            assertTrue("The compact feed must be in mid-fade", color().blue in 0.05f..0.9f)
-
-            compose.runOnIdle { width = 360.dp }
-            compose.mainClock.advanceTimeBy(192)
-            assertEquals(Color.Green, color())
+            compose.mainClock.advanceTimeBy(640)
+            assertEquals(Color.Red, frame()[px(150), px(263)])
+            assertEquals(Color.Black, frame()[px(50), px(78)])
             compose.runOnIdle { assertEquals("feed", nav.currentDestination?.route) }
         } finally {
             compose.mainClock.autoAdvance = true
@@ -1157,6 +1006,51 @@ class UiComponentsTest {
         sync.performClick()
         sync.assertIsNotEnabled()
         assertEquals(restingBounds, search.fetchSemanticsNode().boundsInRoot)
+    }
+
+    @Test fun searchResultsFadeInBeforeTheSearchBarSettles() {
+        lateinit var nav: NavHostController
+        compose.setContent {
+            KubusTheme(dynamicColor = false) {
+                nav = rememberNavController()
+                ContainerTransformNavHost(nav, "home", Modifier.fillMaxSize().background(Color.Black),
+                    crossfadeBetween = { true }) { shared ->
+                    composable("home") {
+                        ProvideContainerTransform(shared, this) {
+                            KubusSearchButton("search", onClick = { nav.navigate("search") })
+                        }
+                    }
+                    composable("search") {
+                        ProvideContainerTransform(shared, this) {
+                            KubusSearchScaffold(rememberTextFieldState(), onBack = {}, backgroundKey = "search") {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.size(32.dp).background(Color.Red))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        fun resultColor(): Color {
+            val pixels = compose.onRoot().captureToImage().toPixelMap()
+            return pixels[pixels.width / 2, pixels.height / 2]
+        }
+        val duration = SharedBackgroundDefaults.TopBarSpec.openDurationMillis.toLong()
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.runOnIdle { nav.navigate("search") }
+            compose.mainClock.advanceTimeBy(duration / 2)
+            val early = resultColor()
+            assertTrue("Search results should still be hidden halfway through opening: $early", early.red - early.green < 0.1f)
+            compose.mainClock.advanceTimeBy(duration * 3 / 10)
+            val late = resultColor()
+            assertTrue("Search results should be partway through their fade before landing: $late", late.red - late.green in 0.15f..0.99f)
+            compose.mainClock.advanceTimeBy(duration / 2)
+            assertEquals(Color.Red, resultColor())
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
     }
 
     @Test fun searchRestoresItsQueryAndClearActionRemovesIt() {

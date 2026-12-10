@@ -97,8 +97,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.util.LocalContainerTransfor
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.NewMemoBackgroundKey
 import io.github.slopcommunistcooperative.meowmos.ui.util.SharedBackground
 import io.github.slopcommunistcooperative.meowmos.ui.util.SharedBackgroundDefaults
-import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerChromeReveal
-import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerEnterReveal
+import io.github.slopcommunistcooperative.meowmos.ui.util.rememberSharedBackgroundEnterReveal
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
@@ -406,11 +405,7 @@ fun MemoInputPage(
 
     val canSubmit = initialized && (title.isNotBlank() || text.text.isNotBlank() || uploadResources.isNotEmpty())
     val activeAccount = currentAccount ?: userStateViewModel.currentAccount.value
-    val chromeReveal = rememberContainerChromeReveal()
-    val editorBarsReveal = rememberContainerEnterReveal(
-        totalMillis = SharedBackgroundDefaults.NewMemoSpec.openDurationMillis,
-        startFraction = 0.6f,
-    )
+    val editorReveal = rememberSharedBackgroundEnterReveal(SharedBackgroundDefaults.NewMemoSpec)
     val metadata = remember(text.text) { editorMetadata(text.text) }
     val tags by memosViewModel.tags.collectAsStateWithLifecycle()
     val shared = currentSpace != null || currentVisibility != MemoVisibility.PRIVATE
@@ -438,7 +433,7 @@ fun MemoInputPage(
         modifier = Modifier.imePadding(),
         containerColor = scheme.surface,
         topBar = {
-            Box(editorBarsReveal) {
+            Box(editorReveal) {
                 MemoInputTopBar(
                     isEditMode = memoIdentifier != null,
                     initialized = initialized,
@@ -448,7 +443,7 @@ fun MemoInputPage(
             }
         },
         bottomBar = {
-            Column(Modifier.fillMaxWidth().then(editorBarsReveal).background(KubusTheme.colors.cardSurface).navigationBarsPadding()) {
+            Column(Modifier.fillMaxWidth().then(editorReveal).background(KubusTheme.colors.cardSurface).navigationBarsPadding()) {
                 MemoInputBottomBar(
                     currentAccount = activeAccount,
                     currentVisibility = currentVisibility,
@@ -532,7 +527,7 @@ fun MemoInputPage(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).height(editorHeight),
             ) {
                 if (stackHeader) {
-                    Row(Modifier.fillMaxWidth().then(chromeReveal.chrome(slot = 1)).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
+                    Row(Modifier.fillMaxWidth().then(editorReveal).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
                         modeSelector()
                     }
                 }
@@ -543,7 +538,7 @@ fun MemoInputPage(
                             currentVisibility = MemoVisibility.PRIVATE
                         }
                     }
-                    val track = Modifier.then(chromeReveal.chrome(slot = 1)).padding(horizontal = 16.dp, vertical = 4.dp)
+                    val track = editorReveal.padding(horizontal = 16.dp, vertical = 4.dp)
                     if (activeAccount is Account.MemosV1) {
                         KubusSegmentTrack(track) {
                             MemoSpacePicker(

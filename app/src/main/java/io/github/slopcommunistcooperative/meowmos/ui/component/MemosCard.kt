@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -63,7 +62,9 @@ import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusPillShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
-import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerTransform
+import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
+import io.github.slopcommunistcooperative.meowmos.ui.util.SharedBackground
+import io.github.slopcommunistcooperative.meowmos.ui.util.SharedBackgroundDefaults
 import io.github.slopcommunistcooperative.meowmos.ui.theme.rememberPressedShape
 import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
 import java.net.URLEncoder
@@ -83,6 +84,7 @@ fun MemosCard(
     previewMode: Boolean = false,
     showSyncStatus: Boolean = false,
     onTagClick: ((String) -> Unit)? = null,
+    mosaic: Boolean = false,
     footer: (@Composable () -> Unit)? = null,
 ) {
     val memosViewModel = LocalMemos.current
@@ -114,13 +116,10 @@ fun MemosCard(
         }
     } else null
 
-    val container = localMemo?.let { rememberContainerTransform(MemoCardTransformKey(it.accountKey, it.identifier)) }
+    val transformKey = localMemo?.let { MemoCardTransformKey(it.accountKey, it.identifier) }
     val interactionSource = remember { MutableInteractionSource() }
     val cardShape = rememberPressedShape(interactionSource, KubusCardShape)
-    val cardModifier = modifier
-        .padding(horizontal = KubusSpacing.PageInset, vertical = KubusSpacing.Sm)
-        .fillMaxWidth()
-        .then(container?.bounds(KubusCardShape) ?: Modifier)
+    val cardModifier = Modifier
         .clip(cardShape)
         .combinedClickable(
             interactionSource = interactionSource,
@@ -158,12 +157,14 @@ fun MemosCard(
         listOfNotNull(author, timestamp).joinToString(" · ")
     }
 
-    Card(
-        modifier = cardModifier,
+    SharedBackground(
+        key = transformKey,
         shape = cardShape,
-        colors = kubusCardColors(),
+        color = KubusTheme.colors.cardSurface,
+        spec = if (mosaic) SharedBackgroundDefaults.MosaicMemoDetailSpec else SharedBackgroundDefaults.MemoDetailSpec,
+        modifier = modifier.padding(horizontal = KubusSpacing.PageInset, vertical = KubusSpacing.Sm).fillMaxWidth(),
     ) {
-        Column(Modifier.padding(top = KubusSpacing.Lg)) {
+        Column(cardModifier.padding(top = KubusSpacing.Lg)) {
             if (memo.pinned || hasConflict || showPendingSync || spaceLabel != null) {
                 FlowRow(
                     modifier = Modifier.fillMaxWidth().padding(
