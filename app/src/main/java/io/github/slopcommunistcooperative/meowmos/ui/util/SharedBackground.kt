@@ -41,14 +41,19 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.roundToInt
@@ -63,28 +68,36 @@ private const val CurveSamples = 28
  * Timing and physics configuration for [SharedBackground] container transitions.
  *
  * Defaults follow Material 3 Expressive fast-spatial motion with asymmetric arc paths:
- * - **Open**: 350 ms curved arc (bows clockwise in screen space — e.g. left-then-up from a bottom-right FAB);
+ * - **Open**: 440 ms curved arc (bows clockwise in screen space — e.g. left-then-up from a bottom-right FAB);
  *   color transitions in the first 40%, foreground crossfades in the first 30%.
- * - **Return**: 340 ms continuous additive superposition of a damped spring (quick expressive bounce)
- *   and the opposite-side curved arc (e.g. right-then-down back into the FAB); color transitions in the
- *   last 40% (mirroring Open), outgoing foreground fades out in the first 30%, and returning destination
+ * - **Return**: 400 ms continuous additive superposition of a damped spring (quick expressive bounce)
+ *   and the opposite-side curved arc (e.g. right-then-down back into the FAB); color transitions
+ *   throughout the return, outgoing foreground fades out in the first 30%, and returning destination
  *   foreground fades in during the last 30%.
  */
 @Immutable
 internal data class SharedBackgroundSpec(
-    val openDurationMillis: Int = 350,
-    val returnDurationMillis: Int = 340,
-    val colorFraction: Float = 0.4f,
+    val openDurationMillis: Int = 440,
+    val returnDurationMillis: Int = 400,
+    val openColorFraction: Float = 0.4f,
+    val returnColorEasing: Easing = StandardExpressiveEasing,
     val contentFadeFraction: Float = 0.3f,
     val arcBendFactor: Float = 0.14f,
     val returnDampingRatio: Float = 0.80f,
     val contentScale: ContentScale = ContentScale.Fit,
+    val jellyStretch: Float = 0f,
 )
 
 internal object SharedBackgroundDefaults {
     val Spec = SharedBackgroundSpec()
+    val NewMemoSpec = Spec.copy(
+        returnColorEasing = CubicBezierEasing(0.4f, 0f, 0.6f, 1f),
+        jellyStretch = 0.14f,
+    )
     val TopBarSpec = SharedBackgroundSpec(
-        arcBendFactor = 0.05f,
+        returnColorEasing = CubicBezierEasing(0.1f, 0.42f, 0.35f, 1f),
+        arcBendFactor = 0f,
+        jellyStretch = 0.07f,
     )
 }
 
@@ -150,16 +163,14 @@ internal enum class BackgroundMotion {
     fun <T> tweenSpec(spec: SharedBackgroundSpec = SharedBackgroundDefaults.Spec): TweenSpec<T> =
         tween(durationMillis = durationMillis(spec), easing = StandardExpressiveEasing)
 
-    fun <T> colorTweenSpec(spec: SharedBackgroundSpec = SharedBackgroundDefaults.Spec): TweenSpec<T> {
-        val total = durationMillis(spec)
-        val colorDuration = (total * spec.colorFraction).roundToInt()
-        val delay = if (this == Return) total - colorDuration else 0
-        return tween(
-            durationMillis = colorDuration,
-            delayMillis = delay,
-            easing = StandardExpressiveEasing,
-        )
-    }
+    fun <T> colorTweenSpec(spec: SharedBackgroundSpec = SharedBackgroundDefaults.Spec): TweenSpec<T> =
+        when (this) {
+            Open -> tween(
+                durationMillis = (spec.openDurationMillis * spec.openColorFraction).roundToInt(),
+                easing = StandardExpressiveEasing,
+            )
+            Return -> tween(durationMillis = spec.returnDurationMillis, easing = spec.returnColorEasing)
+        }
 
     fun <T> contentFadeSpec(
         entering: Boolean,
@@ -169,6 +180,11 @@ internal enum class BackgroundMotion {
         val fadeDuration = (total * spec.contentFadeFraction).roundToInt()
         val delay = if (this == Return && entering) total - fadeDuration else 0
         return tween(durationMillis = fadeDuration, delayMillis = delay, easing = StandardExpressiveEasing)
+    }
+
+    fun pathProgress(u: Float, spec: SharedBackgroundSpec): Float = when (this) {
+        Open -> StandardExpressiveEasing.transform(u)
+        Return -> underdampedSpringProgress(u, spec.returnDampingRatio)
     }
 
     fun boundsTransform(spec: SharedBackgroundSpec = SharedBackgroundDefaults.Spec): BoundsTransform =
@@ -184,10 +200,7 @@ internal enum class BackgroundMotion {
                 for (step in 1 until CurveSamples) {
                     val u = step.toFloat() / CurveSamples
                     val time = (total * u).roundToInt()
-                    val progress = when (this@BackgroundMotion) {
-                        Open -> StandardExpressiveEasing.transform(u)
-                        Return -> underdampedSpringProgress(u, spec.returnDampingRatio)
-                    }
+                    val progress = pathProgress(u, spec)
                     sampleAdditiveRect(start, end, progress, normal) at time using LinearEasing
                 }
                 end at total
@@ -204,6 +217,7 @@ private data class SharedBackgroundContentKey(val key: Any)
 
 internal class BackgroundStyle(val shape: () -> CornerBasedShape, val color: () -> Color) {
     var size by mutableStateOf(IntSize.Zero)
+    var centerInRoot by mutableStateOf(Offset.Unspecified)
 }
 
 internal val LocalBackgroundStyles = compositionLocalOf { mutableStateMapOf<BackgroundEndpoint, BackgroundStyle>() }
@@ -292,7 +306,22 @@ internal fun SharedBackground(
             label = "SharedBackgroundContent",
         ) { if (it == EnterExitState.Visible) 1f else 0f } else null
 
-        Box(modifier.onSizeChanged { style.size = it }, propagateMinConstraints = true) {
+        val jellyProgress = if (spec.jellyStretch > 0f && sharedState.isMatchFound) {
+            transition.animateFloat(
+                transitionSpec = {
+                    tween(targetState.backgroundMotion(isDestination).durationMillis(spec), easing = LinearEasing)
+                },
+                label = "SharedBackgroundJelly",
+            ) { if (it == EnterExitState.Visible) 1f else 0f }
+        } else null
+        val trackCenter = if (spec.jellyStretch > 0f) {
+            Modifier.onGloballyPositioned { coordinates ->
+                style.centerInRoot = coordinates.positionInRoot() +
+                    Offset(coordinates.size.width / 2f, coordinates.size.height / 2f)
+            }
+        } else Modifier
+
+        Box(modifier.onSizeChanged { style.size = it }.then(trackCenter), propagateMinConstraints = true) {
             Spacer(
                 Modifier
                     .matchParentSize()
@@ -304,7 +333,35 @@ internal fun SharedBackground(
                         val paintShape = if (other == null || shapeT >= 1f) shape else interpolateCorners(other, style, shapeT)
                         val outline = paintShape.createOutline(size, layoutDirection, this)
                         val fill = if (other == null) color else lerp(other.color(), color, colorT)
-                        onDrawBehind { drawOutline(outline, fill) }
+                        onDrawBehind {
+                            val visibility = jellyProgress?.value
+                            val peerCenter = other?.centerInRoot ?: Offset.Unspecified
+                            val ownCenter = style.centerInRoot
+                            if (visibility == null || visibility <= 0f || visibility >= 1f ||
+                                ownCenter == Offset.Unspecified || peerCenter == Offset.Unspecified || ownCenter == peerCenter
+                            ) {
+                                drawOutline(outline, fill)
+                            } else {
+                                val entering = transition.targetState == EnterExitState.Visible
+                                val u = if (entering) visibility else 1f - visibility
+                                val travel = if (entering) ownCenter - peerCenter else peerCenter - ownCenter
+                                val step = 0.5f / CurveSamples
+                                val before = (u - step).coerceAtLeast(0f)
+                                val after = (u + step).coerceAtMost(1f)
+                                val speed = abs(motion.pathProgress(after, spec) - motion.pathProgress(before, spec)) /
+                                    (after - before)
+                                val path = motion.pathProgress(u, spec)
+                                val bend = if (path < 1f) 4f * spec.arcBendFactor * (1f - 2f * path) else 0f
+                                val tangent = travel + Offset(travel.y, -travel.x) * bend
+                                val stretch = spec.jellyStretch * (speed / 2f).coerceAtMost(1f) * (4f * u * (1f - u))
+                                val angle = atan2(tangent.y, tangent.x) * (180f / PI.toFloat())
+                                withTransform({
+                                    rotate(angle)
+                                    scale(1f + stretch, 1f - stretch * 0.6f)
+                                    rotate(-angle)
+                                }) { drawOutline(outline, fill) }
+                            }
+                        }
                     },
             )
             Box(

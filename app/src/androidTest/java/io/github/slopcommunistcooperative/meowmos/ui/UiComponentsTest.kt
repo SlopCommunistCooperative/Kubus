@@ -130,11 +130,13 @@ import io.github.slopcommunistcooperative.meowmos.ui.page.settings.SettingSwitch
 import io.github.slopcommunistcooperative.meowmos.ui.util.edgeToEdgeContentPadding
 import io.github.slopcommunistcooperative.meowmos.ui.util.ContainerSceneExit
 import io.github.slopcommunistcooperative.meowmos.ui.util.ContainerTransformNavHost
+import io.github.slopcommunistcooperative.meowmos.ui.util.SharedBackgroundDefaults
 import io.github.slopcommunistcooperative.meowmos.ui.util.LocalContainerTransformScene
 import io.github.slopcommunistcooperative.meowmos.ui.util.ProvideContainerTransform
 import io.github.slopcommunistcooperative.meowmos.ui.util.SharedBackground
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSquircle
 import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerChromeOpacity
+import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerEnterReveal
 import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerTransform
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -312,6 +314,7 @@ class UiComponentsTest {
                                     isDestination = editor,
                                     color = if (editor) Color.Blue else Color.Red,
                                     shape = KubusSquircle(if (editor) 12.dp else 24.dp),
+                                    spec = SharedBackgroundDefaults.NewMemoSpec,
                                     modifier = Modifier
                                         .offset(if (editor) 16.dp else 208.dp, if (editor) 24.dp else 244.dp)
                                         .size(if (editor) 240.dp else 48.dp, if (editor) 112.dp else 48.dp),
@@ -320,7 +323,19 @@ class UiComponentsTest {
                                         Box(Modifier.size(12.dp).background(Color.Green))
                                     }
                                 }
-                                if (editor) Box(Modifier.size(8.dp).background(Color.White))
+                                if (editor) {
+                                    Box(Modifier.size(8.dp).background(Color.White))
+                                    val barsReveal = rememberContainerEnterReveal(
+                                        SharedBackgroundDefaults.NewMemoSpec.openDurationMillis,
+                                        0.6f,
+                                    )
+                                    Box(Modifier.offset(x = 8.dp).size(8.dp).then(barsReveal).background(Color.White))
+                                    Box(
+                                        Modifier.align(Alignment.BottomStart).size(8.dp)
+                                            .then(barsReveal)
+                                            .background(Color.White),
+                                    )
+                                }
                             }
                         }
                     }
@@ -354,34 +369,44 @@ class UiComponentsTest {
         compose.mainClock.autoAdvance = false
         try {
             compose.runOnIdle { nav.navigate("editor") }
-            // Early open: color is blending (40% = 140 ms) and curved path bows left-then-up.
+            // Early open: color is blending and the path bows left-then-up.
             compose.mainClock.advanceTimeBy(80)
             val earlyOpen = frame()
             assertCurvedPath(earlyOpen, expectRightBow = false)
             val chrome = earlyOpen[px(4), px(4)].red
             assertTrue("The editor chrome should be partway through its fade: $chrome", chrome in 0.01f..0.99f)
 
-            // Past 40% (140 ms): color has completed transitioning to destination Blue while shape settles.
+            // Past the first 40%: color has reached destination Blue while the shape settles.
             compose.mainClock.advanceTimeBy(120)
             val midOpen = frame()
             val laterOpacity = midOpen[px(4), px(4)].red
             assertTrue("Crossfade should progress: $laterOpacity vs $chrome", laterOpacity > chrome)
+            assertEquals(Color.Black, midOpen[px(4), midOpen.height - px(4)])
+            assertEquals(Color.Black, midOpen[px(12), px(4)])
 
-            // Settle open (total >= 350 ms).
-            compose.mainClock.advanceTimeBy(250)
-            assertEquals(Color.Green, frame()[px(136), px(80)])
+            compose.mainClock.advanceTimeBy(144)
+            val lateOpen = frame()
+            val footerAlpha = lateOpen[px(4), lateOpen.height - px(4)].red
+            assertTrue("The editor footer should fade in before the shared background settles: $footerAlpha",
+                footerAlpha in 0.01f..0.99f)
+            assertEquals(footerAlpha, lateOpen[px(12), px(4)].red, 0.01f)
 
-            // Return (300 ms asymmetric arc + quick bounce): bows right-then-down, and destination
-            // content stays hidden until the last 30% (210..300 ms).
+            // Let the open animation settle.
+            compose.mainClock.advanceTimeBy(SharedBackgroundDefaults.NewMemoSpec.openDurationMillis.toLong())
+            val settledOpen = frame()
+            assertEquals(Color.Green, settledOpen[px(136), px(80)])
+            assertEquals(Color.White, settledOpen[px(4), settledOpen.height - px(4)])
+            assertEquals(Color.White, settledOpen[px(12), px(4)])
+
+            // Return bows right-then-down and the returning FAB content stays hidden until the last 30%.
             compose.runOnIdle { nav.popBackStack() }
-            compose.mainClock.advanceTimeBy(80)
+            compose.mainClock.advanceTimeBy(SharedBackgroundDefaults.NewMemoSpec.returnDurationMillis * 3L / 10)
             val earlyReturn = frame()
             assertCurvedPath(earlyReturn, expectRightBow = true)
             val earlyReturnDestGreen = earlyReturn[px(232), px(268)].green
             assertTrue("Returning destination content should not appear before the last 30%: $earlyReturnDestGreen",
                 earlyReturnDestGreen < 0.1f)
 
-            // Settle return arc (300 ms) and additive landing bounce spring.
             compose.mainClock.advanceTimeBy(650)
             assertEquals(Color.Green, frame()[px(232), px(268)])
         } finally {

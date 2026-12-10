@@ -54,6 +54,7 @@ import androidx.navigation.compose.DefaultNavTransitions
 import androidx.navigation.compose.NavHost
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlin.math.roundToInt
 
 private const val TransformDuration = 320
 private val TransformEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
@@ -286,6 +287,23 @@ internal fun rememberContainerChromeReveal(): ContainerChromeReveal {
     }
     val state = progress.asState()
     return remember(state) { ContainerChromeReveal(state) }
+}
+
+@Composable
+internal fun rememberContainerEnterReveal(totalMillis: Int, startFraction: Float): Modifier {
+    val scene = LocalContainerTransformScene.current ?: return Modifier
+    val delayMillis = (totalMillis * startFraction).roundToInt()
+    val alpha = scene.visibility.transition.animateFloat(
+        transitionSpec = {
+            if (initialState == EnterExitState.PreEnter && targetState == EnterExitState.Visible) {
+                tween(totalMillis - delayMillis, delayMillis, easing = FastOutSlowInEasing)
+            } else {
+                snap()
+            }
+        },
+        label = "ContainerEnterReveal",
+    ) { if (it == EnterExitState.PreEnter) 0f else 1f }
+    return Modifier.graphicsLayer { this.alpha = alpha.value }
 }
 
 @Composable

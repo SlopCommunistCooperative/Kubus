@@ -84,6 +84,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.page.common.LocalRootNavCon
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.RouteName
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.NewMemoBackgroundKey
 import io.github.slopcommunistcooperative.meowmos.ui.util.SharedBackground
+import io.github.slopcommunistcooperative.meowmos.ui.util.SharedBackgroundDefaults
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusPillShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
@@ -192,7 +193,7 @@ internal fun MemosNavigationScaffold(
                     Spacer(Modifier.height(8.dp))
                     val interactionSource = remember { MutableInteractionSource() }
                     val fabShape = rememberPressedShape(interactionSource, KubusPillShape)
-                    SharedBackground(NewMemoBackgroundKey, fabShape, scheme.tertiaryContainer) {
+                    SharedBackground(NewMemoBackgroundKey, fabShape, scheme.tertiaryContainer, spec = SharedBackgroundDefaults.NewMemoSpec) {
                         FloatingActionButton(
                             onClick = onCompose,
                             shape = fabShape,
@@ -471,7 +472,7 @@ private fun ExpressiveFloatingNavigationBar(
                     shape = CircleShape,
                     pressedCorner = CornerSize(18.dp),
                 )
-                SharedBackground(NewMemoBackgroundKey, fabShape, KubusTheme.colors.wayfindingContainer) {
+                SharedBackground(NewMemoBackgroundKey, fabShape, KubusTheme.colors.wayfindingContainer, spec = SharedBackgroundDefaults.NewMemoSpec) {
                     FloatingActionButton(
                         onClick = onCompose,
                         modifier = Modifier.size(64.dp),

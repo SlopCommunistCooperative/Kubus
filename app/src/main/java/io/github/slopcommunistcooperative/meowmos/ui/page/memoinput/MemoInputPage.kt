@@ -96,7 +96,9 @@ import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
 import io.github.slopcommunistcooperative.meowmos.ui.util.LocalContainerTransformScene
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.NewMemoBackgroundKey
 import io.github.slopcommunistcooperative.meowmos.ui.util.SharedBackground
+import io.github.slopcommunistcooperative.meowmos.ui.util.SharedBackgroundDefaults
 import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerChromeReveal
+import io.github.slopcommunistcooperative.meowmos.ui.util.rememberContainerEnterReveal
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
@@ -405,6 +407,10 @@ fun MemoInputPage(
     val canSubmit = initialized && (title.isNotBlank() || text.text.isNotBlank() || uploadResources.isNotEmpty())
     val activeAccount = currentAccount ?: userStateViewModel.currentAccount.value
     val chromeReveal = rememberContainerChromeReveal()
+    val editorBarsReveal = rememberContainerEnterReveal(
+        totalMillis = SharedBackgroundDefaults.NewMemoSpec.openDurationMillis,
+        startFraction = 0.6f,
+    )
     val metadata = remember(text.text) { editorMetadata(text.text) }
     val tags by memosViewModel.tags.collectAsStateWithLifecycle()
     val shared = currentSpace != null || currentVisibility != MemoVisibility.PRIVATE
@@ -432,7 +438,7 @@ fun MemoInputPage(
         modifier = Modifier.imePadding(),
         containerColor = scheme.surface,
         topBar = {
-            Box(chromeReveal.chrome(slot = 0)) {
+            Box(editorBarsReveal) {
                 MemoInputTopBar(
                     isEditMode = memoIdentifier != null,
                     initialized = initialized,
@@ -442,7 +448,7 @@ fun MemoInputPage(
             }
         },
         bottomBar = {
-            Column(Modifier.fillMaxWidth().then(chromeReveal.chrome(slot = 2)).background(KubusTheme.colors.cardSurface).navigationBarsPadding()) {
+            Column(Modifier.fillMaxWidth().then(editorBarsReveal).background(KubusTheme.colors.cardSurface).navigationBarsPadding()) {
                 MemoInputBottomBar(
                     currentAccount = activeAccount,
                     currentVisibility = currentVisibility,
@@ -567,6 +573,7 @@ fun MemoInputPage(
                     isDestination = true,
                     shape = KubusCardShape,
                     color = KubusTheme.colors.cardSurface,
+                    spec = SharedBackgroundDefaults.NewMemoSpec,
                     modifier = Modifier.weight(1f).fillMaxWidth()
                         .padding(horizontal = KubusSpacing.PageInset)
                         .padding(top = KubusSpacing.Sm, bottom = KubusSpacing.PageInset),

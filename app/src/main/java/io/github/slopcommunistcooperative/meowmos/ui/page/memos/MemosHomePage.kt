@@ -70,6 +70,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.page.memoinput.MemoSpacePic
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.NewMemoBackgroundKey
 import io.github.slopcommunistcooperative.meowmos.ui.page.common.SearchBarBackgroundKey
 import io.github.slopcommunistcooperative.meowmos.ui.util.SharedBackground
+import io.github.slopcommunistcooperative.meowmos.ui.util.SharedBackgroundDefaults
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusPillShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.rememberPressedShape
@@ -237,7 +238,7 @@ private fun MemosHomePageContent(
             if (showComposeFab) {
                 val interactionSource = remember { MutableInteractionSource() }
                 val fabShape = rememberPressedShape(interactionSource, KubusPillShape)
-                SharedBackground(NewMemoBackgroundKey, fabShape, KubusTheme.colors.wayfindingContainer) {
+                SharedBackground(NewMemoBackgroundKey, fabShape, KubusTheme.colors.wayfindingContainer, spec = SharedBackgroundDefaults.NewMemoSpec) {
                     ExtendedFloatingActionButton(
                         onClick = { rootNavController.navigate(RouteName.INPUT_FROM_FAB) },
                         expanded = expandedFab,
