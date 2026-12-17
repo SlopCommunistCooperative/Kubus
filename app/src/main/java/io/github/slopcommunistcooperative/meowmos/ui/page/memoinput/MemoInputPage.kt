@@ -15,7 +15,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -60,6 +64,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.TextRange
@@ -412,39 +417,202 @@ fun MemoInputPage(
     val noFamilySpace = stringResource(R.string.kubus_no_family_space)
     val scheme = MaterialTheme.colorScheme
     val config = LocalConfiguration.current
+    val compactLandscape = isCompactLandscapeEditor()
+    val portraitTopOnStart = rememberPortraitTopOnStart()
     val stackHeader = config.screenWidthDp < 354 || config.fontScale > 1.3f
     val taskCount = if (metadata.tasks > 0) {
         pluralStringResource(R.plurals.kubus_task_count, metadata.tasks, metadata.tasks)
     } else null
+    val submitLabelRes = when {
+        memoIdentifier != null -> R.string.save
+        currentVisibility == MemoVisibility.SPACE || currentVisibility == MemoVisibility.PROTECTED -> R.string.kubus_post_to_family
+        else -> R.string.post
+    }
+    val selectPreview: (Boolean) -> Unit = { target ->
+        if (initialized) {
+            preview = target
+            if (preview) focusManager.clearFocus()
+        }
+    }
     val modeSelector: @Composable () -> Unit = {
         KubusSegments(
             labels = listOf(stringResource(R.string.kubus_write), stringResource(R.string.kubus_preview)),
             selectedIndex = if (preview) 1 else 0,
-            onSelect = {
-                if (!initialized) return@KubusSegments
-                preview = it == 1
-                if (preview) focusManager.clearFocus()
-            },
+            onSelect = { selectPreview(it == 1) },
             compact = true,
         )
     }
-
-    Scaffold(
-        modifier = Modifier.imePadding(),
-        containerColor = scheme.surface,
-        topBar = {
-            Box(editorReveal) {
-                MemoInputTopBar(
-                    isEditMode = memoIdentifier != null,
-                    initialized = initialized,
-                    onClose = { handleExit() },
-                    mode = { if (!stackHeader) modeSelector() },
+    val formattingBar: @Composable () -> Unit = {
+        MemoInputBottomBar(
+            currentAccount = activeAccount,
+            currentVisibility = currentVisibility,
+            showSpaceVisibility = currentSpace != null,
+            visibilityMenuExpanded = visibilityMenuExpanded,
+            onVisibilityExpandedChange = { if (initialized) visibilityMenuExpanded = it },
+            onVisibilitySelected = { if (initialized) currentVisibility = it },
+            preview = preview,
+            onHashTagClick = { if (initialized) text = replaceSelection(text, "#") },
+            onPickImage = { if (initialized) pickImages.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+            onPickAttachment = { if (initialized) pickAttachment.launch(arrayOf("*/*")) },
+            onTakePhoto = {
+                if (!initialized) return@MemoInputBottomBar
+                try {
+                    val uri = KubusFileProvider.getImageUri(navController.context)
+                    photoImageUri = uri
+                    takePhoto.launch(uri)
+                } catch (e: ActivityNotFoundException) {
+                    coroutineScope.launch {
+                        snackbarState.showSnackbar(e.localizedMessage ?: navController.context.getString(R.string.unable_to_take_picture))
+                    }
+                }
+            },
+            showLocation = activeAccount is Account.Local || activeAccount is Account.MemosV1,
+            onLocationClick = { if (initialized) showLocationDialog = true },
+            onFormat = { if (initialized) text = applyMarkdownFormatToText(text, it) },
+        )
+    }
+    val spacePickerSection: @Composable (Modifier) -> Unit = { trackModifier ->
+        if (activeAccount != null && activeAccount !is Account.Local) {
+            val personal = {
+                if (initialized) {
+                    selectSpace(null)
+                    currentVisibility = MemoVisibility.PRIVATE
+                }
+            }
+            if (activeAccount is Account.MemosV1) {
+                KubusSegmentTrack(trackModifier) {
+                    MemoSpacePicker(
+                        spaces, currentSpace, rememberedSpace, active = shared,
+                        modifier = Modifier.weight(1f),
+                        onSelect = { if (initialized) selectSpace(it) },
+                    )
+                    KubusSegment(!shared, personal, Modifier.weight(1f)) {
+                        Text(stringResource(R.string.kubus_personal), style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            } else {
+                KubusSegments(
+                    labels = listOf(stringResource(R.string.kubus_family_space), stringResource(R.string.kubus_personal)),
+                    selectedIndex = if (shared) 0 else 1,
+                    onSelect = { index ->
+                        if (!initialized) return@KubusSegments
+                        if (index == 1) personal()
+                        else if (!shared) coroutineScope.launch { snackbarState.showSnackbar(noFamilySpace) }
+                    },
+                    modifier = trackModifier,
                 )
             }
-        },
-        bottomBar = {
-            Column(Modifier.fillMaxWidth().then(editorReveal).background(KubusTheme.colors.cardSurface).navigationBarsPadding()) {
-                MemoInputBottomBar(
+        }
+    }
+    val transformKey = NewMemoBackgroundKey.takeIf { LocalContainerTransformScene.current != null }
+    val editorCard: @Composable (Modifier, Dp) -> Unit = { cardModifier, availableHeight ->
+        SharedBackground(
+            key = transformKey,
+            isDestination = true,
+            shape = KubusCardShape,
+            color = KubusTheme.colors.cardSurface,
+            spec = SharedBackgroundDefaults.NewMemoSpec,
+            modifier = cardModifier,
+        ) {
+            if (!initialized) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    if (transformKey == null) CircularProgressIndicator()
+                }
+                return@SharedBackground
+            }
+            MemoInputEditor(
+                modifier = Modifier.fillMaxSize().clip(KubusCardShape),
+                text = text,
+                onTextChange = { updated ->
+                    if (
+                        text.text != updated.text &&
+                        updated.selection.start == updated.selection.end &&
+                        updated.text.length == text.text.length + 1 &&
+                        updated.selection.start > 0 &&
+                        updated.text[updated.selection.start - 1] == '\n'
+                    ) {
+                        val handled = handleEnterInText(text)
+                        if (handled != null) {
+                            text = handled
+                            return@MemoInputEditor
+                        }
+                    }
+                    text = updated
+                },
+                focusRequester = focusRequester,
+                validMimeTypePrefixes = validMimeTypePrefixes,
+                onDroppedText = { text = text.copy(text = text.text + it) },
+                uploadResources = uploadResources,
+                inputViewModel = viewModel,
+                location = locationState.value,
+                onLocationClick = { showLocationDialog = true },
+                title = title,
+                onTitleChange = { title = it.replace('\n', ' ').replace('\r', ' ') },
+                previewContent = text.text.takeIf { preview },
+                host = currentHost,
+                taskCount = taskCount,
+                accessoryMaxHeight = maxOf(88.dp, availableHeight / 4),
+                autoFocusEnabled = initialized && !preview,
+                tags = {
+                    if (tags.isNotEmpty() && !preview) LazyRow(
+                        contentPadding = PaddingValues(
+                            start = KubusSpacing.Lg,
+                            top = KubusSpacing.Sm,
+                            end = KubusSpacing.Lg,
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(KubusSpacing.Sm),
+                    ) {
+                        items(tags, key = { it }) { tag ->
+                            val selected = tag in metadata.tags
+                            KubusFilterChip(
+                                "#$tag", selected, { text = toggleEditorTag(text, tag, selected) },
+                                unselectedColor = scheme.surfaceContainerLow,
+                            )
+                        }
+                    }
+                },
+            )
+        }
+    }
+
+    if (compactLandscape) {
+        Scaffold(
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            containerColor = scheme.surface,
+            snackbarHost = { SnackbarHost(hostState = snackbarState) },
+        ) { innerPadding ->
+            if (!initialized && transformKey == null) {
+                Box(Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+                return@Scaffold
+            }
+            val submitLabel = stringResource(submitLabelRes)
+            val sideAppBar: @Composable () -> Unit = {
+                MemoInputSideAppBar(
+                    isEditMode = memoIdentifier != null,
+                    initialized = initialized,
+                    preview = preview,
+                    portraitTopOnStart = portraitTopOnStart,
+                    onClose = { handleExit() },
+                    onSelectPreview = selectPreview,
+                    modifier = editorReveal,
+                )
+            }
+            val sideActionRail: @Composable () -> Unit = {
+                MemoInputSideActionRail(
+                    pinned = pinned,
+                    initialized = initialized,
+                    canSubmit = canSubmit,
+                    isEditMode = memoIdentifier != null,
+                    submitLabel = submitLabel,
+                    onTogglePin = { if (initialized) pinOverride = !pinned },
+                    onSubmit = { submit() },
+                    modifier = editorReveal,
+                )
+            }
+            val verticalToolbar: @Composable () -> Unit = {
+                MemoInputVerticalToolbar(
                     currentAccount = activeAccount,
                     currentVisibility = currentVisibility,
                     showSpaceVisibility = currentSpace != null,
@@ -456,7 +624,7 @@ fun MemoInputPage(
                     onPickImage = { if (initialized) pickImages.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
                     onPickAttachment = { if (initialized) pickAttachment.launch(arrayOf("*/*")) },
                     onTakePhoto = {
-                        if (!initialized) return@MemoInputBottomBar
+                        if (!initialized) return@MemoInputVerticalToolbar
                         try {
                             val uri = KubusFileProvider.getImageUri(navController.context)
                             photoImageUri = uri
@@ -470,166 +638,125 @@ fun MemoInputPage(
                     showLocation = activeAccount is Account.Local || activeAccount is Account.MemosV1,
                     onLocationClick = { if (initialized) showLocationDialog = true },
                     onFormat = { if (initialized) text = applyMarkdownFormatToText(text, it) },
+                    modifier = editorReveal.navigationBarsPadding().imePadding(),
                 )
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    FilledTonalButton(
-                        onClick = { if (initialized) pinOverride = !pinned },
-                        enabled = initialized,
-                        shapes = kubusButtonShapes(),
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = if (pinned) KubusCobalt else scheme.surfaceContainerLow,
-                            contentColor = if (pinned) Color.White else scheme.onSurface,
-                        ),
-                    ) {
-                        Icon(ImageVector.vectorResource(memoPinIcon(pinned)), null, Modifier.size(16.dp))
-                        Text(stringResource(if (pinned) R.string.unpin else R.string.pin), Modifier.padding(start = 4.dp))
-                    }
-                    Button(
-                        onClick = { submit() },
-                        enabled = canSubmit,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        shapes = kubusButtonShapes(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.tertiary,
-                            contentColor = MaterialTheme.colorScheme.onTertiary,
-                        ),
-                    ) {
-                        Icon(ImageVector.vectorResource(if (memoIdentifier == null) R.drawable.symbol_send else R.drawable.symbol_check), null, Modifier.size(18.dp))
-                        val label = when {
-                            memoIdentifier != null -> R.string.save
-                            currentVisibility == MemoVisibility.SPACE || currentVisibility == MemoVisibility.PROTECTED -> R.string.kubus_post_to_family
-                            else -> R.string.post
-                        }
-                        Text(stringResource(label), Modifier.padding(start = 8.dp))
-                    }
-                }
             }
-        },
-        snackbarHost = {
-            SnackbarHost(hostState = snackbarState)
-        }
-    ) { innerPadding ->
-        val transformKey = NewMemoBackgroundKey.takeIf { LocalContainerTransformScene.current != null }
-        if (!initialized && transformKey == null) {
-            Box(Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-            return@Scaffold
-        }
-        BoxWithConstraints(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
-            val editorHeight = maxOf(maxHeight, 256.dp)
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).height(editorHeight),
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding)
+                    .displayCutoutPadding()
+                    .padding(horizontal = KubusSpacing.Xs),
+                verticalAlignment = Alignment.Top,
             ) {
-                if (stackHeader) {
-                    Row(Modifier.fillMaxWidth().then(editorReveal).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
-                        modeSelector()
-                    }
+                if (portraitTopOnStart) {
+                    sideAppBar()
+                } else {
+                    sideActionRail()
+                    verticalToolbar()
                 }
-                if (activeAccount != null && activeAccount !is Account.Local) {
-                    val personal = {
-                        if (initialized) {
-                            selectSpace(null)
-                            currentVisibility = MemoVisibility.PRIVATE
-                        }
-                    }
-                    val track = editorReveal.padding(horizontal = 16.dp, vertical = 4.dp)
-                    if (activeAccount is Account.MemosV1) {
-                        KubusSegmentTrack(track) {
-                            MemoSpacePicker(
-                                spaces, currentSpace, rememberedSpace, active = shared,
-                                modifier = Modifier.weight(1f),
-                                onSelect = { if (initialized) selectSpace(it) },
-                            )
-                            KubusSegment(!shared, personal, Modifier.weight(1f)) {
-                                Text(stringResource(R.string.kubus_personal), style = MaterialTheme.typography.labelLarge)
-                            }
-                        }
-                    } else {
-                        KubusSegments(
-                            labels = listOf(stringResource(R.string.kubus_family_space), stringResource(R.string.kubus_personal)),
-                            selectedIndex = if (shared) 0 else 1,
-                            onSelect = { index ->
-                                if (!initialized) return@KubusSegments
-                                if (index == 1) personal()
-                                else if (!shared) coroutineScope.launch { snackbarState.showSnackbar(noFamilySpace) }
-                            },
-                            modifier = track,
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .padding(horizontal = KubusSpacing.Xs, vertical = KubusSpacing.Sm),
+                ) {
+                    spacePickerSection(editorReveal.padding(bottom = KubusSpacing.Xs))
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                        editorCard(
+                            Modifier.fillMaxSize(),
+                            maxOf(maxHeight, 160.dp),
                         )
                     }
                 }
-                SharedBackground(
-                    key = transformKey,
-                    isDestination = true,
-                    shape = KubusCardShape,
-                    color = KubusTheme.colors.cardSurface,
-                    spec = SharedBackgroundDefaults.NewMemoSpec,
-                    modifier = Modifier.weight(1f).fillMaxWidth()
-                        .padding(horizontal = KubusSpacing.PageInset)
-                        .padding(top = KubusSpacing.Sm, bottom = KubusSpacing.PageInset),
-                ) {
-                    if (!initialized) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            if (transformKey == null) CircularProgressIndicator()
+                if (portraitTopOnStart) {
+                    verticalToolbar()
+                    sideActionRail()
+                } else {
+                    sideAppBar()
+                }
+            }
+        }
+    } else {
+        Scaffold(
+            modifier = Modifier.imePadding(),
+            containerColor = scheme.surface,
+            topBar = {
+                Box(editorReveal) {
+                    MemoInputTopBar(
+                        isEditMode = memoIdentifier != null,
+                        initialized = initialized,
+                        onClose = { handleExit() },
+                        mode = { if (!stackHeader) modeSelector() },
+                    )
+                }
+            },
+            bottomBar = {
+                Column(Modifier.fillMaxWidth().then(editorReveal).background(KubusTheme.colors.cardSurface).navigationBarsPadding()) {
+                    formattingBar()
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FilledTonalButton(
+                            onClick = { if (initialized) pinOverride = !pinned },
+                            enabled = initialized,
+                            shapes = kubusButtonShapes(),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = if (pinned) KubusCobalt else scheme.surfaceContainerLow,
+                                contentColor = if (pinned) Color.White else scheme.onSurface,
+                            ),
+                        ) {
+                            Icon(ImageVector.vectorResource(memoPinIcon(pinned)), null, Modifier.size(16.dp))
+                            Text(stringResource(if (pinned) R.string.unpin else R.string.pin), Modifier.padding(start = 4.dp))
                         }
-                        return@SharedBackground
+                        Button(
+                            onClick = { submit() },
+                            enabled = canSubmit,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            shapes = kubusButtonShapes(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.tertiary,
+                                contentColor = MaterialTheme.colorScheme.onTertiary,
+                            ),
+                        ) {
+                            Icon(ImageVector.vectorResource(if (memoIdentifier == null) R.drawable.symbol_send else R.drawable.symbol_check), null, Modifier.size(18.dp))
+                            Text(stringResource(submitLabelRes), Modifier.padding(start = 8.dp))
+                        }
                     }
-                    MemoInputEditor(
-                        modifier = Modifier.fillMaxSize().clip(KubusCardShape),
-                        text = text,
-                        onTextChange = { updated ->
-                            if (
-                                text.text != updated.text &&
-                                updated.selection.start == updated.selection.end &&
-                                updated.text.length == text.text.length + 1 &&
-                                updated.selection.start > 0 &&
-                                updated.text[updated.selection.start - 1] == '\n'
-                            ) {
-                                val handled = handleEnterInText(text)
-                                if (handled != null) {
-                                    text = handled
-                                    return@MemoInputEditor
-                                }
-                            }
-                            text = updated
-                        },
-                        focusRequester = focusRequester,
-                        validMimeTypePrefixes = validMimeTypePrefixes,
-                        onDroppedText = { text = text.copy(text = text.text + it) },
-                        uploadResources = uploadResources,
-                        inputViewModel = viewModel,
-                        location = locationState.value,
-                        onLocationClick = { showLocationDialog = true },
-                        title = title,
-                        onTitleChange = { title = it.replace('\n', ' ').replace('\r', ' ') },
-                        previewContent = text.text.takeIf { preview },
-                        host = currentHost,
-                        taskCount = taskCount,
-                        accessoryMaxHeight = maxOf(88.dp, editorHeight / 4),
-                        autoFocusEnabled = initialized && !preview,
-                        tags = {
-                            if (tags.isNotEmpty() && !preview) LazyRow(
-                                contentPadding = PaddingValues(
-                                    start = KubusSpacing.Lg,
-                                    top = KubusSpacing.Sm,
-                                    end = KubusSpacing.Lg,
-                                ),
-                                horizontalArrangement = Arrangement.spacedBy(KubusSpacing.Sm),
-                            ) {
-                                items(tags, key = { it }) { tag ->
-                                    val selected = tag in metadata.tags
-                                    KubusFilterChip(
-                                        "#$tag", selected, { text = toggleEditorTag(text, tag, selected) },
-                                        unselectedColor = scheme.surfaceContainerLow,
-                                    )
-                                }
-                            }
-                        },
+                }
+            },
+            snackbarHost = {
+                SnackbarHost(hostState = snackbarState)
+            }
+        ) { innerPadding ->
+            if (!initialized && transformKey == null) {
+                Box(Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+                return@Scaffold
+            }
+            BoxWithConstraints(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
+                val editorHeight = maxOf(maxHeight, 256.dp)
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).height(editorHeight),
+                ) {
+                    if (stackHeader) {
+                        Row(Modifier.fillMaxWidth().then(editorReveal).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
+                            modeSelector()
+                        }
+                    }
+                    spacePickerSection(editorReveal.padding(horizontal = 16.dp, vertical = 4.dp))
+                    editorCard(
+                        Modifier.weight(1f).fillMaxWidth()
+                            .padding(horizontal = KubusSpacing.PageInset)
+                            .padding(top = KubusSpacing.Sm, bottom = KubusSpacing.PageInset),
+                        editorHeight,
                     )
                 }
             }
