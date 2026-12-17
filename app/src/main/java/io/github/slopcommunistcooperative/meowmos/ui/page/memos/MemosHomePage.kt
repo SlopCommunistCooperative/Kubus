@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -412,7 +413,14 @@ internal fun HomeSpaceTabs(
             modifier = Modifier.weight(1f), onSelect = onSelect,
         )
         KubusSegment(selectedSpace == null, { onSelect(null) }, Modifier.weight(1f)) {
-            Text(stringResource(R.string.kubus_personal), style = MaterialTheme.typography.labelLarge)
+            Text(
+                stringResource(R.string.kubus_personal),
+                Modifier.padding(horizontal = KubusSpacing.Sm),
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

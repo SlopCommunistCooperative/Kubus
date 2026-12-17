@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
@@ -58,6 +58,7 @@ internal fun KubusPageTopBar(
 ) {
     val surface = MaterialTheme.colorScheme.surface
     CenterAlignedTopAppBar(
+        expandedHeight = 64.dp,
         title = {
             Text(
                 stringResource(title),
@@ -132,8 +133,13 @@ internal fun KubusSegments(
             compact = compact,
         ) {
             Text(
-                label, Modifier.padding(horizontal = if (compact) 12.dp else 4.dp),
-                style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
+                label,
+                Modifier.padding(horizontal = if (compact) 12.dp else 8.dp),
+                style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -190,7 +196,7 @@ internal fun KubusSegment(
             else -> Color.White
         },
     ) {
-        Box(Modifier.heightIn(min = if (compact) 32.dp else 40.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.height(if (compact) 32.dp else 40.dp), contentAlignment = Alignment.Center) {
             content()
         }
     }
@@ -213,8 +219,14 @@ internal fun KubusFilterChip(
         color = if (selected) scheme.tertiary else unselectedColor,
         contentColor = if (selected) scheme.onTertiary else scheme.onSurface,
     ) {
-        Box(Modifier.heightIn(min = 32.dp).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-            Text(label, style = MaterialTheme.typography.labelSmall)
+        Box(Modifier.height(32.dp).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
