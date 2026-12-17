@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
+
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
     id("com.android.kotlin.multiplatform.library")
@@ -14,8 +16,17 @@ kotlin {
         withHostTestBuilder {}
     }
 
-    iosArm64()
-    iosSimulatorArm64()
+    val xcf = XCFramework("KubusShared")
+    listOf(
+        iosArm64(),
+        iosSimulatorArm64(),
+    ).forEach { iosTarget ->
+        iosTarget.binaries.framework {
+            baseName = "KubusShared"
+            isStatic = true
+            xcf.add(this)
+        }
+    }
 
     compilerOptions {
         freeCompilerArgs.addAll(

@@ -1,0 +1,407 @@
+package io.github.slopcommunistcooperative.meowmos
+
+import io.github.slopcommunistcooperative.meowmos.data.constant.KubusException
+import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
+import io.github.slopcommunistcooperative.meowmos.data.local.entity.ResourceEntity
+import io.github.slopcommunistcooperative.meowmos.data.local.entity.SpaceMemoEntity
+import io.github.slopcommunistcooperative.meowmos.data.model.Account
+import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
+import io.github.slopcommunistcooperative.meowmos.data.model.LocalAccount
+import io.github.slopcommunistcooperative.meowmos.data.model.Memo
+import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocation
+import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocationChange
+import io.github.slopcommunistcooperative.meowmos.data.model.MemoSpace
+import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
+import io.github.slopcommunistcooperative.meowmos.data.model.MemosAccount
+import io.github.slopcommunistcooperative.meowmos.data.model.PlatformUri
+import io.github.slopcommunistcooperative.meowmos.data.model.SyncStatus
+import io.github.slopcommunistcooperative.meowmos.data.model.UserData
+import io.github.slopcommunistcooperative.meowmos.data.model.getErrorMessage
+import io.github.slopcommunistcooperative.meowmos.data.platform.AppStrings
+import io.github.slopcommunistcooperative.meowmos.data.platform.DefaultAppStrings
+import io.github.slopcommunistcooperative.meowmos.data.platform.IosHttpClientFactory
+import io.github.slopcommunistcooperative.meowmos.data.repository.HunkChoice
+import io.github.slopcommunistcooperative.meowmos.data.repository.SpaceMemoConflictMerger
+import io.github.slopcommunistcooperative.meowmos.data.repository.SyncingRepository
+import io.github.slopcommunistcooperative.meowmos.data.repository.ThreeWayMergeResult
+import io.github.slopcommunistcooperative.meowmos.data.service.AccountService
+import io.github.slopcommunistcooperative.meowmos.data.service.MemoSpaceCache
+import io.github.slopcommunistcooperative.meowmos.ext.updateUserSettings
+import io.github.slopcommunistcooperative.meowmos.util.archivedSearchResults
+import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
+import io.github.slopcommunistcooperative.meowmos.util.extractPreviewContent
+import io.github.slopcommunistcooperative.meowmos.util.memoMatchesSearch
+import kotlinx.coroutines.flow.first
+
+data class IosSimpleResult(
+    val success: Boolean,
+    val errorMessage: String? = null,
+)
+
+data class IosLoginCheckResult(
+    val status: String, // "supported" | "unsupported" | "requires_confirmation"
+    val message: String? = null,
+)
+
+data class IosSpacesResult(
+    val spaces: List<MemoSpace>,
+    val errorMessage: String? = null,
+)
+
+data class IosCommentsResult(
+    val comments: List<Memo>,
+    val nextPageToken: String? = null,
+    val errorMessage: String? = null,
+)
+
+data class IosResourcesResult(
+    val resources: List<ResourceEntity>,
+    val errorMessage: String? = null,
+)
+
+data class IosMemoPreview(
+    val text: String,
+    val truncated: Boolean,
+)
+
+/**
+ * Non-generic, Swift-ergonomic facade over [KubusSharedGraph] so SwiftUI consumes
+ * concrete types without Objective-C generic erasure boilerplate.
+ */
+class IosAppFacade(
+    val graph: KubusSharedGraph = IosSharedGraphFactory.create(),
+) {
+    private val strings: AppStrings = graph.strings
+    private val spaceCache = MemoSpaceCache(
+        settings = graph.settingsDataStore,
+        logger = graph.logger,
+    ) { accountKey ->
+        val current = graph.accountService.currentAccount.first()
+        if (current?.accountKey() != accountKey) return@MemoSpaceCache null
+        val syncing = graph.memoService.getRepository() as? SyncingRepository ?: return@MemoSpaceCache null
+        when (val res = syncing.listSpaces()) {
+            is ApiResult.Success -> res.data
+            else -> null
+        }
+    }
+
+    fun watchAccounts(onEach: (List<Account>) -> Unit): KubusFlowHandle =
+        IosSharedGraphFactory.watchAccounts(graph, onEach)
+
+    fun watchCurrentAccount(onEach: (Account?) -> Unit): KubusFlowHandle =
+        IosSharedGraphFactory.watchCurrentAccount(graph, onEach)
+
+    fun watchMemos(onEach: (List<MemoEntity>) -> Unit): KubusFlowHandle =
+        IosSharedGraphFactory.watchMemos(graph, onEach)
+
+    fun watchSyncStatus(onEach: (SyncStatus) -> Unit): KubusFlowHandle =
+        IosSharedGraphFactory.watchSyncStatus(graph, onEach)
+
+    fun activeAccessToken(): String? =
+        (graph.httpClientFactory as? IosHttpClientFactory)?.activeAccessToken
+
+    fun activeHost(): String? =
+        (graph.httpClientFactory as? IosHttpClientFactory)?.activeHost
+
+    suspend fun checkLoginCompatibility(host: String): IosLoginCheckResult {
+        return try {
+            when (val res = graph.accountService.checkLoginCompatibility(host)) {
+                is AccountService.LoginCompatibility.Supported -> IosLoginCheckResult("supported")
+                is AccountService.LoginCompatibility.Unsupported -> IosLoginCheckResult("unsupported", res.message)
+                is AccountService.LoginCompatibility.RequiresConfirmation ->
+                    IosLoginCheckResult("requires_confirmation", res.message)
+            }
+        } catch (e: Throwable) {
+            IosLoginCheckResult("unsupported", e.message ?: "Unable to connect to server")
+        }
+    }
+
+    suspend fun loginWithAccessToken(
+        host: String,
+        accessToken: String,
+        accountLabel: String = "",
+        allowHigherV1Version: Boolean = false,
+    ): IosSimpleResult {
+        return try {
+            val normalizedHost = normalizeHost(host)
+            val compatibility = graph.accountService.checkLoginCompatibility(normalizedHost, allowHigherV1Version)
+            val accountCase = when (compatibility) {
+                is AccountService.LoginCompatibility.Supported -> compatibility.accountCase
+                is AccountService.LoginCompatibility.Unsupported ->
+                    return IosSimpleResult(false, compatibility.message)
+                is AccountService.LoginCompatibility.RequiresConfirmation ->
+                    return IosSimpleResult(false, compatibility.message)
+            }
+            when (accountCase) {
+                UserData.AccountCase.MEMOS_V0 -> {
+                    val resp = graph.accountService.createMemosV0Api(normalizedHost, accessToken).me()
+                    if (resp !is ApiResult.Success) {
+                        return IosSimpleResult(false, resp.getErrorMessage(strings))
+                    }
+                    val user = resp.data.toUser()
+                    val account = Account.MemosV0(
+                        MemosAccount(
+                            host = normalizedHost,
+                            accessToken = accessToken,
+                            name = user.name,
+                            avatarUrl = user.avatarUrl ?: "",
+                            startDateEpochSecond = user.startDate.epochSeconds,
+                            defaultVisibility = user.defaultVisibility.name,
+                            accountLabel = accountLabel.trim(),
+                            remoteIdentifier = user.identifier,
+                            role = user.role.name,
+                        )
+                    )
+                    graph.accountService.addAccount(account)
+                    IosSimpleResult(true)
+                }
+                UserData.AccountCase.MEMOS_V1 -> {
+                    val resp = graph.accountService.createMemosV1Api(normalizedHost, accessToken).getCurrentUser()
+                    if (resp !is ApiResult.Success) {
+                        return IosSimpleResult(false, resp.getErrorMessage(strings))
+                    }
+                    val v1User = resp.data.user
+                        ?: return IosSimpleResult(false, KubusException.notLogin.message)
+                    val account = Account.MemosV1(
+                        MemosAccount(
+                            host = normalizedHost,
+                            accessToken = accessToken,
+                            name = v1User.displayName ?: v1User.username,
+                            avatarUrl = v1User.avatarUrl ?: "",
+                            startDateEpochSecond = v1User.createTime?.epochSeconds ?: 0L,
+                            defaultVisibility = MemoVisibility.PRIVATE.name,
+                            accountLabel = accountLabel.trim(),
+                            remoteIdentifier = v1User.name,
+                            role = v1User.role.toUserRole().name,
+                        )
+                    )
+                    graph.accountService.addAccount(account)
+                    graph.memoService.getRepository().getCurrentUser()
+                    IosSimpleResult(true)
+                }
+                else -> IosSimpleResult(false, strings.invalidServer)
+            }
+        } catch (e: Throwable) {
+            IosSimpleResult(false, e.message ?: "Login failed")
+        }
+    }
+
+    suspend fun createLocalAccount(): IosSimpleResult {
+        return try {
+            graph.accountService.addAccount(Account.Local(LocalAccount()))
+            IosSimpleResult(true)
+        } catch (e: Throwable) {
+            IosSimpleResult(false, e.message)
+        }
+    }
+
+    suspend fun switchAccount(accountKey: String) {
+        graph.accountService.switchAccount(accountKey)
+    }
+
+    suspend fun removeAccount(accountKey: String) {
+        graph.accountService.removeAccount(accountKey)
+    }
+
+    suspend fun sync(force: Boolean): IosSimpleResult {
+        val result = graph.memoService.sync(force)
+        return when (result) {
+            is ApiResult.Success -> IosSimpleResult(true)
+            else -> IosSimpleResult(false, result.getErrorMessage(strings))
+        }
+    }
+
+    suspend fun listTags(): List<String> {
+        return when (val res = graph.memoService.getRepository().listTags()) {
+            is ApiResult.Success -> res.data
+            else -> emptyList()
+        }
+    }
+
+    suspend fun listSpaces(): IosSpacesResult {
+        val syncing = graph.memoService.getRepository() as? SyncingRepository
+            ?: return IosSpacesResult(emptyList())
+        return when (val res = syncing.listSpaces()) {
+            is ApiResult.Success -> {
+                val key = graph.accountService.currentAccount.first()?.accountKey()
+                if (key != null) {
+                    graph.settingsDataStore.updateUserSettings(key) { it.copy(cachedMemoSpaces = res.data) }
+                }
+                IosSpacesResult(res.data)
+            }
+            else -> IosSpacesResult(emptyList(), res.getErrorMessage(strings))
+        }
+    }
+
+    suspend fun spacesForEditor(accountKey: String): List<MemoSpace>? =
+        spaceCache.forEditor(accountKey)
+
+    suspend fun rememberedSpace(accountKey: String): MemoSpace? {
+        val settings = graph.settingsDataStore.data.first()
+        return settings.usersList.firstOrNull { it.accountKey == accountKey }?.settings?.lastMemoSpace
+    }
+
+    suspend fun rememberSpace(accountKey: String, space: MemoSpace?) {
+        graph.settingsDataStore.updateUserSettings(accountKey) { it.copy(lastMemoSpace = space) }
+    }
+
+    suspend fun listSpaceMemos(space: MemoSpace): List<SpaceMemoEntity> {
+        val syncing = graph.memoService.getRepository() as? SyncingRepository ?: return emptyList()
+        syncing.syncSpaceMemos(space)
+        val key = graph.accountService.currentAccount.first()?.accountKey() ?: return emptyList()
+        return graph.database.spaceMemoDao().getSpaceMemosForSync(key, space.name)
+            .filter { !it.archived && !it.isDeleted }
+            .sortedWith(compareByDescending<SpaceMemoEntity> { it.pinned }.thenByDescending { it.date })
+    }
+
+    suspend fun createMemo(
+        content: String,
+        visibility: MemoVisibility,
+        spaceName: String?,
+        location: MemoLocation? = null,
+        resourceIdentifiers: List<String> = emptyList(),
+    ): IosSimpleResult {
+        val repo = graph.memoService.getRepository()
+        val allResources = (repo.listResources() as? ApiResult.Success)?.data.orEmpty()
+        val attached = allResources.filter { it.identifier in resourceIdentifiers }
+        val res = repo.createMemo(
+            content = content,
+            visibility = visibility,
+            resources = attached,
+            tags = extractCustomTags(content),
+            location = location,
+            space = spaceName,
+        )
+        return when (res) {
+            is ApiResult.Success -> IosSimpleResult(true)
+            else -> IosSimpleResult(false, res.getErrorMessage(strings))
+        }
+    }
+
+    suspend fun updateMemo(
+        identifier: String,
+        content: String?,
+        visibility: MemoVisibility?,
+        pinned: Boolean?,
+        spaceName: String?,
+        locationChanged: Boolean = false,
+        location: MemoLocation? = null,
+    ): IosSimpleResult {
+        val repo = graph.memoService.getRepository()
+        val res = repo.updateMemo(
+            identifier = identifier,
+            content = content,
+            visibility = visibility,
+            tags = content?.let(::extractCustomTags),
+            pinned = pinned,
+            location = if (locationChanged) MemoLocationChange(location) else null,
+            space = spaceName,
+        )
+        return when (res) {
+            is ApiResult.Success -> IosSimpleResult(true)
+            else -> IosSimpleResult(false, res.getErrorMessage(strings))
+        }
+    }
+
+    suspend fun deleteMemo(identifier: String): IosSimpleResult {
+        val res = graph.memoService.getRepository().deleteMemo(identifier)
+        return when (res) {
+            is ApiResult.Success -> IosSimpleResult(true)
+            else -> IosSimpleResult(false, res.getErrorMessage(strings))
+        }
+    }
+
+    suspend fun archiveMemo(identifier: String): IosSimpleResult {
+        val res = graph.memoService.getRepository().archiveMemo(identifier)
+        return when (res) {
+            is ApiResult.Success -> IosSimpleResult(true)
+            else -> IosSimpleResult(false, res.getErrorMessage(strings))
+        }
+    }
+
+    suspend fun listArchivedMemos(): List<MemoEntity> {
+        return when (val res = graph.memoService.getRepository().listArchivedMemos()) {
+            is ApiResult.Success -> res.data
+            else -> emptyList()
+        }
+    }
+
+    suspend fun listComments(parentRemoteId: String, pageSize: Int = 50, pageToken: String? = null): IosCommentsResult {
+        val remote = graph.accountService.getRemoteRepository()
+            ?: return IosCommentsResult(emptyList(), null, "Offline or local account")
+        return when (val res = remote.listComments(parentRemoteId, pageSize, pageToken)) {
+            is ApiResult.Success -> IosCommentsResult(res.data.first, res.data.second, null)
+            else -> IosCommentsResult(emptyList(), null, res.getErrorMessage(strings))
+        }
+    }
+
+    suspend fun createComment(
+        parentRemoteId: String,
+        content: String,
+        visibility: MemoVisibility,
+        space: String?,
+    ): IosSimpleResult {
+        val remote = graph.accountService.getRemoteRepository()
+            ?: return IosSimpleResult(false, "Comments require a server connection")
+        return when (val res = remote.createComment(parentRemoteId, content, visibility, space)) {
+            is ApiResult.Success -> IosSimpleResult(true)
+            else -> IosSimpleResult(false, res.getErrorMessage(strings))
+        }
+    }
+
+    suspend fun listResources(): IosResourcesResult {
+        return when (val res = graph.memoService.getRepository().listResources()) {
+            is ApiResult.Success -> IosResourcesResult(res.data)
+            else -> IosResourcesResult(emptyList(), res.getErrorMessage(strings))
+        }
+    }
+
+    suspend fun createResourceFromFile(
+        filename: String,
+        mimeType: String?,
+        fileUrlString: String,
+    ): ResourceEntity? {
+        val res = graph.memoService.getRepository().createResource(
+            filename = filename,
+            mimeType = mimeType,
+            contentUri = PlatformUri(fileUrlString),
+        )
+        return (res as? ApiResult.Success)?.data
+    }
+
+    fun searchMemos(
+        active: List<MemoEntity>,
+        archived: List<MemoEntity>,
+        query: String,
+        includeArchived: Boolean,
+    ): List<MemoEntity> {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return active
+        val activeHits = active.filter { memoMatchesSearch(it.content, trimmed) }
+        val archivedHits = archivedSearchResults(archived, trimmed, includeArchived)
+        return activeHits + archivedHits
+    }
+
+    fun previewContent(markdown: String): IosMemoPreview {
+        val (text, truncated) = extractPreviewContent(markdown)
+        return IosMemoPreview(text, truncated)
+    }
+
+    fun mergeSpaceConflict(base: String?, local: String, remote: String): ThreeWayMergeResult =
+        SpaceMemoConflictMerger.merge(base, local, remote)
+
+    fun resolveSpaceConflict(
+        mergeResult: ThreeWayMergeResult,
+        choices: Map<Int, HunkChoice>,
+    ): String = mergeResult.resolve(choices, HunkChoice.BOTH_REMOTE_FIRST)
+
+    private fun normalizeHost(raw: String): String {
+        val trimmed = raw.trim()
+        val withScheme = if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+            trimmed
+        } else {
+            "https://$trimmed"
+        }
+        return if (withScheme.endsWith("/")) withScheme else "$withScheme/"
+    }
+}

@@ -1,0 +1,59 @@
+name: iOS Build & Verify
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "shared/**"
+      - "iosApp/**"
+      - ".github/workflows/ios-ci.yml"
+  pull_request:
+    paths:
+      - "shared/**"
+      - "iosApp/**"
+      - ".github/workflows/ios-ci.yml"
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    name: Build KubusShared XCFramework & SwiftUI iOS App
+    runs-on: macos-26
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build KubusShared Debug XCFramework
+        run: ./gradlew :shared:assembleKubusSharedDebugXCFramework --console=plain
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: iosApp
+        run: xcodegen generate
+
+      - name: Show Xcode & SDK versions
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+
+      - name: Build Kubus iOS (Simulator)
+        run: |
+          xcodebuild clean build \
+            -project iosApp/Kubus.xcodeproj \
+            -scheme Kubus \
+            -configuration Debug \
+            -destination "generic/platform=iOS Simulator" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""

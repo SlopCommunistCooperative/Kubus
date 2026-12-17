@@ -234,5 +234,5 @@ Do:
 - Do distinguish actions from status with shape, and convey state with more than color alone.
 - Do order pure informational components by importance (Lv1 frontmost, Lv2 after, Lv3 at the bottom of content).
 - Do maintain at least 48 × 48 dp touch targets and verify text contrast in both themes.
-Map: .impeccable/surfaces/app-shell.md
+Map: .impeccable/surfaces/app-shell.md (Android M3 Expressive); .impeccable/surfaces/ios-app-shell.md (iOS Liquid Glass)
 Full: .impeccable/design-full.md (read a section when you need its detail)

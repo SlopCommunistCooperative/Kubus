@@ -4,7 +4,7 @@
 
 ## Platform
 
-android
+android, ios
 
 ## Users
 
@@ -16,11 +16,11 @@ Members can put a note in the right shared space, find it later, and continue th
 
 ## Positioning
 
-Kubus is an independent Android client for Memos. It aims to cover the core workflows of the Memos web app using native Android interactions rather than copying its layout. Users choose their own Memos server or keep their personal notes on the device.
+Kubus is an independent multiplatform client (Android + iOS) for Memos. It aims to cover the core workflows of the Memos web app using native platform interactions (Material 3 Expressive on Android; SwiftUI + Liquid Glass on iOS) rather than copying its layout. Users choose their own Memos server or keep their personal notes on the device.
 
 ## Operating Context
 
-Users write Markdown notes, add images or files, and organize notes with tags and pinning. They can find notes through search, read comments below a note, and preview comments or reply from the memo feed. Android's share sheet and home-screen widget provide entry points for personal capture.
+Users write Markdown notes, add images or files, and organize notes with tags and pinning. They can find notes through search, read comments below a note, and preview comments or reply from the memo feed. Platform extensions (share sheet and home-screen widgets) provide entry points for personal capture.
 
 ## Capabilities and Constraints
 
@@ -40,5 +40,5 @@ The repository includes the [app icon](fastlane/metadata/android/en-US/images/ic
 
 1. Prioritize shared workflows: post to a space, find a note, and reply in context.
 2. Make the posting destination and audience clear before publishing. Reuse preferences without silently broadening access.
-3. Match the core workflows of Memos web where the server supports them. Use Android conventions for how people complete those workflows.
+3. Match the core workflows of Memos web where the server supports them. Use native platform conventions (Android / iOS) for how people complete those workflows.
 4. Keep personal capture useful without connectivity or a server. Do not imply that a comment has been posted before the server accepts it.

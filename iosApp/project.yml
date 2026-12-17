@@ -1,0 +1,60 @@
+name: Kubus
+options:
+  bundleIdPrefix: io.github.slopcommunistcooperative
+  deploymentTarget:
+    iOS: "26.0"
+  xcodeVersion: "26.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+    KUBUS_XCFRAMEWORK_CONFIG: "debug"
+  configs:
+    Release:
+      KUBUS_XCFRAMEWORK_CONFIG: "release"
+
+targets:
+  Kubus:
+    type: application
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: Kubus
+    info:
+      path: Kubus/Info.plist
+      properties:
+        CFBundleDisplayName: Kubus
+        CFBundleShortVersionString: "2.4.0"
+        CFBundleVersion: "59"
+        UILaunchScreen:
+          UIColorName: ""
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        NSPhotoLibraryUsageDescription: "Kubus needs photo library access to attach images to your memos."
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.slopcommunistcooperative.meowmos.ios
+        MARKETING_VERSION: "2.4.0"
+        CURRENT_PROJECT_VERSION: "59"
+        SWIFT_STRICT_CONCURRENCY: "minimal"
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+    dependencies:
+      - framework: ../shared/build/XCFrameworks/$(KUBUS_XCFRAMEWORK_CONFIG)/KubusShared.xcframework
+        embed: false
+
+schemes:
+  Kubus:
+    build:
+      targets:
+        Kubus: all
+    run:
+      config: Debug
+    archive:
+      config: Release
