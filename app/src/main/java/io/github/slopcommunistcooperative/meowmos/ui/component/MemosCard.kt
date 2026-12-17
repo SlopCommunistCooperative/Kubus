@@ -63,6 +63,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCobalt
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusPillShape
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusSpacing
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusTheme
+import io.github.slopcommunistcooperative.meowmos.ui.util.LocalContainerTransformScene
 import io.github.slopcommunistcooperative.meowmos.ui.util.SharedBackground
 import io.github.slopcommunistcooperative.meowmos.ui.util.SharedBackgroundDefaults
 import io.github.slopcommunistcooperative.meowmos.ui.theme.rememberPressedShape
@@ -105,13 +106,18 @@ fun MemosCard(
     val capabilities = MemoPermissions.forMemo(memo, user, currentAccount, hasConflict = hasConflict)
     var resolvingConflict by remember { mutableStateOf(false) }
 
+    val isFromHomeCard = localMemo != null && LocalContainerTransformScene.current != null
     val editTargetId = localMemo?.identifier ?: remoteMemo?.let { spaceMemoIdentifier(it.remoteId) }
     val edit: (() -> Unit)? = if (capabilities.canEdit && editTargetId != null) {
         {
             if (hasConflict && spaceEntity != null) {
                 resolvingConflict = true
             } else {
-                rootNavController.navigateToMemoEditor(editTargetId)
+                rootNavController.navigateToMemoEditor(
+                    memoId = editTargetId,
+                    fromCard = isFromHomeCard,
+                    fromMosaic = mosaic,
+                )
             }
         }
     } else null
@@ -288,6 +294,7 @@ fun MemosCard(
                     memo = memo,
                     capabilities = capabilities,
                     onResolveConflict = if (hasConflict && spaceEntity != null) ({ resolvingConflict = true }) else null,
+                    onEdit = edit,
                 )
             }
         }
@@ -359,6 +366,7 @@ fun MemosCardActionButton(
     ),
     includeEditActions: Boolean = true,
     onResolveConflict: (() -> Unit)? = null,
+    onEdit: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val clipboardManager = context.getSystemService(ClipboardManager::class.java)
@@ -406,7 +414,9 @@ fun MemosCardActionButton(
                 }
                 if (capabilities.canEdit) {
                     add(MemoMenuAction(R.string.edit, R.drawable.symbol_edit) {
-                        if (onResolveConflict != null) {
+                        if (onEdit != null) {
+                            onEdit()
+                        } else if (onResolveConflict != null) {
                             onResolveConflict()
                         } else {
                             val targetId = localMemo?.identifier ?: remoteMemo?.let { spaceMemoIdentifier(it.remoteId) }

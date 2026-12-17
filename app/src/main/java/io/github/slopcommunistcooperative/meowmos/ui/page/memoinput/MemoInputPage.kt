@@ -96,6 +96,7 @@ import io.github.slopcommunistcooperative.meowmos.ui.component.KubusFilterChip
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSegment
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSegmentTrack
 import io.github.slopcommunistcooperative.meowmos.ui.component.KubusSegments
+import io.github.slopcommunistcooperative.meowmos.ui.component.MemoCardTransformKey
 import io.github.slopcommunistcooperative.meowmos.ui.component.memoPinIcon
 import io.github.slopcommunistcooperative.meowmos.ui.theme.KubusCardShape
 import io.github.slopcommunistcooperative.meowmos.ui.util.LocalContainerTransformScene
@@ -129,7 +130,8 @@ private sealed interface EditorSource {
 fun MemoInputPage(
     viewModel: MemoInputViewModel = hiltViewModel(),
     memoIdentifier: String? = null,
-    shareContent: ShareContent? = null
+    shareContent: ShareContent? = null,
+    fromMosaic: Boolean = false,
 ) {
     val focusRequester = remember { FocusRequester() }
     val coroutineScope = rememberCoroutineScope()
@@ -410,7 +412,12 @@ fun MemoInputPage(
 
     val canSubmit = initialized && (title.isNotBlank() || text.text.isNotBlank() || uploadResources.isNotEmpty())
     val activeAccount = currentAccount ?: userStateViewModel.currentAccount.value
-    val editorReveal = rememberSharedBackgroundEnterReveal(SharedBackgroundDefaults.NewMemoSpec)
+    val transitionSpec = when {
+        memoIdentifier == null -> SharedBackgroundDefaults.NewMemoSpec
+        fromMosaic -> SharedBackgroundDefaults.MosaicMemoDetailSpec
+        else -> SharedBackgroundDefaults.MemoDetailSpec
+    }
+    val editorReveal = rememberSharedBackgroundEnterReveal(transitionSpec)
     val metadata = remember(text.text) { editorMetadata(text.text) }
     val tags by memosViewModel.tags.collectAsStateWithLifecycle()
     val shared = currentSpace != null || currentVisibility != MemoVisibility.PRIVATE
@@ -504,14 +511,20 @@ fun MemoInputPage(
             }
         }
     }
-    val transformKey = NewMemoBackgroundKey.takeIf { LocalContainerTransformScene.current != null }
+    val transformKey = if (LocalContainerTransformScene.current != null) {
+        if (memoIdentifier != null) {
+            activeAccount?.accountKey()?.let { MemoCardTransformKey(it, memoIdentifier) }
+        } else {
+            NewMemoBackgroundKey
+        }
+    } else null
     val editorCard: @Composable (Modifier, Dp) -> Unit = { cardModifier, availableHeight ->
         SharedBackground(
             key = transformKey,
             isDestination = true,
             shape = KubusCardShape,
             color = KubusTheme.colors.cardSurface,
-            spec = SharedBackgroundDefaults.NewMemoSpec,
+            spec = transitionSpec,
             modifier = cardModifier,
         ) {
             if (!initialized) {

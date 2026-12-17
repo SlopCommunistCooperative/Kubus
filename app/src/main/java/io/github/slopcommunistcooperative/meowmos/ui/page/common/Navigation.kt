@@ -75,6 +75,11 @@ internal fun AnimatedVisibilityScope.mePageScrim(): Modifier {
 private fun NavBackStackEntry.isInputFromFab() =
     destination.route == MemoInputDestination && arguments?.getBoolean("fromFab") == true
 
+private const val MemoEditDestination = "${RouteName.EDIT}?memoId={id}&fromCard={fromCard}&fromMosaic={fromMosaic}"
+
+private fun NavBackStackEntry.isEditFromCard() =
+    destination.route == MemoEditDestination && arguments?.getBoolean("fromCard") == true
+
 private const val MemoDetailDestination = "${RouteName.MEMO_DETAIL}?memoId={memoId}&fromCard={fromCard}&fromMosaic={fromMosaic}"
 
 private fun NavBackStackEntry.isMemoOpenedFromCard() =
@@ -130,6 +135,8 @@ private fun KubusNavigation() {
                 val to = targetState.destination.route
                 (from == RouteName.MEMOS && targetState.isInputFromFab()) ||
                     (initialState.isInputFromFab() && to == RouteName.MEMOS) ||
+                    (from == RouteName.MEMOS && targetState.isEditFromCard()) ||
+                    (initialState.isEditFromCard() && to == RouteName.MEMOS) ||
                     (from == RouteName.MEMOS && targetState.isMemoOpenedFromCard()) ||
                     (initialState.isMemoOpenedFromCard() && to == RouteName.MEMOS) ||
                     (from == RouteName.MEMOS && to == RouteName.SEARCH) ||
@@ -176,9 +183,19 @@ private fun KubusNavigation() {
                 MemoInputPage(shareContent = shareContent)
             }
 
-            composable("${RouteName.EDIT}?memoId={id}"
+            composable(
+                MemoEditDestination,
+                arguments = listOf(
+                    navArgument("fromCard") { type = NavType.BoolType; defaultValue = false },
+                    navArgument("fromMosaic") { type = NavType.BoolType; defaultValue = false },
+                ),
             ) { entry ->
-                MemoInputPage(memoIdentifier = entry.arguments?.getString("id")?.let(Uri::decode))
+                ProvideContainerTransform(shared, this, enabled = entry.isEditFromCard()) {
+                    MemoInputPage(
+                        memoIdentifier = entry.arguments?.getString("id")?.let(Uri::decode),
+                        fromMosaic = entry.arguments?.getBoolean("fromMosaic") == true,
+                    )
+                }
             }
 
             composable(RouteName.RESOURCE) {
