@@ -1,0 +1,99 @@
+version: 2.1
+
+jobs:
+  build-ios-ipa:
+    macos:
+      xcode: "26.6.2"
+    resource_class: m4pro.medium
+    environment:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    steps:
+      - checkout
+
+      - run:
+          name: Verify Xcode & install JDK 17 + XcodeGen
+          command: |
+            xcodebuild -version
+
+            JDK17=$(/usr/libexec/java_home -v 17 2>/dev/null || true)
+            if [ -z "$JDK17" ]; then
+              brew install openjdk@17
+              JDK17="$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home"
+            fi
+            echo "export JAVA_HOME=\"$JDK17\"" >> "$BASH_ENV"
+            echo "export PATH=\"$JDK17/bin:\$PATH\"" >> "$BASH_ENV"
+            export JAVA_HOME="$JDK17"
+            export PATH="$JDK17/bin:$PATH"
+            java -version
+
+            if ! command -v xcodegen >/dev/null 2>&1; then
+              brew install xcodegen
+            fi
+            xcodegen --version
+
+      - restore_cache:
+          keys:
+            - kubus-ios-gradle-v1-{{ checksum "gradle/libs.versions.toml" }}-{{ checksum "shared/build.gradle.kts" }}
+            - kubus-ios-gradle-v1-
+
+      - run:
+          name: Build KubusShared iosArm64 Framework
+          no_output_timeout: 20m
+          command: |
+            chmod +x gradlew
+            ./gradlew :shared:linkDebugFrameworkIosArm64 --console=plain
+
+      - save_cache:
+          key: kubus-ios-gradle-v1-{{ checksum "gradle/libs.versions.toml" }}-{{ checksum "shared/build.gradle.kts" }}
+          paths:
+            - ~/.gradle/caches
+            - ~/.gradle/wrapper
+
+      - run:
+          name: Generate Xcode project
+          working_directory: iosApp
+          command: |
+            xcodegen generate
+
+      - run:
+          name: Build Unsigned Device App (iphoneos arm64)
+          no_output_timeout: 15m
+          command: |
+            xcodebuild clean build \
+              -project iosApp/Kubus.xcodeproj \
+              -scheme Kubus \
+              -configuration Debug \
+              -sdk iphoneos \
+              -arch arm64 \
+              -derivedDataPath /tmp/DerivedData \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY=""
+
+      - run:
+          name: Package Kubus-unsigned.ipa
+          command: |
+            APP_PATH="/tmp/DerivedData/Build/Products/Debug-iphoneos/Kubus.app"
+            if [ ! -d "$APP_PATH" ]; then
+              echo "Kubus.app not found at $APP_PATH"
+              exit 1
+            fi
+            rm -rf /tmp/Payload /tmp/artifacts
+            mkdir -p /tmp/Payload /tmp/artifacts
+            cp -R "$APP_PATH" /tmp/Payload/Kubus.app
+            (cd /tmp && zip -qry /tmp/artifacts/Kubus-unsigned.ipa Payload)
+            ls -lh /tmp/artifacts/Kubus-unsigned.ipa
+
+      - store_artifacts:
+          path: /tmp/artifacts/Kubus-unsigned.ipa
+          destination: Kubus-unsigned.ipa
+
+workflows:
+  ios-ipa:
+    jobs:
+      - build-ios-ipa:
+          filters:
+            branches:
+              only:
+                - main

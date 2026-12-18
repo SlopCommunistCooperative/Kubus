@@ -1,97 +1,138 @@
-name: iOS Build & IPA (Self-Hosted Mac)
+name: iOS Build & IPA (CircleCI Bridge)
 
-# Security: only run on trusted pushes to main or manual dispatch — NEVER on fork pull_request.
 on:
   push:
     branches: ["main"]
     paths:
       - "shared/**"
       - "iosApp/**"
+      - ".circleci/config.yml"
       - ".github/workflows/ios-ci.yml"
   workflow_dispatch:
 
 concurrency:
-  group: ios-self-hosted-build
+  group: ios-circleci-bridge
   cancel-in-progress: true
 
 jobs:
-  build-ios-ipa:
-    name: Build Unsigned iOS IPA (arm64)
-    runs-on: [self-hosted, macOS, ARM64]
+  circleci-ios-ipa:
+    name: Trigger/Sync CircleCI iOS IPA Build
+    runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Locate Xcode 26+ & JDK 17 (no sudo required)
+      - name: Check CIRCLECI_TOKEN secret
+        env:
+          CIRCLECI_TOKEN: ${{ secrets.CIRCLECI_TOKEN }}
         run: |
-          TARGET_XCODE=$(ls -d /Applications/Xcode_27*.app /Applications/Xcode_26*.app /Applications/Xcode.app 2>/dev/null | sort -V | tail -n 1 || true)
-          if [ -n "$TARGET_XCODE" ]; then
-            echo "DEVELOPER_DIR=$TARGET_XCODE/Contents/Developer" >> "$GITHUB_ENV"
-            export DEVELOPER_DIR="$TARGET_XCODE/Contents/Developer"
+          if [ -z "$CIRCLECI_TOKEN" ]; then
+            echo "::error::Missing repository secret CIRCLECI_TOKEN. Add a CircleCI Personal API Token in GitHub repo Settings -> Secrets and variables -> Actions -> CIRCLECI_TOKEN."
+            exit 1
           fi
-          xcodebuild -version
 
-          if [ -z "${JAVA_HOME:-}" ] || ! "$JAVA_HOME/bin/java" -version 2>&1 | grep -q '"17\.'; then
-            JDK17=$(/usr/libexec/java_home -v 17 2>/dev/null || true)
-            if [ -n "$JDK17" ]; then
-              echo "JAVA_HOME=$JDK17" >> "$GITHUB_ENV"
-              echo "$JDK17/bin" >> "$GITHUB_PATH"
+      - name: Find or trigger CircleCI pipeline
+        id: pipeline
+        env:
+          CIRCLECI_TOKEN: ${{ secrets.CIRCLECI_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          BRANCH: ${{ github.ref_name }}
+          COMMIT_SHA: ${{ github.sha }}
+          PROJECT_SLUG: ${{ vars.CIRCLECI_PROJECT_SLUG || format('gh/{0}', github.repository) }}
+        run: |
+          set -euo pipefail
+          API="https://circleci.com/api/v2"
+          PIPELINE_ID=""
+
+          if [ "$EVENT_NAME" = "push" ]; then
+            echo "Waiting up to 25s for CircleCI to auto-start pipeline for commit $COMMIT_SHA..."
+            for i in $(seq 1 5); do
+              PIPELINE_ID=$(curl -fsSL -H "Circle-Token: $CIRCLECI_TOKEN" \
+                "$API/project/$PROJECT_SLUG/pipeline?branch=$BRANCH" \
+                | jq -r --arg sha "$COMMIT_SHA" '.items[] | select(.vcs.revision == $sha) | .id' | head -n 1)
+              if [ -n "$PIPELINE_ID" ] && [ "$PIPELINE_ID" != "null" ]; then
+                echo "Found existing CircleCI pipeline: $PIPELINE_ID"
+                break
+              fi
+              sleep 5
+            done
+          fi
+
+          if [ -z "$PIPELINE_ID" ] || [ "$PIPELINE_ID" = "null" ]; then
+            echo "Triggering CircleCI pipeline on branch $BRANCH..."
+            RESP=$(curl -fsSL -X POST \
+              -H "Circle-Token: $CIRCLECI_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d "{\"branch\":\"$BRANCH\"}" \
+              "$API/project/$PROJECT_SLUG/pipeline")
+            PIPELINE_ID=$(echo "$RESP" | jq -r '.id')
+            echo "Triggered CircleCI pipeline: $PIPELINE_ID"
+          fi
+
+          if [ -z "$PIPELINE_ID" ] || [ "$PIPELINE_ID" = "null" ]; then
+            echo "::error::Failed to obtain CircleCI pipeline ID."
+            exit 1
+          fi
+
+          echo "pipeline_id=$PIPELINE_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Wait for CircleCI workflow & download Kubus-unsigned.ipa
+        env:
+          CIRCLECI_TOKEN: ${{ secrets.CIRCLECI_TOKEN }}
+          PIPELINE_ID: ${{ steps.pipeline.outputs.pipeline_id }}
+          REPO: ${{ github.repository }}
+          PROJECT_SLUG: ${{ vars.CIRCLECI_PROJECT_SLUG || format('gh/{0}', github.repository) }}
+        run: |
+          set -euo pipefail
+          API="https://circleci.com/api/v2"
+
+          WORKFLOW_ID=""
+          for i in $(seq 1 12); do
+            WF_JSON=$(curl -fsSL -H "Circle-Token: $CIRCLECI_TOKEN" "$API/pipeline/$PIPELINE_ID/workflow")
+            WORKFLOW_ID=$(echo "$WF_JSON" | jq -r '.items[0].id // empty')
+            if [ -n "$WORKFLOW_ID" ]; then
+              break
             fi
-          fi
-          java -version
+            sleep 5
+          done
 
-      - name: Build KubusShared iosArm64 Framework
-        run: |
-          chmod +x gradlew
-          ./gradlew :shared:linkDebugFrameworkIosArm64 --console=plain
-
-      - name: Generate Xcode project
-        working-directory: iosApp
-        run: |
-          if ! command -v xcodegen >/dev/null 2>&1; then
-            echo "xcodegen not found. Install once via: brew install xcodegen"
+          if [ -z "$WORKFLOW_ID" ]; then
+            echo "::error::CircleCI workflow did not appear for pipeline $PIPELINE_ID"
             exit 1
           fi
-          xcodegen generate
 
-      - name: Build Unsigned Device App (iphoneos arm64)
-        run: |
-          xcodebuild clean build \
-            -project iosApp/Kubus.xcodeproj \
-            -scheme Kubus \
-            -configuration Debug \
-            -sdk iphoneos \
-            -arch arm64 \
-            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY=""
+          echo "CircleCI Workflow URL: https://app.circleci.com/pipelines/github/$REPO/workflows/$WORKFLOW_ID"
 
-      - name: Package Kubus-unsigned.ipa
-        run: |
-          APP_PATH="$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphoneos/Kubus.app"
-          if [ ! -d "$APP_PATH" ]; then
-            echo "Kubus.app not found at $APP_PATH"
+          STATUS="running"
+          while [ "$STATUS" = "running" ] || [ "$STATUS" = "not_run" ] || [ "$STATUS" = "failing" ]; do
+            sleep 15
+            WF_JSON=$(curl -fsSL -H "Circle-Token: $CIRCLECI_TOKEN" "$API/workflow/$WORKFLOW_ID")
+            STATUS=$(echo "$WF_JSON" | jq -r '.status')
+            echo "[$(date -u +%H:%M:%S)] CircleCI workflow status: $STATUS"
+          done
+
+          JOBS_JSON=$(curl -fsSL -H "Circle-Token: $CIRCLECI_TOKEN" "$API/workflow/$WORKFLOW_ID/job")
+          JOB_NUMBER=$(echo "$JOBS_JSON" | jq -r '.items[] | select(.name == "build-ios-ipa") | .job_number' | head -n 1)
+          echo "CircleCI Job #$JOB_NUMBER: https://app.circleci.com/pipelines/github/$REPO/workflows/$WORKFLOW_ID/jobs/$JOB_NUMBER"
+
+          if [ "$STATUS" != "success" ]; then
+            echo "::error::CircleCI workflow finished with status: $STATUS"
             exit 1
           fi
-          rm -rf "$RUNNER_TEMP/Payload" "$RUNNER_TEMP/Kubus-unsigned.ipa"
-          mkdir -p "$RUNNER_TEMP/Payload"
-          cp -R "$APP_PATH" "$RUNNER_TEMP/Payload/Kubus.app"
-          (cd "$RUNNER_TEMP" && zip -qry Kubus-unsigned.ipa Payload)
-          ls -lh "$RUNNER_TEMP/Kubus-unsigned.ipa"
 
-      - name: Upload Kubus-unsigned.ipa Artifact
+          ARTIFACTS_JSON=$(curl -fsSL -H "Circle-Token: $CIRCLECI_TOKEN" "$API/project/$PROJECT_SLUG/$JOB_NUMBER/artifacts")
+          IPA_URL=$(echo "$ARTIFACTS_JSON" | jq -r '.items[] | select(.path | endswith(".ipa")) | .url' | head -n 1)
+
+          if [ -z "$IPA_URL" ] || [ "$IPA_URL" = "null" ]; then
+            echo "::error::No .ipa artifact found in CircleCI job #$JOB_NUMBER"
+            echo "$ARTIFACTS_JSON"
+            exit 1
+          fi
+
+          curl -fsSL -H "Circle-Token: $CIRCLECI_TOKEN" "$IPA_URL" -o Kubus-unsigned.ipa
+          ls -lh Kubus-unsigned.ipa
+
+      - name: Upload Kubus-unsigned.ipa to GitHub Actions Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: Kubus-unsigned-ipa
-          path: ${{ runner.temp }}/Kubus-unsigned.ipa
+          path: Kubus-unsigned.ipa
           retention-days: 14
-
-      - name: Clean up build artifacts & free disk space
-        if: always()
-        run: |
-          ./gradlew --stop || true
-          rm -rf "$RUNNER_TEMP/DerivedData" "$RUNNER_TEMP/Payload" "$RUNNER_TEMP/Kubus-unsigned.ipa"
-          rm -rf shared/build iosApp/Kubus.xcodeproj
-          df -h .
