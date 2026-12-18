@@ -193,41 +193,47 @@ struct MemosFeedView: View {
             .padding(.top, 48)
         } else {
             ForEach(items, id: \.identifier) { memo in
-                NavigationLink {
-                    MemoDetailView(store: store, memo: memo)
-                } label: {
-                    PersonalMemoCard(memo: memo, preview: store.facade.previewContent(markdown: memo.content))
-                }
-                .buttonStyle(.plain)
-                .contextMenu {
-                    Button {
-                        editingMemo = memo
-                    } label: {
-                        Label("Edit", systemImage: "pencil")
-                    }
-                    Button {
-                        Task { await store.togglePin(memo) }
-                    } label: {
-                        Label(memo.pinned ? "Unpin" : "Pin", systemImage: memo.pinned ? "pin.slash" : "pin")
-                    }
-                    Button {
-                        Task { await store.archiveMemo(memo) }
-                    } label: {
-                        Label("Archive", systemImage: "archivebox")
-                    }
-                    Button(role: .destructive) {
-                        Task { await store.deleteMemo(memo) }
-                    } label: {
-                        Label("Delete", systemImage: "trash")
-                    }
-                }
+                ownMemoRow(memo)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func ownMemoRow(_ memo: MemoEntity) -> some View {
+        NavigationLink {
+            MemoDetailView(store: store, memo: memo)
+        } label: {
+            PersonalMemoCard(memo: memo, preview: store.facade.previewContent(markdown: memo.content))
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button {
+                editingMemo = memo
+            } label: {
+                Label("Edit", systemImage: "pencil")
+            }
+            Button {
+                Task { await store.togglePin(memo) }
+            } label: {
+                Label(memo.pinned ? "Unpin" : "Pin", systemImage: memo.pinned ? "pin.slash" : "pin")
+            }
+            Button {
+                Task { await store.archiveMemo(memo) }
+            } label: {
+                Label("Archive", systemImage: "archivebox")
+            }
+            Button(role: .destructive) {
+                Task { await store.deleteMemo(memo) }
+            } label: {
+                Label("Delete", systemImage: "trash")
             }
         }
     }
 
     @ViewBuilder
     private func spaceFeedContent(_ space: MemoSpace) -> some View {
-        if store.spaceMemos.isEmpty {
+        let items = store.filteredSpaceFeedItems(for: space)
+        if items.isEmpty {
             ContentUnavailableView(
                 "No Notes in \(space.title)",
                 systemImage: "person.2",
@@ -235,12 +241,17 @@ struct MemosFeedView: View {
             )
             .padding(.top, 48)
         } else {
-            ForEach(store.spaceMemos, id: \.remoteId) { entity in
-                SpaceMemoCard(
-                    entity: entity,
-                    preview: store.facade.previewContent(markdown: entity.content),
-                    onResolveConflict: { conflictEntity = entity }
-                )
+            ForEach(items) { item in
+                switch item {
+                case .own(let memo):
+                    ownMemoRow(memo)
+                case .other(let entity):
+                    SpaceMemoCard(
+                        entity: entity,
+                        preview: store.facade.previewContent(markdown: entity.content),
+                        onResolveConflict: { conflictEntity = entity }
+                    )
+                }
             }
         }
     }
@@ -319,13 +330,6 @@ private struct PersonalMemoCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(KubusColors.cardSurface(for: colorScheme))
         .clipShape(RoundedRectangle(cornerRadius: KubusRadius.lg))
-        .overlay(
-            RoundedRectangle(cornerRadius: KubusRadius.lg)
-                .strokeBorder(
-                    KubusColors.outline(for: colorScheme).opacity(colorScheme == .dark ? 0.55 : 0),
-                    lineWidth: 0.75
-                )
-        )
     }
 }
 
@@ -367,13 +371,6 @@ private struct SpaceMemoCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(KubusColors.cardSurface(for: colorScheme))
         .clipShape(RoundedRectangle(cornerRadius: KubusRadius.lg))
-        .overlay(
-            RoundedRectangle(cornerRadius: KubusRadius.lg)
-                .strokeBorder(
-                    KubusColors.outline(for: colorScheme).opacity(colorScheme == .dark ? 0.55 : 0),
-                    lineWidth: 0.75
-                )
-        )
     }
 }
 

@@ -2,6 +2,38 @@ import Foundation
 import Observation
 import KubusShared
 
+enum SpaceFeedItem: Identifiable {
+    case own(MemoEntity)
+    case other(SpaceMemoEntity)
+
+    var id: String {
+        switch self {
+        case .own(let memo):
+            return "own:\(memo.identifier)"
+        case .other(let entity):
+            return "space:\(entity.remoteId)"
+        }
+    }
+
+    var pinned: Bool {
+        switch self {
+        case .own(let memo):
+            return memo.pinned
+        case .other(let entity):
+            return entity.pinned
+        }
+    }
+
+    var epochMillis: Int64 {
+        switch self {
+        case .own(let memo):
+            return memo.date.toEpochMilliseconds()
+        case .other(let entity):
+            return entity.date.toEpochMilliseconds()
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class KubusAppStore {
@@ -49,8 +81,48 @@ final class KubusAppStore {
     }
 
     var filteredPersonalMemos: [MemoEntity] {
-        guard let tag = selectedTag, !tag.isEmpty else { return memos }
-        return memos.filter { $0.content.localizedCaseInsensitiveContains("#\(tag)") }
+        let personal = memos.filter { memo in
+            guard let space = memo.space else { return true }
+            return space.isEmpty
+        }
+        let tagged: [MemoEntity]
+        if let tag = selectedTag, !tag.isEmpty {
+            tagged = personal.filter { $0.content.localizedCaseInsensitiveContains("#\(tag)") }
+        } else {
+            tagged = personal
+        }
+        return tagged.sorted { lhs, rhs in
+            if lhs.pinned != rhs.pinned { return lhs.pinned && !rhs.pinned }
+            return lhs.date.toEpochMilliseconds() > rhs.date.toEpochMilliseconds()
+        }
+    }
+
+    func filteredSpaceFeedItems(for space: MemoSpace) -> [SpaceFeedItem] {
+        let ownInSpace = memos.filter { $0.space == space.name }
+        let ownRemoteIds = Set(ownInSpace.compactMap { $0.remoteId })
+        let othersInSpace = spaceMemos.filter { !ownRemoteIds.contains($0.remoteId) }
+
+        let combined: [SpaceFeedItem] =
+            ownInSpace.map { .own($0) } + othersInSpace.map { .other($0) }
+
+        let tagged: [SpaceFeedItem]
+        if let tag = selectedTag, !tag.isEmpty {
+            tagged = combined.filter { item in
+                switch item {
+                case .own(let memo):
+                    return memo.content.localizedCaseInsensitiveContains("#\(tag)")
+                case .other(let entity):
+                    return entity.content.localizedCaseInsensitiveContains("#\(tag)")
+                }
+            }
+        } else {
+            tagged = combined
+        }
+
+        return tagged.sorted { lhs, rhs in
+            if lhs.pinned != rhs.pinned { return lhs.pinned && !rhs.pinned }
+            return lhs.epochMillis > rhs.epochMillis
+        }
     }
 
     private func startObserving() {
@@ -89,6 +161,9 @@ final class KubusAppStore {
         tags = (try? await facade.listTags()) ?? []
         if isRemoteAccount {
             await loadSpaces()
+            if let space = selectedSpace {
+                await loadSpaceMemos(space)
+            }
         }
         await loadResources()
     }
