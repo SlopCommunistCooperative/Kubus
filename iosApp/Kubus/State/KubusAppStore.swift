@@ -25,7 +25,7 @@ final class KubusAppStore {
     var isLoadingSpaces: Bool = false
     var errorBanner: String? = nil
 
-    private var handles: [KubusFlowHandle] = []
+    nonisolated(unsafe) private var handles: [KubusFlowHandle] = []
 
     init(
         facade: IosAppFacade = IosAppFacade(

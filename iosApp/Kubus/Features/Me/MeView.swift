@@ -107,9 +107,9 @@ struct MeView: View {
     private func accountTitle(_ account: Account) -> String {
         switch account {
         case let v0 as Account.MemosV0:
-            return MemosAccountKt.displayTitle(v0.info)
+            return v0.info.name.isEmpty ? v0.info.host : v0.info.name
         case let v1 as Account.MemosV1:
-            return MemosAccountKt.displayTitle(v1.info)
+            return v1.info.name.isEmpty ? v1.info.host : v1.info.name
         default:
             return "Local Account"
         }

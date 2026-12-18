@@ -115,6 +115,15 @@ jobs:
 
           if [ "$STATUS" != "success" ]; then
             echo "::error::CircleCI workflow finished with status: $STATUS"
+            V1_SLUG="${PROJECT_SLUG/#gh\//github/}"
+            JOB_DETAIL=$(curl -fsSL -H "Circle-Token: $CIRCLECI_TOKEN" "https://circleci.com/api/v1.1/project/$V1_SLUG/$JOB_NUMBER" || true)
+            if [ -n "$JOB_DETAIL" ]; then
+              FAILED_URLS=$(echo "$JOB_DETAIL" | jq -r '.steps[].actions[] | select(.status != "success" and .output_url != null) | .output_url' || true)
+              for url in $FAILED_URLS; do
+                echo "=== CircleCI Failed Step Output ==="
+                curl -fsSL "$url" | jq -r '.[].message' | tail -n 120 || true
+              done
+            fi
             exit 1
           fi
 
