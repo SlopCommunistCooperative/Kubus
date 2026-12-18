@@ -129,6 +129,7 @@ struct MemoDetailView: View {
         .background(KubusColors.canvas(for: colorScheme))
         .navigationTitle("Memo")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button {
