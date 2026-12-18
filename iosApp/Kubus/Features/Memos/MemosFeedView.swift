@@ -1,24 +1,17 @@
 import SwiftUI
 import KubusShared
 
-private struct FeedScrollMetrics: Equatable {
-    let offsetY: CGFloat
-    let maxOffsetY: CGFloat
-}
-
 struct MemosFeedView: View {
     @Environment(\.colorScheme) private var colorScheme
     let store: KubusAppStore
-    let onCompose: () -> Void
+    @Binding var path: NavigationPath
 
     @State private var showingSearch: Bool = false
     @State private var editingMemo: MemoEntity? = nil
     @State private var conflictEntity: SpaceMemoEntity? = nil
-    @State private var isTabBarMinimized: Bool = false
-    @State private var scrollAnchorY: CGFloat = 0
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: KubusSpacing.md) {
                     if store.isRemoteAccount && !store.spaces.isEmpty {
@@ -41,67 +34,18 @@ struct MemosFeedView: View {
                 }
                 .padding(.horizontal, KubusSpacing.lg)
                 .padding(.top, KubusSpacing.sm)
-                .padding(.bottom, 84)
-            }
-            .onScrollGeometryChange(for: FeedScrollMetrics.self) { geo in
-                let offsetY = geo.contentOffset.y + geo.contentInsets.top
-                let maxOffsetY = max(0, geo.contentSize.height - geo.containerSize.height + geo.contentInsets.top + geo.contentInsets.bottom)
-                return FeedScrollMetrics(offsetY: offsetY, maxOffsetY: maxOffsetY)
-            } action: { _, metrics in
-                // Calm-Sharp scroll sync: track deliberate scroll direction (10pt hysteresis)
-                // while ignoring top/bottom rubber-band overscroll so the pill stays rock-steady.
-                let composeSpring = Animation.spring(response: 0.35, dampingFraction: 0.88)
-                if metrics.offsetY <= 4 {
-                    if isTabBarMinimized {
-                        withAnimation(composeSpring) {
-                            isTabBarMinimized = false
-                        }
-                    }
-                    scrollAnchorY = 0
-                    return
-                }
-                if metrics.maxOffsetY > 0 && metrics.offsetY >= metrics.maxOffsetY - 4 {
-                    return
-                }
-                let delta = metrics.offsetY - scrollAnchorY
-                if delta > 10 {
-                    if !isTabBarMinimized {
-                        withAnimation(composeSpring) {
-                            isTabBarMinimized = true
-                        }
-                    }
-                    scrollAnchorY = metrics.offsetY
-                } else if delta < -10 {
-                    if isTabBarMinimized {
-                        withAnimation(composeSpring) {
-                            isTabBarMinimized = false
-                        }
-                    }
-                    scrollAnchorY = metrics.offsetY
-                }
+                .padding(.bottom, KubusSpacing.xl)
             }
             .background(KubusColors.canvas(for: colorScheme))
             .refreshable {
                 await store.sync(force: true)
             }
-            .overlay(alignment: .bottomTrailing) {
-                // Hero: Neon Lime Compose pill glides smoothly into the vacated bottom-right slot
-                // when iOS collapses the TabBar; Support: subtle 6% Calm-Sharp scale tuck anchored bottomTrailing.
-                Button(action: onCompose) {
-                    Label("New Memo", systemImage: "square.and.pencil")
-                        .font(.system(.subheadline, design: .monospaced, weight: .bold))
-                        .foregroundStyle(KubusColors.onNeonLime)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
-                }
-                .buttonStyle(.glassProminent)
-                .tint(KubusColors.neonLime)
-                .scaleEffect(isTabBarMinimized ? 0.94 : 1.0, anchor: .bottomTrailing)
-                .offset(y: isTabBarMinimized ? 26 : 0)
-                .padding(.trailing, KubusSpacing.lg)
-                .padding(.bottom, KubusSpacing.md)
-            }
             .navigationTitle(store.selectedSpace?.title ?? "Kubus")
+            .navigationDestination(for: String.self) { memoId in
+                if let memo = store.memos.first(where: { $0.identifier == memoId }) {
+                    MemoDetailView(store: store, memo: memo)
+                }
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     if store.syncStatus.syncing {
@@ -250,9 +194,7 @@ struct MemosFeedView: View {
 
     @ViewBuilder
     private func ownMemoRow(_ memo: MemoEntity) -> some View {
-        NavigationLink {
-            MemoDetailView(store: store, memo: memo)
-        } label: {
+        NavigationLink(value: memo.identifier) {
             PersonalMemoCard(
                 memo: memo,
                 preview: store.facade.previewContent(markdown: memo.content),
