@@ -51,8 +51,8 @@ struct MemoDetailView: View {
                     if !attachments.isEmpty {
                         MemoAttachmentsView(
                             items: attachments,
-                            accessToken: store.facade.activeAccessToken(),
-                            activeHost: store.facade.activeHost(),
+                            accessToken: store.activeAccessToken,
+                            activeHost: store.activeHost,
                             onSelect: { selectedAttachment = $0 }
                         )
                     }
@@ -182,8 +182,8 @@ struct MemoDetailView: View {
         .fullScreenCover(item: $selectedAttachment) { item in
             AttachmentLightboxView(
                 item: item,
-                accessToken: store.facade.activeAccessToken(),
-                activeHost: store.facade.activeHost()
+                accessToken: store.activeAccessToken,
+                activeHost: store.activeHost
             )
         }
     }

@@ -80,6 +80,26 @@ final class KubusAppStore {
         currentAccount?.accountKey() ?? ""
     }
 
+    var activeAccessToken: String? {
+        if let token = facade.activeAccessToken(), !token.isEmpty {
+            return token
+        }
+        if let info = currentAccount?.getAccountInfo(), !info.accessToken.isEmpty {
+            return info.accessToken
+        }
+        return nil
+    }
+
+    var activeHost: String? {
+        if let host = facade.activeHost(), !host.isEmpty {
+            return host
+        }
+        if let info = currentAccount?.getAccountInfo(), !info.host.isEmpty {
+            return info.host
+        }
+        return nil
+    }
+
     var filteredPersonalMemos: [MemoEntity] {
         let personal = memos.filter { memo in
             guard let space = memo.space else { return true }

@@ -51,23 +51,48 @@ final class KubusAttachmentLoader {
 
     func resolveURL(for item: KubusAttachmentItem, activeHost: String?) -> URL? {
         if let local = item.localUri, !local.isEmpty {
-            if let fileUrl = URL(string: local), fileUrl.isFileURL {
+            if let fileUrl = URL(string: local), fileUrl.isFileURL,
+               FileManager.default.fileExists(atPath: fileUrl.path) {
                 return fileUrl
             }
-            let pathUrl = URL(fileURLWithPath: local)
-            if FileManager.default.fileExists(atPath: pathUrl.path) {
-                return pathUrl
+            if FileManager.default.fileExists(atPath: local) {
+                return URL(fileURLWithPath: local)
             }
         }
         let raw = item.uri.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !raw.isEmpty else { return nil }
-        if let direct = URL(string: raw), direct.scheme != nil {
+        if let direct = makeEncodedURL(raw), direct.scheme != nil {
             return direct
         }
         if let host = activeHost, let hostUrl = URL(string: host) {
-            return URL(string: raw, relativeTo: hostUrl)?.absoluteURL
+            if let relative = URL(string: raw, relativeTo: hostUrl)?.absoluteURL {
+                return relative
+            }
+            if let encoded = raw.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+               let relative = URL(string: encoded, relativeTo: hostUrl)?.absoluteURL {
+                return relative
+            }
         }
-        return URL(string: raw)
+        return makeEncodedURL(raw)
+    }
+
+    private func makeEncodedURL(_ raw: String) -> URL? {
+        if let direct = URL(string: raw) {
+            return direct
+        }
+        if let encoded = raw.addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed) {
+            return URL(string: encoded)
+        }
+        return nil
+    }
+
+    private func effectivePort(for url: URL) -> Int? {
+        if let port = url.port { return port }
+        switch url.scheme?.lowercased() {
+        case "https": return 443
+        case "http": return 80
+        default: return nil
+        }
     }
 
     func loadData(
@@ -75,23 +100,31 @@ final class KubusAttachmentLoader {
         accessToken: String?,
         activeHost: String?
     ) async -> Data? {
-        guard let url = resolveURL(for: item, activeHost: activeHost) else { return nil }
+        guard let url = resolveURL(for: item, activeHost: activeHost) else {
+            NSLog("[KubusAttachment] invalid URL for id=%@ uri=%@ localUri=%@", item.id, item.uri, item.localUri ?? "nil")
+            return nil
+        }
         if url.isFileURL {
             return try? Data(contentsOf: url)
         }
         var request = URLRequest(url: url)
         if let token = accessToken, !token.isEmpty,
            let host = activeHost, let hostUrl = URL(string: host),
-           url.host == hostUrl.host && url.port == hostUrl.port {
+           url.host?.lowercased() == hostUrl.host?.lowercased(),
+           effectivePort(for: url) == effectivePort(for: hostUrl) {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
-        guard let (data, response) = try? await URLSession.shared.data(for: request) else {
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                NSLog("[KubusAttachment] HTTP %ld for url=%@", http.statusCode, url.absoluteString)
+                return nil
+            }
+            return data
+        } catch {
+            NSLog("[KubusAttachment] error=%@ url=%@", error.localizedDescription, url.absoluteString)
             return nil
         }
-        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-            return nil
-        }
-        return data
     }
 
     func loadImage(

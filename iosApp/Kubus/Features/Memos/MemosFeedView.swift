@@ -1,14 +1,22 @@
 import SwiftUI
 import KubusShared
 
+private struct FeedScrollMetrics: Equatable {
+    let offsetY: CGFloat
+    let maxOffsetY: CGFloat
+}
+
 struct MemosFeedView: View {
     @Environment(\.colorScheme) private var colorScheme
     let store: KubusAppStore
+    let onCompose: () -> Void
 
     @State private var showingSearch: Bool = false
     @State private var editingMemo: MemoEntity? = nil
     @State private var conflictEntity: SpaceMemoEntity? = nil
     @State private var selectedAttachment: KubusAttachmentItem? = nil
+    @State private var isTabBarMinimized: Bool = false
+    @State private var scrollAnchorY: CGFloat = 0
 
     var body: some View {
         NavigationStack {
@@ -34,11 +42,62 @@ struct MemosFeedView: View {
                 }
                 .padding(.horizontal, KubusSpacing.lg)
                 .padding(.top, KubusSpacing.sm)
-                .padding(.bottom, KubusSpacing.xl)
+                .padding(.bottom, 84)
+            }
+            .onScrollGeometryChange(for: FeedScrollMetrics.self) { geo in
+                let offsetY = geo.contentOffset.y + geo.contentInsets.top
+                let maxOffsetY = max(0, geo.contentSize.height - geo.containerSize.height + geo.contentInsets.top + geo.contentInsets.bottom)
+                return FeedScrollMetrics(offsetY: offsetY, maxOffsetY: maxOffsetY)
+            } action: { _, metrics in
+                // Ignore elastic rubber-band overscroll at top/bottom to prevent bounce jitter.
+                if metrics.offsetY <= 4 {
+                    if isTabBarMinimized {
+                        withAnimation(.spring(duration: 0.30, bounce: 0.0)) {
+                            isTabBarMinimized = false
+                        }
+                    }
+                    scrollAnchorY = 0
+                    return
+                }
+                if metrics.maxOffsetY > 0 && metrics.offsetY >= metrics.maxOffsetY - 4 {
+                    return
+                }
+                let delta = metrics.offsetY - scrollAnchorY
+                if delta > 28 {
+                    if !isTabBarMinimized {
+                        withAnimation(.spring(duration: 0.30, bounce: 0.0)) {
+                            isTabBarMinimized = true
+                        }
+                    }
+                    scrollAnchorY = metrics.offsetY
+                } else if delta < -28 {
+                    if isTabBarMinimized {
+                        withAnimation(.spring(duration: 0.30, bounce: 0.0)) {
+                            isTabBarMinimized = false
+                        }
+                    }
+                    scrollAnchorY = metrics.offsetY
+                }
             }
             .background(KubusColors.canvas(for: colorScheme))
             .refreshable {
                 await store.sync(force: true)
+            }
+            .overlay(alignment: .bottomTrailing) {
+                // Compact Neon Lime Compose pill — lives only on root feed (never on MemoDetailView)
+                // and glides down smoothly into the vacated bottom-right space when TabBar minimizes.
+                Button(action: onCompose) {
+                    Label("New Memo", systemImage: "square.and.pencil")
+                        .font(.system(.subheadline, design: .monospaced, weight: .bold))
+                        .foregroundStyle(KubusColors.onNeonLime)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                }
+                .buttonStyle(.glassProminent)
+                .tint(KubusColors.neonLime)
+                .padding(.trailing, KubusSpacing.lg)
+                .padding(.bottom, KubusSpacing.md)
+                .offset(y: isTabBarMinimized ? 36 : 0)
             }
             .navigationTitle(store.selectedSpace?.title ?? "Kubus")
             .toolbar {
@@ -82,8 +141,8 @@ struct MemosFeedView: View {
             .fullScreenCover(item: $selectedAttachment) { item in
                 AttachmentLightboxView(
                     item: item,
-                    accessToken: store.facade.activeAccessToken(),
-                    activeHost: store.facade.activeHost()
+                    accessToken: store.activeAccessToken,
+                    activeHost: store.activeHost
                 )
             }
         }
@@ -202,8 +261,8 @@ struct MemosFeedView: View {
             PersonalMemoCard(
                 memo: memo,
                 preview: store.facade.previewContent(markdown: memo.content),
-                accessToken: store.facade.activeAccessToken(),
-                activeHost: store.facade.activeHost(),
+                accessToken: store.activeAccessToken,
+                activeHost: store.activeHost,
                 onSelectAttachment: { selectedAttachment = $0 }
             )
         }
@@ -251,8 +310,8 @@ struct MemosFeedView: View {
                     SpaceMemoCard(
                         entity: entity,
                         preview: store.facade.previewContent(markdown: entity.content),
-                        accessToken: store.facade.activeAccessToken(),
-                        activeHost: store.facade.activeHost(),
+                        accessToken: store.activeAccessToken,
+                        activeHost: store.activeHost,
                         onSelectAttachment: { selectedAttachment = $0 },
                         onResolveConflict: { conflictEntity = entity }
                     )
