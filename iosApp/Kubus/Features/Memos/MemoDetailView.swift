@@ -12,6 +12,7 @@ struct MemoDetailView: View {
     @State private var isLoadingComments: Bool = false
     @State private var showingEditor: Bool = false
     @State private var showingCommentSheet: Bool = false
+    @State private var selectedAttachment: KubusAttachmentItem? = nil
 
     var body: some View {
         ScrollView {
@@ -24,7 +25,7 @@ struct MemoDetailView: View {
 
                         if memo.pinned {
                             KubusStatusBadge(
-                                text: "PINNED",
+                                text: String(localized: "PINNED"),
                                 background: KubusColors.primary(for: colorScheme),
                                 foreground: KubusColors.onPrimary(for: colorScheme)
                             )
@@ -39,10 +40,22 @@ struct MemoDetailView: View {
                         )
                     }
 
-                    Text(markdownAttributed(memo.content))
-                        .font(.body)
-                        .foregroundStyle(KubusColors.ink(for: colorScheme))
-                        .textSelection(.enabled)
+                    if !memo.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Text(markdownAttributed(memo.content))
+                            .font(.body)
+                            .foregroundStyle(KubusColors.ink(for: colorScheme))
+                            .textSelection(.enabled)
+                    }
+
+                    let attachments = memo.resources.map(KubusAttachmentItem.init)
+                    if !attachments.isEmpty {
+                        MemoAttachmentsView(
+                            items: attachments,
+                            accessToken: store.facade.activeAccessToken(),
+                            activeHost: store.facade.activeHost(),
+                            onSelect: { selectedAttachment = $0 }
+                        )
+                    }
 
                     if let loc = memo.location {
                         HStack(spacing: 6) {
@@ -87,7 +100,7 @@ struct MemoDetailView: View {
                             ForEach(comments, id: \.remoteId) { comment in
                                 VStack(alignment: .leading, spacing: KubusSpacing.xs) {
                                     HStack {
-                                        Text(comment.creator?.name ?? "Member")
+                                        Text(comment.creator?.name ?? String(localized: "Member"))
                                             .font(.system(.caption, design: .monospaced, weight: .bold))
                                             .foregroundStyle(KubusColors.primary(for: colorScheme))
                                         Spacer()
@@ -165,6 +178,13 @@ struct MemoDetailView: View {
                     Task { await loadComments(remoteId: remoteId) }
                 }
             }
+        }
+        .fullScreenCover(item: $selectedAttachment) { item in
+            AttachmentLightboxView(
+                item: item,
+                accessToken: store.facade.activeAccessToken(),
+                activeHost: store.facade.activeHost()
+            )
         }
     }
 

@@ -1,0 +1,81 @@
+/* Tabs & Shell */
+"Memos" = "Memos";
+"Gallery" = "Gallery";
+"Me" = "Me";
+"New Memo" = "New Memo";
+"Personal" = "Personal";
+
+/* Feed & Actions */
+"No Notes Yet" = "No Notes Yet";
+"Tap New Memo to capture your first note." = "Tap New Memo to capture your first note.";
+"No Notes in %@" = "No Notes in %@";
+"Pull to refresh or post a shared note to this Space." = "Pull to refresh or post a shared note to this Space.";
+"Search Memos" = "Search Memos";
+"Sync" = "Sync";
+"PINNED" = "PINNED";
+"LOCAL" = "LOCAL";
+"PENDING" = "PENDING";
+"%lld PENDING" = "%lld PENDING";
+"Edit" = "Edit";
+"Pin" = "Pin";
+"Unpin" = "Unpin";
+"Archive" = "Archive";
+"Delete" = "Delete";
+"Resolve" = "Resolve";
+
+/* Detail & Comments */
+"Memo" = "Memo";
+"COMMENTS" = "COMMENTS";
+"Reply" = "Reply";
+"No comments yet." = "No comments yet.";
+"Member" = "Member";
+"Audience" = "Audience";
+"Cancel" = "Cancel";
+"Post" = "Post";
+
+/* Editor & Conflicts */
+"Edit Memo" = "Edit Memo";
+"Close" = "Close";
+"Write" = "Write";
+"Preview" = "Preview";
+"Mode" = "Mode";
+"Resolving posting destination…" = "Resolving posting destination…";
+"Attach Image" = "Attach Image";
+"Resolve Conflict" = "Resolve Conflict";
+"Apply" = "Apply";
+"Server" = "Server";
+"Mine" = "Mine";
+"Both" = "Both";
+
+/* Search */
+"Search" = "Search";
+"Include Archived" = "Include Archived";
+"Done" = "Done";
+"No Results" = "No Results";
+"Try a different keyword or include archived notes." = "Try a different keyword or include archived notes.";
+
+/* Gallery & Lightbox */
+"No Attachments" = "No Attachments";
+"Images and files attached to your memos will appear here." = "Images and files attached to your memos will appear here.";
+"Unable to Load Image" = "Unable to Load Image";
+"Open or Share File" = "Open or Share File";
+
+/* Auth & Me */
+"Add Account" = "Add Account";
+"Connect to your Memos instance" = "Connect to your Memos instance";
+"Write shared Markdown notes in Spaces or keep personal notes offline on this device." = "Write shared Markdown notes in Spaces or keep personal notes offline on this device.";
+"Access Token" = "Access Token";
+"Account Label (Optional)" = "Account Label (Optional)";
+"Sign In" = "Sign In";
+"Continue with Local Account" = "Continue with Local Account";
+"Newer Memos Version" = "Newer Memos Version";
+"Continue Anyway" = "Continue Anyway";
+"Local Account" = "Local Account";
+"On-device only" = "On-device only";
+"Sync Status" = "Sync Status";
+"Sync Now" = "Sync Now";
+"Accounts" = "Accounts";
+"About Kubus" = "About Kubus";
+"Version" = "Version";
+"Core" = "Core";
+"Design" = "Design";

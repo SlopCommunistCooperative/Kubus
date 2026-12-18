@@ -8,6 +8,7 @@ struct MemosFeedView: View {
     @State private var showingSearch: Bool = false
     @State private var editingMemo: MemoEntity? = nil
     @State private var conflictEntity: SpaceMemoEntity? = nil
+    @State private var selectedAttachment: KubusAttachmentItem? = nil
 
     var body: some View {
         NavigationStack {
@@ -47,7 +48,7 @@ struct MemosFeedView: View {
                             .controlSize(.small)
                     } else if store.syncStatus.unsyncedCount > 0 {
                         KubusStatusBadge(
-                            text: "\(store.syncStatus.unsyncedCount) PENDING",
+                            text: String(localized: "\(Int(store.syncStatus.unsyncedCount)) PENDING"),
                             background: KubusColors.neonLime,
                             foreground: KubusColors.onNeonLime
                         )
@@ -78,6 +79,13 @@ struct MemosFeedView: View {
             .sheet(item: $conflictEntity) { entity in
                 SpaceConflictResolverView(store: store, entity: entity)
             }
+            .fullScreenCover(item: $selectedAttachment) { item in
+                AttachmentLightboxView(
+                    item: item,
+                    accessToken: store.facade.activeAccessToken(),
+                    activeHost: store.facade.activeHost()
+                )
+            }
         }
     }
 
@@ -85,7 +93,7 @@ struct MemosFeedView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: KubusSpacing.sm) {
-                    spacePill(title: "Personal", isSelected: store.selectedSpace == nil) {
+                    spacePill(title: String(localized: "Personal"), isSelected: store.selectedSpace == nil) {
                         Task {
                             withAnimation(KubusMotion.heroChrome) {
                                 store.selectedSpace = nil
@@ -187,7 +195,13 @@ struct MemosFeedView: View {
         NavigationLink {
             MemoDetailView(store: store, memo: memo)
         } label: {
-            PersonalMemoCard(memo: memo, preview: store.facade.previewContent(markdown: memo.content))
+            PersonalMemoCard(
+                memo: memo,
+                preview: store.facade.previewContent(markdown: memo.content),
+                accessToken: store.facade.activeAccessToken(),
+                activeHost: store.facade.activeHost(),
+                onSelectAttachment: { selectedAttachment = $0 }
+            )
         }
         .buttonStyle(.plain)
         .contextMenu {
@@ -233,6 +247,9 @@ struct MemosFeedView: View {
                     SpaceMemoCard(
                         entity: entity,
                         preview: store.facade.previewContent(markdown: entity.content),
+                        accessToken: store.facade.activeAccessToken(),
+                        activeHost: store.facade.activeHost(),
+                        onSelectAttachment: { selectedAttachment = $0 },
                         onResolveConflict: { conflictEntity = entity }
                     )
                 }
@@ -265,6 +282,9 @@ private struct PersonalMemoCard: View {
     @Environment(\.colorScheme) private var colorScheme
     let memo: MemoEntity
     let preview: IosMemoPreview
+    let accessToken: String?
+    let activeHost: String?
+    let onSelectAttachment: (KubusAttachmentItem) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: KubusSpacing.sm) {
@@ -275,7 +295,7 @@ private struct PersonalMemoCard: View {
 
                 if memo.pinned {
                     KubusStatusBadge(
-                        text: "PINNED",
+                        text: String(localized: "PINNED"),
                         background: KubusColors.primary(for: colorScheme),
                         foreground: KubusColors.onPrimary(for: colorScheme)
                     )
@@ -283,7 +303,7 @@ private struct PersonalMemoCard: View {
 
                 if memo.needsSync {
                     KubusStatusBadge(
-                        text: "LOCAL",
+                        text: String(localized: "LOCAL"),
                         background: KubusColors.neonLime,
                         foreground: KubusColors.onNeonLime
                     )
@@ -296,10 +316,22 @@ private struct PersonalMemoCard: View {
                     .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))
             }
 
-            Text(markdownAttributed(preview.text))
-                .font(.body)
-                .foregroundStyle(KubusColors.ink(for: colorScheme))
-                .multilineTextAlignment(.leading)
+            if !preview.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Text(markdownAttributed(preview.text))
+                    .font(.body)
+                    .foregroundStyle(KubusColors.ink(for: colorScheme))
+                    .multilineTextAlignment(.leading)
+            }
+
+            let attachments = memo.resources.map(KubusAttachmentItem.init)
+            if !attachments.isEmpty {
+                MemoAttachmentsView(
+                    items: attachments,
+                    accessToken: accessToken,
+                    activeHost: activeHost,
+                    onSelect: onSelectAttachment
+                )
+            }
 
             if let loc = memo.location {
                 HStack(spacing: 4) {
@@ -321,6 +353,9 @@ private struct SpaceMemoCard: View {
     @Environment(\.colorScheme) private var colorScheme
     let entity: SpaceMemoEntity
     let preview: IosMemoPreview
+    let accessToken: String?
+    let activeHost: String?
+    let onSelectAttachment: (KubusAttachmentItem) -> Void
     let onResolveConflict: () -> Void
 
     var body: some View {
@@ -346,10 +381,22 @@ private struct SpaceMemoCard: View {
                 }
             }
 
-            Text(markdownAttributed(preview.text))
-                .font(.body)
-                .foregroundStyle(KubusColors.ink(for: colorScheme))
-                .multilineTextAlignment(.leading)
+            if !preview.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Text(markdownAttributed(preview.text))
+                    .font(.body)
+                    .foregroundStyle(KubusColors.ink(for: colorScheme))
+                    .multilineTextAlignment(.leading)
+            }
+
+            let attachments = entity.parsedResources.map(KubusAttachmentItem.init)
+            if !attachments.isEmpty {
+                MemoAttachmentsView(
+                    items: attachments,
+                    accessToken: accessToken,
+                    activeHost: activeHost,
+                    onSelect: onSelectAttachment
+                )
+            }
         }
         .padding(KubusSpacing.lg)
         .frame(maxWidth: .infinity, alignment: .leading)

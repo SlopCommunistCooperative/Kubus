@@ -114,7 +114,7 @@ struct MeView: View {
         case let v1 as Account.MemosV1:
             return v1.info.name.isEmpty ? v1.info.host : v1.info.name
         default:
-            return "Local Account"
+            return String(localized: "Local Account")
         }
     }
 
@@ -125,7 +125,7 @@ struct MeView: View {
         case let v1 as Account.MemosV1:
             return v1.info.host
         default:
-            return "On-device only"
+            return String(localized: "On-device only")
         }
     }
 }

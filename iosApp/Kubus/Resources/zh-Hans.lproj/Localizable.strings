@@ -1,0 +1,81 @@
+/* Tabs & Shell */
+"Memos" = "笔记";
+"Gallery" = "画廊";
+"Me" = "我的";
+"New Memo" = "写笔记";
+"Personal" = "个人";
+
+/* Feed & Actions */
+"No Notes Yet" = "还没有笔记";
+"Tap New Memo to capture your first note." = "点击「写笔记」记录你的第一条想法。";
+"No Notes in %@" = "「%@」暂无笔记";
+"Pull to refresh or post a shared note to this Space." = "下拉刷新，或在此空间发布一条共享笔记。";
+"Search Memos" = "搜索笔记";
+"Sync" = "同步";
+"PINNED" = "置顶";
+"LOCAL" = "本地";
+"PENDING" = "待同步";
+"%lld PENDING" = "%lld 条待同步";
+"Edit" = "编辑";
+"Pin" = "置顶";
+"Unpin" = "取消置顶";
+"Archive" = "归档";
+"Delete" = "删除";
+"Resolve" = "解决冲突";
+
+/* Detail & Comments */
+"Memo" = "笔记详情";
+"COMMENTS" = "评论";
+"Reply" = "回复";
+"No comments yet." = "暂无评论。";
+"Member" = "成员";
+"Audience" = "可见范围";
+"Cancel" = "取消";
+"Post" = "发布";
+
+/* Editor & Conflicts */
+"Edit Memo" = "编辑笔记";
+"Close" = "关闭";
+"Write" = "编辑";
+"Preview" = "预览";
+"Mode" = "模式";
+"Resolving posting destination…" = "正在确认发布位置…";
+"Attach Image" = "添加图片";
+"Resolve Conflict" = "解决冲突";
+"Apply" = "应用";
+"Server" = "服务器";
+"Mine" = "本地";
+"Both" = "两者都保留";
+
+/* Search */
+"Search" = "搜索";
+"Include Archived" = "包含已归档";
+"Done" = "完成";
+"No Results" = "未找到结果";
+"Try a different keyword or include archived notes." = "换个关键词试试，或勾选包含已归档笔记。";
+
+/* Gallery & Lightbox */
+"No Attachments" = "暂无附件";
+"Images and files attached to your memos will appear here." = "笔记中的图片和文件附件会显示在这里。";
+"Unable to Load Image" = "无法加载图片";
+"Open or Share File" = "打开或分享文件";
+
+/* Auth & Me */
+"Add Account" = "添加账号";
+"Connect to your Memos instance" = "连接到你的 Memos 服务器";
+"Write shared Markdown notes in Spaces or keep personal notes offline on this device." = "在共享空间记录 Markdown 笔记，或在本地离线保存个人笔记。";
+"Access Token" = "访问令牌 (Access Token)";
+"Account Label (Optional)" = "账号备注（可选）";
+"Sign In" = "登录";
+"Continue with Local Account" = "使用本地离线账号";
+"Newer Memos Version" = "检测到更新的 Memos 版本";
+"Continue Anyway" = "仍然继续";
+"Local Account" = "本地账号";
+"On-device only" = "仅保存在本机";
+"Sync Status" = "同步状态";
+"Sync Now" = "立即同步";
+"Accounts" = "账号管理";
+"About Kubus" = "关于 Kubus";
+"Version" = "版本";
+"Core" = "核心";
+"Design" = "设计";
