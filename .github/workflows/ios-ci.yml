@@ -17,11 +17,22 @@ on:
 jobs:
   build-ios:
     name: Build KubusShared XCFramework & SwiftUI iOS App
-    runs-on: macos-26
+    runs-on: macos-15
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Select latest Xcode 26+
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          TARGET_XCODE=$(ls -d /Applications/Xcode_27*.app /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$TARGET_XCODE" ]; then
+            echo "Selecting $TARGET_XCODE"
+            sudo xcode-select -s "$TARGET_XCODE/Contents/Developer"
+          fi
+          xcodebuild -version
+          xcodebuild -showsdks
 
       - name: Set up JDK 17 (Temurin)
         uses: actions/setup-java@v4
@@ -41,11 +52,6 @@ jobs:
       - name: Generate Xcode project
         working-directory: iosApp
         run: xcodegen generate
-
-      - name: Show Xcode & SDK versions
-        run: |
-          xcodebuild -version
-          xcodebuild -showsdks
 
       - name: Build Kubus iOS (Simulator)
         run: |
