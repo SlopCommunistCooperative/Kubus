@@ -20,15 +20,18 @@ final class KubusAppStore {
     var syncStatus: SyncStatus = SyncStatus(
         syncing: false,
         unsyncedCount: 0,
-        errorMessage: nil,
-        conflictCount: 0
+        errorMessage: nil
     )
     var isLoadingSpaces: Bool = false
     var errorBanner: String? = nil
 
     private var handles: [KubusFlowHandle] = []
 
-    init(facade: IosAppFacade = IosAppFacade()) {
+    init(
+        facade: IosAppFacade = IosAppFacade(
+            graph: IosSharedGraphFactory.shared.create(strings: DefaultAppStrings.shared)
+        )
+    ) {
         self.facade = facade
         startObserving()
     }
