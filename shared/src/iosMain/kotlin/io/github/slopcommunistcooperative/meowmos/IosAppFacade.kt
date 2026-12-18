@@ -21,6 +21,7 @@ import io.github.slopcommunistcooperative.meowmos.data.platform.AppStrings
 import io.github.slopcommunistcooperative.meowmos.data.platform.DefaultAppStrings
 import io.github.slopcommunistcooperative.meowmos.data.platform.IosHttpClientFactory
 import io.github.slopcommunistcooperative.meowmos.data.repository.HunkChoice
+import io.github.slopcommunistcooperative.meowmos.data.repository.MemosV1Repository
 import io.github.slopcommunistcooperative.meowmos.data.repository.SpaceMemoConflictMerger
 import io.github.slopcommunistcooperative.meowmos.data.repository.SyncingRepository
 import io.github.slopcommunistcooperative.meowmos.data.repository.ThreeWayMergeResult
@@ -78,8 +79,8 @@ class IosAppFacade(
     ) { accountKey ->
         val current = graph.accountService.currentAccount.first()
         if (current?.accountKey() != accountKey) return@MemoSpaceCache null
-        val syncing = graph.memoService.getRepository() as? SyncingRepository ?: return@MemoSpaceCache null
-        when (val res = syncing.listSpaces()) {
+        val remote = graph.accountService.getRemoteRepository() as? MemosV1Repository ?: return@MemoSpaceCache null
+        when (val res = remote.listSpaces()) {
             is ApiResult.Success -> res.data
             else -> null
         }
@@ -219,9 +220,9 @@ class IosAppFacade(
     }
 
     suspend fun listSpaces(): IosSpacesResult {
-        val syncing = graph.memoService.getRepository() as? SyncingRepository
+        val remote = graph.accountService.getRemoteRepository() as? MemosV1Repository
             ?: return IosSpacesResult(emptyList())
-        return when (val res = syncing.listSpaces()) {
+        return when (val res = remote.listSpaces()) {
             is ApiResult.Success -> {
                 val key = graph.accountService.currentAccount.first()?.accountKey()
                 if (key != null) {
@@ -247,7 +248,7 @@ class IosAppFacade(
 
     suspend fun listSpaceMemos(space: MemoSpace): List<SpaceMemoEntity> {
         val syncing = graph.memoService.getRepository() as? SyncingRepository ?: return emptyList()
-        syncing.syncSpaceMemos(space)
+        syncing.syncSpace(space)
         val key = graph.accountService.currentAccount.first()?.accountKey() ?: return emptyList()
         return graph.database.spaceMemoDao().getSpaceMemosForSync(key, space.name)
             .filter { !it.archived && !it.isDeleted }
@@ -268,7 +269,7 @@ class IosAppFacade(
             content = content,
             visibility = visibility,
             resources = attached,
-            tags = extractCustomTags(content),
+            tags = extractCustomTags(content).toList(),
             location = location,
             space = spaceName,
         )
@@ -292,7 +293,7 @@ class IosAppFacade(
             identifier = identifier,
             content = content,
             visibility = visibility,
-            tags = content?.let(::extractCustomTags),
+            tags = content?.let { extractCustomTags(it).toList() },
             pinned = pinned,
             location = if (locationChanged) MemoLocationChange(location) else null,
             space = spaceName,
