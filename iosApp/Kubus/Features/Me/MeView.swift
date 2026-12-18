@@ -92,7 +92,10 @@ struct MeView: View {
                 }
 
                 Section("About Kubus") {
-                    LabeledContent("Version", value: "2.4.0")
+                    LabeledContent(
+                        "Version",
+                        value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.5.0"
+                    )
                     LabeledContent("Core", value: "KubusShared (KMP)")
                     LabeledContent("Design", value: "Kubus Color × Liquid Glass")
                 }

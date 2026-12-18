@@ -6,6 +6,7 @@ import io.github.slopcommunistcooperative.meowmos.data.local.entity.ResourceEnti
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.SpaceMemoEntity
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
+import io.github.slopcommunistcooperative.meowmos.data.model.HomeFeedSelection
 import io.github.slopcommunistcooperative.meowmos.data.model.LocalAccount
 import io.github.slopcommunistcooperative.meowmos.data.model.Memo
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocation
@@ -17,6 +18,7 @@ import io.github.slopcommunistcooperative.meowmos.data.model.PlatformUri
 import io.github.slopcommunistcooperative.meowmos.data.model.SyncStatus
 import io.github.slopcommunistcooperative.meowmos.data.model.UserData
 import io.github.slopcommunistcooperative.meowmos.data.model.getErrorMessage
+import io.github.slopcommunistcooperative.meowmos.data.model.resolveHomeFeed
 import io.github.slopcommunistcooperative.meowmos.data.platform.AppStrings
 import io.github.slopcommunistcooperative.meowmos.data.platform.DefaultAppStrings
 import io.github.slopcommunistcooperative.meowmos.data.platform.IosHttpClientFactory
@@ -244,6 +246,42 @@ class IosAppFacade(
 
     suspend fun rememberSpace(accountKey: String, space: MemoSpace?) {
         graph.settingsDataStore.updateUserSettings(accountKey) { it.copy(lastMemoSpace = space) }
+    }
+
+    suspend fun cachedSpaces(accountKey: String): List<MemoSpace> {
+        val settings = graph.settingsDataStore.data.first()
+        return settings.usersList.firstOrNull { it.accountKey == accountKey }?.settings?.cachedMemoSpaces.orEmpty()
+    }
+
+    suspend fun resolveSavedHomeFeedSpace(
+        accountKey: String,
+        availableSpaces: List<MemoSpace>,
+        spacesConfirmedFromServer: Boolean,
+    ): MemoSpace? {
+        val settings = graph.settingsDataStore.data.first()
+        val userSettings = settings.usersList.firstOrNull { it.accountKey == accountKey }?.settings
+        val effectiveSpaces = if (availableSpaces.isNotEmpty()) availableSpaces else userSettings?.cachedMemoSpaces.orEmpty()
+        val resolved = resolveHomeFeed(
+            remoteAccount = true,
+            availableSpaces = effectiveSpaces,
+            selection = userSettings?.lastHomeFeed,
+            lastMemoSpace = userSettings?.lastMemoSpace,
+            spacesConfirmedFromServer = spacesConfirmedFromServer,
+        )
+        if (resolved.staleSpaceConfirmedRemoved) {
+            graph.settingsDataStore.updateUserSettings(accountKey) {
+                it.copy(lastHomeFeed = HomeFeedSelection.Personal)
+            }
+        }
+        return resolved.selectedSpace
+    }
+
+    suspend fun saveHomeFeedSpace(accountKey: String, space: MemoSpace?) {
+        val selection = space?.name?.takeIf { it.isNotBlank() }?.let { HomeFeedSelection.space(it) }
+            ?: HomeFeedSelection.Personal
+        graph.settingsDataStore.updateUserSettings(accountKey) {
+            it.copy(lastHomeFeed = selection)
+        }
     }
 
     suspend fun listSpaceMemos(space: MemoSpace): List<SpaceMemoEntity> {

@@ -141,7 +141,10 @@ final class KubusAppStore {
                     self.selectedTag = nil
                     self.spaces = []
                     self.spaceMemos = []
-                    Task { await self.refreshAccountData() }
+                    Task {
+                        await self.restoreSavedHomeFeed()
+                        await self.refreshAccountData()
+                    }
                 }
             }
         )
@@ -185,16 +188,51 @@ final class KubusAppStore {
         }
     }
 
+    func restoreSavedHomeFeed() async {
+        guard isRemoteAccount, !currentAccountKey.isEmpty else { return }
+        let cached = (try? await facade.cachedSpaces(accountKey: currentAccountKey)) ?? []
+        if !cached.isEmpty && spaces.isEmpty {
+            spaces = cached
+        }
+        let restored = try? await facade.resolveSavedHomeFeedSpace(
+            accountKey: currentAccountKey,
+            availableSpaces: spaces,
+            spacesConfirmedFromServer: false
+        )
+        selectedSpace = restored
+        if let restored {
+            await loadSpaceMemos(restored)
+        }
+    }
+
     func loadSpaces() async {
         isLoadingSpaces = true
         defer { isLoadingSpaces = false }
-        if let res = try? await facade.listSpaces() {
+        if let res = try? await facade.listSpaces(), res.errorMessage == nil {
             spaces = res.spaces
+            if !currentAccountKey.isEmpty {
+                let confirmed = try? await facade.resolveSavedHomeFeedSpace(
+                    accountKey: currentAccountKey,
+                    availableSpaces: res.spaces,
+                    spacesConfirmedFromServer: true
+                )
+                if selectedSpace?.name != confirmed?.name || selectedSpace?.title != confirmed?.title {
+                    selectedSpace = confirmed
+                }
+                if let confirmed {
+                    await loadSpaceMemos(confirmed)
+                } else {
+                    spaceMemos = []
+                }
+            }
         }
     }
 
     func selectSpace(_ space: MemoSpace?) async {
         selectedSpace = space
+        if isRemoteAccount && !currentAccountKey.isEmpty {
+            try? await facade.saveHomeFeedSpace(accountKey: currentAccountKey, space: space)
+        }
         if let space {
             await loadSpaceMemos(space)
         } else {

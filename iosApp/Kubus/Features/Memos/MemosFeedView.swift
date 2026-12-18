@@ -4,7 +4,6 @@ import KubusShared
 struct MemosFeedView: View {
     @Environment(\.colorScheme) private var colorScheme
     let store: KubusAppStore
-    let onCompose: () -> Void
 
     @State private var showingSearch: Bool = false
     @State private var editingMemo: MemoEntity? = nil
@@ -12,48 +11,33 @@ struct MemosFeedView: View {
 
     var body: some View {
         NavigationStack {
-            ZStack(alignment: .bottomTrailing) {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: KubusSpacing.md) {
-                        if store.isRemoteAccount && !store.spaces.isEmpty {
-                            spaceSwitcher
-                        }
-
-                        if store.selectedSpace == nil && !store.tags.isEmpty {
-                            tagFilterRail
-                        }
-
-                        if let err = store.errorBanner {
-                            errorCard(err)
-                        }
-
-                        if let space = store.selectedSpace {
-                            spaceFeedContent(space)
-                        } else {
-                            personalFeedContent
-                        }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: KubusSpacing.md) {
+                    if store.isRemoteAccount && !store.spaces.isEmpty {
+                        spaceSwitcher
                     }
-                    .padding(.horizontal, KubusSpacing.lg)
-                    .padding(.top, KubusSpacing.sm)
-                    .padding(.bottom, 88)
-                }
-                .background(KubusColors.canvas(for: colorScheme))
-                .refreshable {
-                    await store.sync(force: true)
-                }
 
-                // Floating Liquid Glass Compose action tinted with Kubus Neon Lime
-                Button(action: onCompose) {
-                    Label("New Memo", systemImage: "square.and.pencil")
-                        .font(.system(.subheadline, design: .monospaced, weight: .bold))
-                        .foregroundStyle(KubusColors.onNeonLime)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
+                    if store.selectedSpace == nil && !store.tags.isEmpty {
+                        tagFilterRail
+                    }
+
+                    if let err = store.errorBanner {
+                        errorCard(err)
+                    }
+
+                    if let space = store.selectedSpace {
+                        spaceFeedContent(space)
+                    } else {
+                        personalFeedContent
+                    }
                 }
-                .buttonStyle(.glassProminent)
-                .tint(KubusColors.neonLime)
-                .padding(.trailing, KubusSpacing.lg)
-                .padding(.bottom, KubusSpacing.lg)
+                .padding(.horizontal, KubusSpacing.lg)
+                .padding(.top, KubusSpacing.sm)
+                .padding(.bottom, KubusSpacing.xl)
+            }
+            .background(KubusColors.canvas(for: colorScheme))
+            .refreshable {
+                await store.sync(force: true)
             }
             .navigationTitle(store.selectedSpace?.title ?? "Kubus")
             .toolbar {

@@ -2,7 +2,7 @@ name: Kubus
 options:
   bundleIdPrefix: io.github.slopcommunistcooperative
   deploymentTarget:
-    iOS: "26.0"
+    iOS: "26.1"
   xcodeVersion: "26.0"
   createIntermediateGroups: true
 
@@ -20,15 +20,15 @@ targets:
   Kubus:
     type: application
     platform: iOS
-    deploymentTarget: "26.0"
+    deploymentTarget: "26.1"
     sources:
       - path: Kubus
     info:
       path: Kubus/Info.plist
       properties:
         CFBundleDisplayName: Kubus
-        CFBundleShortVersionString: "2.4.0"
-        CFBundleVersion: "59"
+        CFBundleShortVersionString: "2.5.0"
+        CFBundleVersion: "61"
         UILaunchScreen:
           UIColorName: ""
         UISupportedInterfaceOrientations:
@@ -41,8 +41,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.slopcommunistcooperative.meowmos.ios
-        MARKETING_VERSION: "2.4.0"
-        CURRENT_PROJECT_VERSION: "59"
+        MARKETING_VERSION: "2.5.0"
+        CURRENT_PROJECT_VERSION: "61"
         SWIFT_STRICT_CONCURRENCY: "minimal"
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
     dependencies:
