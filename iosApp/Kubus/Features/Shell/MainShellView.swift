@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import KubusShared
 
 enum KubusTab: Hashable {
@@ -15,6 +16,30 @@ struct MainShellView: View {
     @State private var memosPath = NavigationPath()
     @State private var showingComposer: Bool = false
 
+    private static let composeTabIcon: UIImage = {
+        let size = CGSize(width: 34, height: 34)
+        let renderer = UIGraphicsImageRenderer(size: size)
+        let image = renderer.image { _ in
+            UIColor(red: 0xB8 / 255.0, green: 0xFD / 255.0, blue: 0x4B / 255.0, alpha: 1.0).setFill()
+            UIBezierPath(ovalIn: CGRect(origin: .zero, size: size)).fill()
+
+            let config = UIImage.SymbolConfiguration(pointSize: 15, weight: .bold)
+            if let symbol = UIImage(systemName: "square.and.pencil", withConfiguration: config)?
+                .withTintColor(
+                    UIColor(red: 0x14 / 255.0, green: 0x14 / 255.0, blue: 0x14 / 255.0, alpha: 1.0),
+                    renderingMode: .alwaysOriginal
+                ) {
+                let symbolSize = symbol.size
+                let origin = CGPoint(
+                    x: (size.width - symbolSize.width) / 2,
+                    y: (size.height - symbolSize.height) / 2 - 0.5
+                )
+                symbol.draw(at: origin)
+            }
+        }
+        return image.withRenderingMode(.alwaysOriginal)
+    }()
+
     var body: some View {
         TabView(selection: $selectedTab) {
             Tab("Memos", systemImage: "note.text", value: .memos) {
@@ -29,11 +54,16 @@ struct MainShellView: View {
                 MeView(store: store)
             }
 
-            // Native iOS 26/27 detached circular Liquid Glass action button on the trailing edge.
-            // Keeps TabBar width identical across all tabs, collapses/expands with 100% native
-            // Liquid Glass physics, and never collides when the user manually expands the TabBar.
-            Tab("New Memo", systemImage: "square.and.pencil", value: .compose, role: .search) {
+            // Native iOS 26/27 detached circular Liquid Glass action button accented with
+            // Kubus Neon Lime (#B8FD4B) + #141414 ink rendered with .alwaysOriginal.
+            Tab(value: .compose, role: .search) {
                 Color.clear
+            } label: {
+                Label {
+                    Text("New Memo")
+                } icon: {
+                    Image(uiImage: Self.composeTabIcon)
+                }
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
