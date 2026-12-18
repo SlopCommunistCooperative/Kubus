@@ -1,5 +1,6 @@
-name: iOS Build & Verify
+name: iOS Build & IPA (Self-Hosted Mac)
 
+# Security: only run on trusted pushes to main or manual dispatch — NEVER on fork pull_request.
 on:
   push:
     branches: ["main"]
@@ -7,61 +8,90 @@ on:
       - "shared/**"
       - "iosApp/**"
       - ".github/workflows/ios-ci.yml"
-  pull_request:
-    paths:
-      - "shared/**"
-      - "iosApp/**"
-      - ".github/workflows/ios-ci.yml"
   workflow_dispatch:
 
+concurrency:
+  group: ios-self-hosted-build
+  cancel-in-progress: true
+
 jobs:
-  build-ios:
-    name: Build KubusShared XCFramework & SwiftUI iOS App
-    runs-on: macos-15
+  build-ios-ipa:
+    name: Build Unsigned iOS IPA (arm64)
+    runs-on: [self-hosted, macOS, ARM64]
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Select latest Xcode 26+
+      - name: Locate Xcode 26+ & JDK 17 (no sudo required)
         run: |
-          ls -d /Applications/Xcode*.app || true
-          TARGET_XCODE=$(ls -d /Applications/Xcode_27*.app /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          TARGET_XCODE=$(ls -d /Applications/Xcode_27*.app /Applications/Xcode_26*.app /Applications/Xcode.app 2>/dev/null | sort -V | tail -n 1 || true)
           if [ -n "$TARGET_XCODE" ]; then
-            echo "Selecting $TARGET_XCODE"
-            sudo xcode-select -s "$TARGET_XCODE/Contents/Developer"
+            echo "DEVELOPER_DIR=$TARGET_XCODE/Contents/Developer" >> "$GITHUB_ENV"
+            export DEVELOPER_DIR="$TARGET_XCODE/Contents/Developer"
           fi
           xcodebuild -version
-          xcodebuild -showsdks
 
-      - name: Set up JDK 17 (Temurin)
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
+          if [ -z "${JAVA_HOME:-}" ] || ! "$JAVA_HOME/bin/java" -version 2>&1 | grep -q '"17\.'; then
+            JDK17=$(/usr/libexec/java_home -v 17 2>/dev/null || true)
+            if [ -n "$JDK17" ]; then
+              echo "JAVA_HOME=$JDK17" >> "$GITHUB_ENV"
+              echo "$JDK17/bin" >> "$GITHUB_PATH"
+            fi
+          fi
+          java -version
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Build KubusShared Debug XCFramework
+      - name: Build KubusShared iosArm64 Framework
         run: |
           chmod +x gradlew
-          ./gradlew :shared:assembleKubusSharedDebugXCFramework --console=plain
-
-      - name: Install XcodeGen
-        run: brew install xcodegen
+          ./gradlew :shared:linkDebugFrameworkIosArm64 --console=plain
 
       - name: Generate Xcode project
         working-directory: iosApp
-        run: xcodegen generate
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            echo "xcodegen not found. Install once via: brew install xcodegen"
+            exit 1
+          fi
+          xcodegen generate
 
-      - name: Build Kubus iOS (Simulator)
+      - name: Build Unsigned Device App (iphoneos arm64)
         run: |
           xcodebuild clean build \
             -project iosApp/Kubus.xcodeproj \
             -scheme Kubus \
             -configuration Debug \
-            -destination "generic/platform=iOS Simulator" \
+            -sdk iphoneos \
+            -arch arm64 \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY=""
+
+      - name: Package Kubus-unsigned.ipa
+        run: |
+          APP_PATH="$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphoneos/Kubus.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "Kubus.app not found at $APP_PATH"
+            exit 1
+          fi
+          rm -rf "$RUNNER_TEMP/Payload" "$RUNNER_TEMP/Kubus-unsigned.ipa"
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R "$APP_PATH" "$RUNNER_TEMP/Payload/Kubus.app"
+          (cd "$RUNNER_TEMP" && zip -qry Kubus-unsigned.ipa Payload)
+          ls -lh "$RUNNER_TEMP/Kubus-unsigned.ipa"
+
+      - name: Upload Kubus-unsigned.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kubus-unsigned-ipa
+          path: ${{ runner.temp }}/Kubus-unsigned.ipa
+          retention-days: 14
+
+      - name: Clean up build artifacts & free disk space
+        if: always()
+        run: |
+          ./gradlew --stop || true
+          rm -rf "$RUNNER_TEMP/DerivedData" "$RUNNER_TEMP/Payload" "$RUNNER_TEMP/Kubus-unsigned.ipa"
+          rm -rf shared/build iosApp/Kubus.xcodeproj
+          df -h .
