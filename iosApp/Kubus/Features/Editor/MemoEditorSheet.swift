@@ -40,13 +40,13 @@ struct MemoEditorSheet: View {
                                 if visibility == .space { visibility = .private_ }
                             }
                             ForEach(store.spaces, id: \.name) { space in
-                                Button(space.displayName) {
+                                Button(space.title) {
                                     selectedSpace = space
                                     visibility = .space
                                 }
                             }
                         } label: {
-                            Label(selectedSpace?.displayName ?? "Personal", systemImage: selectedSpace == nil ? "person" : "person.2")
+                            Label(selectedSpace?.title ?? "Personal", systemImage: selectedSpace == nil ? "person" : "person.2")
                                 .font(.system(.caption, design: .monospaced, weight: .bold))
                                 .foregroundStyle(KubusColors.onPrimary(for: colorScheme))
                                 .padding(.horizontal, 10)

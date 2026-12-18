@@ -55,7 +55,7 @@ struct MemosFeedView: View {
                 .padding(.trailing, KubusSpacing.lg)
                 .padding(.bottom, KubusSpacing.lg)
             }
-            .navigationTitle(store.selectedSpace?.displayName ?? "Kubus")
+            .navigationTitle(store.selectedSpace?.title ?? "Kubus")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     if store.syncStatus.syncing {
@@ -102,17 +102,23 @@ struct MemosFeedView: View {
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: KubusSpacing.sm) {
                     spacePill(title: "Personal", isSelected: store.selectedSpace == nil) {
-                        withAnimation(KubusMotion.heroChrome) {
-                            Task { await store.selectSpace(nil) }
+                        Task {
+                            withAnimation(KubusMotion.heroChrome) {
+                                store.selectedSpace = nil
+                            }
+                            await store.selectSpace(nil)
                         }
                     }
                     ForEach(store.spaces, id: \.name) { space in
                         spacePill(
-                            title: space.displayName,
+                            title: space.title,
                             isSelected: store.selectedSpace?.name == space.name
                         ) {
-                            withAnimation(KubusMotion.heroChrome) {
-                                Task { await store.selectSpace(space) }
+                            Task {
+                                withAnimation(KubusMotion.heroChrome) {
+                                    store.selectedSpace = space
+                                }
+                                await store.selectSpace(space)
                             }
                         }
                     }
@@ -223,7 +229,7 @@ struct MemosFeedView: View {
     private func spaceFeedContent(_ space: MemoSpace) -> some View {
         if store.spaceMemos.isEmpty {
             ContentUnavailableView(
-                "No Notes in \(space.displayName)",
+                "No Notes in \(space.title)",
                 systemImage: "person.2",
                 description: Text("Pull to refresh or post a shared note to this Space.")
             )
