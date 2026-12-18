@@ -115,9 +115,11 @@ struct MemosFeedView: View {
                         }
                     }
                 }
-                .padding(.vertical, 2)
+                .padding(.vertical, 6)
+                .padding(.horizontal, 2)
             }
         }
+        .scrollClipDisabled()
     }
 
     private func spacePill(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
@@ -170,7 +172,9 @@ struct MemosFeedView: View {
                     .buttonStyle(.plain)
                 }
             }
+            .padding(.vertical, 4)
         }
+        .scrollClipDisabled()
     }
 
     @ViewBuilder
@@ -178,7 +182,7 @@ struct MemosFeedView: View {
         let items = store.filteredPersonalMemos
         if items.isEmpty {
             ContentUnavailableView(
-                "No Memos Yet",
+                "No Notes Yet",
                 systemImage: "note.text",
                 description: Text("Tap New Memo to capture your first note.")
             )
