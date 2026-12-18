@@ -65,7 +65,7 @@ struct SpaceConflictResolverView: View {
             KubusStatusBadge(
                 text: "CONFLICT #\(index + 1)",
                 background: KubusColors.error(for: colorScheme),
-                foreground: .white
+                foreground: KubusColors.onError(for: colorScheme)
             )
 
             Text("Server:\n\(conflict.remoteLines.joined(separator: "\n"))")

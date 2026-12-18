@@ -42,6 +42,8 @@ struct CommentSheetView: View {
 
                 TextEditor(text: $content)
                     .font(.body)
+                    .foregroundStyle(KubusColors.ink(for: colorScheme))
+                    .scrollContentBackground(.hidden)
                     .padding(KubusSpacing.md)
                     .background(KubusColors.cardSurface(for: colorScheme))
                     .clipShape(RoundedRectangle(cornerRadius: KubusRadius.md))

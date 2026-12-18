@@ -134,7 +134,7 @@ struct MemosFeedView: View {
                 .font(.system(.subheadline, design: .monospaced, weight: isSelected ? .bold : .medium))
                 .foregroundStyle(
                     isSelected
-                        ? KubusColors.onPrimary(for: colorScheme)
+                        ? KubusColors.onGlassTintPrimary(for: colorScheme)
                         : KubusColors.ink(for: colorScheme)
                 )
                 .padding(.horizontal, 14)
@@ -143,7 +143,7 @@ struct MemosFeedView: View {
         .buttonStyle(.plain)
         .glassEffect(
             isSelected
-                ? .regular.tint(KubusColors.primary(for: colorScheme)).interactive()
+                ? .regular.tint(KubusColors.glassTintPrimary(for: colorScheme)).interactive()
                 : .regular.interactive(),
             in: .capsule
         )
@@ -319,6 +319,13 @@ private struct PersonalMemoCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(KubusColors.cardSurface(for: colorScheme))
         .clipShape(RoundedRectangle(cornerRadius: KubusRadius.lg))
+        .overlay(
+            RoundedRectangle(cornerRadius: KubusRadius.lg)
+                .strokeBorder(
+                    KubusColors.outline(for: colorScheme).opacity(colorScheme == .dark ? 0.55 : 0),
+                    lineWidth: 0.75
+                )
+        )
     }
 }
 
@@ -346,7 +353,7 @@ private struct SpaceMemoCard: View {
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
                         .background(KubusColors.error(for: colorScheme))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(KubusColors.onError(for: colorScheme))
                         .clipShape(Capsule())
                 }
             }
@@ -360,6 +367,13 @@ private struct SpaceMemoCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(KubusColors.cardSurface(for: colorScheme))
         .clipShape(RoundedRectangle(cornerRadius: KubusRadius.lg))
+        .overlay(
+            RoundedRectangle(cornerRadius: KubusRadius.lg)
+                .strokeBorder(
+                    KubusColors.outline(for: colorScheme).opacity(colorScheme == .dark ? 0.55 : 0),
+                    lineWidth: 0.75
+                )
+        )
     }
 }
 

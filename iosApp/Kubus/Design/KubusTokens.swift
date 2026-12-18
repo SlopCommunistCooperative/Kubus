@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Kubus Color System × iOS 26/27 Liquid Glass design tokens.
 /// Source of truth: DESIGN.md + .impeccable/surfaces/ios-app-shell.md
@@ -6,9 +7,20 @@ enum KubusColors {
     // Brand accents (retained verbatim from Kubus Bauhaus Industrial palette)
     static let electricCobalt = Color(hex: 0x0047FF)
     static let cobaltDark = Color(hex: 0x95A6FD)
+    static let cobaltGlassDark = Color(hex: 0x2962FF)
     static let neonLime = Color(hex: 0xB8FD4B)
     static let onNeonLime = Color(hex: 0x141414)
     static let onElectricCobalt = Color.white
+
+    /// Dynamic app-wide tint that adapts to Light (#0047FF) and Dark (#95A6FD) modes
+    /// across TabView, navigation chrome, buttons, and sheets.
+    static let adaptivePrimary = Color(
+        uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: 0x95 / 255.0, green: 0xA6 / 255.0, blue: 0xFD / 255.0, alpha: 1.0)
+                : UIColor(red: 0x00 / 255.0, green: 0x47 / 255.0, blue: 0xFF / 255.0, alpha: 1.0)
+        }
+    )
 
     static func primary(for scheme: ColorScheme) -> Color {
         scheme == .dark ? cobaltDark : electricCobalt
@@ -18,17 +30,27 @@ enum KubusColors {
         scheme == .dark ? Color(hex: 0x001A66) : .white
     }
 
+    /// Liquid Glass tinted chrome stays translucent over dark canvases, so use a rich Cobalt
+    /// tint with crisp white foreground in both modes for WCAG AA+ readability.
+    static func glassTintPrimary(for scheme: ColorScheme) -> Color {
+        scheme == .dark ? cobaltGlassDark : electricCobalt
+    }
+
+    static func onGlassTintPrimary(for scheme: ColorScheme) -> Color {
+        .white
+    }
+
     // Opaque tonal surfaces for scrollable reading canvas (never apply glass to prose)
     static func canvas(for scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(hex: 0x121212) : Color(hex: 0xEAEAEA)
     }
 
     static func cardSurface(for scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(hex: 0x1A1A1A) : Color.white
+        scheme == .dark ? Color(hex: 0x1C1C1C) : Color.white
     }
 
     static func cardSurfaceElevated(for scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(hex: 0x222222) : Color(hex: 0xF2F2F2)
+        scheme == .dark ? Color(hex: 0x262626) : Color(hex: 0xF2F2F2)
     }
 
     static func ink(for scheme: ColorScheme) -> Color {
@@ -45,6 +67,10 @@ enum KubusColors {
 
     static func error(for scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(hex: 0xFFB4AB) : Color(hex: 0xBA1A1A)
+    }
+
+    static func onError(for scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(hex: 0x690005) : .white
     }
 }
 

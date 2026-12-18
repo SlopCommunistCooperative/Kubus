@@ -48,11 +48,11 @@ struct MemoEditorSheet: View {
                         } label: {
                             Label(selectedSpace?.title ?? "Personal", systemImage: selectedSpace == nil ? "person" : "person.2")
                                 .font(.system(.caption, design: .monospaced, weight: .bold))
-                                .foregroundStyle(KubusColors.onPrimary(for: colorScheme))
+                                .foregroundStyle(KubusColors.onGlassTintPrimary(for: colorScheme))
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 6)
                         }
-                        .glassEffect(.regular.tint(KubusColors.primary(for: colorScheme)).interactive(), in: .capsule)
+                        .glassEffect(.regular.tint(KubusColors.glassTintPrimary(for: colorScheme)).interactive(), in: .capsule)
                         .disabled(!destinationReady)
                     }
 
@@ -63,6 +63,7 @@ struct MemoEditorSheet: View {
                     } label: {
                         Label(visibility.name, systemImage: "lock.open")
                             .font(.system(.caption, design: .monospaced, weight: .semibold))
+                            .foregroundStyle(KubusColors.ink(for: colorScheme))
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
                     }
@@ -105,6 +106,8 @@ struct MemoEditorSheet: View {
                 } else {
                     TextEditor(text: $content)
                         .font(.body)
+                        .foregroundStyle(KubusColors.ink(for: colorScheme))
+                        .scrollContentBackground(.hidden)
                         .padding(KubusSpacing.md)
                         .background(KubusColors.cardSurface(for: colorScheme))
                         .clipShape(RoundedRectangle(cornerRadius: KubusRadius.md))

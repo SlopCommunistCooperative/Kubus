@@ -14,7 +14,7 @@ struct KubusApp: App {
                     MainShellView(store: store)
                 }
             }
-            .tint(KubusColors.electricCobalt)
+            .tint(KubusColors.adaptivePrimary)
         }
     }
 }

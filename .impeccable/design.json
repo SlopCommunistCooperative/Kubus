@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-29T15:44:09Z",
+  "generatedAt": "2026-12-18T17:36:30Z",
   "title": "Kubus Design System",
   "extensions": {
     "colorMeta": {
@@ -109,7 +109,8 @@
     "keyCharacteristics": [
       "Untinted neutral surfaces, Cobalt for structure and Chartreuse for action.",
       "Sarasa Mono for interface and memo text, including metadata and code.",
-      "Rounded interactive controls and square informational elements."
+      "Rounded interactive controls and square informational elements.",
+      "iOS 26/27 applies native Liquid Glass strictly to floating chrome (tab bar, Space switcher, compose button, sheets) while keeping scrollable memo prose on opaque Kubus neutral cards."
     ],
     "dos": [
       "Do distinguish actions from status with shape, and convey state with more than color alone.",
@@ -118,6 +119,7 @@
     ],
     "donts": [
       "Don't use decorative borders, shadows or motion where tone, shape or color already communicates hierarchy.",
+      "Don't apply Liquid Glass translucency to scrollable memo prose or body cards.",
       "Don't treat mockup navigation, sample data or prototype interactions as changes to Kubus product behavior."
     ]
   }
