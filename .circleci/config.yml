@@ -33,7 +33,7 @@ jobs:
 
       - restore_cache:
           keys:
-            - kubus-ios-gradle-v1-{{ checksum "gradle/libs.versions.toml" }}-{{ checksum "shared/build.gradle.kts" }}
+            - kubus-ios-gradle-v1-{{ checksum "build.gradle" }}-{{ checksum "shared/build.gradle.kts" }}
             - kubus-ios-gradle-v1-
 
       - run:
@@ -44,7 +44,7 @@ jobs:
             ./gradlew :shared:linkDebugFrameworkIosArm64 --console=plain
 
       - save_cache:
-          key: kubus-ios-gradle-v1-{{ checksum "gradle/libs.versions.toml" }}-{{ checksum "shared/build.gradle.kts" }}
+          key: kubus-ios-gradle-v1-{{ checksum "build.gradle" }}-{{ checksum "shared/build.gradle.kts" }}
           paths:
             - ~/.gradle/caches
             - ~/.gradle/wrapper
