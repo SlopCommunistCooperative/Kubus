@@ -14,7 +14,6 @@ struct MemosFeedView: View {
     @State private var showingSearch: Bool = false
     @State private var editingMemo: MemoEntity? = nil
     @State private var conflictEntity: SpaceMemoEntity? = nil
-    @State private var selectedAttachment: KubusAttachmentItem? = nil
     @State private var isTabBarMinimized: Bool = false
     @State private var scrollAnchorY: CGFloat = 0
 
@@ -49,10 +48,12 @@ struct MemosFeedView: View {
                 let maxOffsetY = max(0, geo.contentSize.height - geo.containerSize.height + geo.contentInsets.top + geo.contentInsets.bottom)
                 return FeedScrollMetrics(offsetY: offsetY, maxOffsetY: maxOffsetY)
             } action: { _, metrics in
-                // Ignore elastic rubber-band overscroll at top/bottom to prevent bounce jitter.
+                // Calm-Sharp scroll sync: track deliberate scroll direction (10pt hysteresis)
+                // while ignoring top/bottom rubber-band overscroll so the pill stays rock-steady.
+                let composeSpring = Animation.spring(response: 0.35, dampingFraction: 0.88)
                 if metrics.offsetY <= 4 {
                     if isTabBarMinimized {
-                        withAnimation(.spring(duration: 0.30, bounce: 0.0)) {
+                        withAnimation(composeSpring) {
                             isTabBarMinimized = false
                         }
                     }
@@ -63,16 +64,16 @@ struct MemosFeedView: View {
                     return
                 }
                 let delta = metrics.offsetY - scrollAnchorY
-                if delta > 28 {
+                if delta > 10 {
                     if !isTabBarMinimized {
-                        withAnimation(.spring(duration: 0.30, bounce: 0.0)) {
+                        withAnimation(composeSpring) {
                             isTabBarMinimized = true
                         }
                     }
                     scrollAnchorY = metrics.offsetY
-                } else if delta < -28 {
+                } else if delta < -10 {
                     if isTabBarMinimized {
-                        withAnimation(.spring(duration: 0.30, bounce: 0.0)) {
+                        withAnimation(composeSpring) {
                             isTabBarMinimized = false
                         }
                     }
@@ -84,8 +85,8 @@ struct MemosFeedView: View {
                 await store.sync(force: true)
             }
             .overlay(alignment: .bottomTrailing) {
-                // Compact Neon Lime Compose pill — lives only on root feed (never on MemoDetailView)
-                // and glides down smoothly into the vacated bottom-right space when TabBar minimizes.
+                // Hero: Neon Lime Compose pill glides smoothly into the vacated bottom-right slot
+                // when iOS collapses the TabBar; Support: subtle 6% Calm-Sharp scale tuck anchored bottomTrailing.
                 Button(action: onCompose) {
                     Label("New Memo", systemImage: "square.and.pencil")
                         .font(.system(.subheadline, design: .monospaced, weight: .bold))
@@ -95,9 +96,10 @@ struct MemosFeedView: View {
                 }
                 .buttonStyle(.glassProminent)
                 .tint(KubusColors.neonLime)
+                .scaleEffect(isTabBarMinimized ? 0.94 : 1.0, anchor: .bottomTrailing)
+                .offset(y: isTabBarMinimized ? 26 : 0)
                 .padding(.trailing, KubusSpacing.lg)
                 .padding(.bottom, KubusSpacing.md)
-                .offset(y: isTabBarMinimized ? 36 : 0)
             }
             .navigationTitle(store.selectedSpace?.title ?? "Kubus")
             .toolbar {
@@ -137,13 +139,6 @@ struct MemosFeedView: View {
             }
             .sheet(item: $conflictEntity) { entity in
                 SpaceConflictResolverView(store: store, entity: entity)
-            }
-            .fullScreenCover(item: $selectedAttachment) { item in
-                AttachmentLightboxView(
-                    item: item,
-                    accessToken: store.activeAccessToken,
-                    activeHost: store.activeHost
-                )
             }
         }
     }
@@ -262,8 +257,7 @@ struct MemosFeedView: View {
                 memo: memo,
                 preview: store.facade.previewContent(markdown: memo.content),
                 accessToken: store.activeAccessToken,
-                activeHost: store.activeHost,
-                onSelectAttachment: { selectedAttachment = $0 }
+                activeHost: store.activeHost
             )
         }
         .buttonStyle(.plain)
@@ -312,7 +306,6 @@ struct MemosFeedView: View {
                         preview: store.facade.previewContent(markdown: entity.content),
                         accessToken: store.activeAccessToken,
                         activeHost: store.activeHost,
-                        onSelectAttachment: { selectedAttachment = $0 },
                         onResolveConflict: { conflictEntity = entity }
                     )
                 }
@@ -347,7 +340,6 @@ private struct PersonalMemoCard: View {
     let preview: IosMemoPreview
     let accessToken: String?
     let activeHost: String?
-    let onSelectAttachment: (KubusAttachmentItem) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: KubusSpacing.sm) {
@@ -391,8 +383,7 @@ private struct PersonalMemoCard: View {
                 MemoAttachmentsView(
                     items: attachments,
                     accessToken: accessToken,
-                    activeHost: activeHost,
-                    onSelect: onSelectAttachment
+                    activeHost: activeHost
                 )
             }
 
@@ -418,7 +409,6 @@ private struct SpaceMemoCard: View {
     let preview: IosMemoPreview
     let accessToken: String?
     let activeHost: String?
-    let onSelectAttachment: (KubusAttachmentItem) -> Void
     let onResolveConflict: () -> Void
 
     var body: some View {
@@ -456,8 +446,7 @@ private struct SpaceMemoCard: View {
                 MemoAttachmentsView(
                     items: attachments,
                     accessToken: accessToken,
-                    activeHost: activeHost,
-                    onSelect: onSelectAttachment
+                    activeHost: activeHost
                 )
             }
         }

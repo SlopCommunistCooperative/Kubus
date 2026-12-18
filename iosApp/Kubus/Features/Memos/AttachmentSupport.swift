@@ -178,7 +178,7 @@ struct MemoAttachmentsView: View {
     let items: [KubusAttachmentItem]
     let accessToken: String?
     let activeHost: String?
-    let onSelect: (KubusAttachmentItem) -> Void
+    var onSelect: ((KubusAttachmentItem) -> Void)? = nil
 
     private var imageItems: [KubusAttachmentItem] {
         items.filter { $0.isImage }
@@ -192,9 +192,7 @@ struct MemoAttachmentsView: View {
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: KubusSpacing.sm) {
                 if imageItems.count == 1, let single = imageItems.first {
-                    Button {
-                        onSelect(single)
-                    } label: {
+                    interactiveWrapper(for: single) {
                         AttachmentThumbnail(
                             item: single,
                             accessToken: accessToken,
@@ -202,7 +200,6 @@ struct MemoAttachmentsView: View {
                             height: 210
                         )
                     }
-                    .buttonStyle(.plain)
                 } else if imageItems.count > 1 {
                     LazyVGrid(
                         columns: [
@@ -212,9 +209,7 @@ struct MemoAttachmentsView: View {
                         spacing: KubusSpacing.sm
                     ) {
                         ForEach(imageItems) { item in
-                            Button {
-                                onSelect(item)
-                            } label: {
+                            interactiveWrapper(for: item) {
                                 AttachmentThumbnail(
                                     item: item,
                                     accessToken: accessToken,
@@ -222,7 +217,6 @@ struct MemoAttachmentsView: View {
                                     height: 132
                                 )
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -230,9 +224,7 @@ struct MemoAttachmentsView: View {
                 if !fileItems.isEmpty {
                     VStack(alignment: .leading, spacing: KubusSpacing.xs) {
                         ForEach(fileItems) { item in
-                            Button {
-                                onSelect(item)
-                            } label: {
+                            interactiveWrapper(for: item) {
                                 HStack(spacing: KubusSpacing.sm) {
                                     Image(systemName: "doc.fill")
                                         .font(.caption)
@@ -242,20 +234,38 @@ struct MemoAttachmentsView: View {
                                         .foregroundStyle(KubusColors.ink(for: colorScheme))
                                         .lineLimit(1)
                                     Spacer(minLength: 4)
-                                    Image(systemName: "arrow.up.right")
-                                        .font(.caption2)
-                                        .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))
+                                    if onSelect != nil {
+                                        Image(systemName: "arrow.up.right")
+                                            .font(.caption2)
+                                            .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))
+                                    }
                                 }
                                 .padding(.horizontal, KubusSpacing.md)
                                 .padding(.vertical, KubusSpacing.sm)
                                 .background(KubusColors.cardSurfaceElevated(for: colorScheme))
                                 .clipShape(RoundedRectangle(cornerRadius: KubusRadius.standard))
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func interactiveWrapper<Content: View>(
+        for item: KubusAttachmentItem,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        if let onSelect {
+            Button {
+                onSelect(item)
+            } label: {
+                content()
+            }
+            .buttonStyle(.plain)
+        } else {
+            content()
         }
     }
 }
