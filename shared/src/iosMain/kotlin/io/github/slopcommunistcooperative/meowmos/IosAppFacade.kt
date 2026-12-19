@@ -9,8 +9,11 @@ import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
 import io.github.slopcommunistcooperative.meowmos.data.model.HomeFeedSelection
 import io.github.slopcommunistcooperative.meowmos.data.model.LocalAccount
 import io.github.slopcommunistcooperative.meowmos.data.model.Memo
+import io.github.slopcommunistcooperative.meowmos.data.model.MemoCapabilities
+import io.github.slopcommunistcooperative.meowmos.data.model.MemoManagementAction
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocation
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocationChange
+import io.github.slopcommunistcooperative.meowmos.data.model.MemoPermissions
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoSpace
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
 import io.github.slopcommunistcooperative.meowmos.data.model.MemosAccount
@@ -97,6 +100,9 @@ class IosAppFacade(
 
     fun watchMemos(onEach: (List<MemoEntity>) -> Unit): KubusFlowHandle =
         IosSharedGraphFactory.watchMemos(graph, onEach)
+
+    fun watchSpaceMemos(onEach: (List<SpaceMemoEntity>) -> Unit): KubusFlowHandle =
+        IosSharedGraphFactory.watchSpaceMemos(graph, onEach)
 
     fun watchSyncStatus(onEach: (SyncStatus) -> Unit): KubusFlowHandle =
         IosSharedGraphFactory.watchSyncStatus(graph, onEach)
@@ -285,22 +291,43 @@ class IosAppFacade(
         }
     }
 
-    suspend fun listSpaceMemos(space: MemoSpace): List<SpaceMemoEntity> {
-        val syncing = graph.memoService.getRepository() as? SyncingRepository ?: return emptyList()
-        syncing.syncSpace(space)
-        val key = graph.accountService.currentAccount.first()?.accountKey() ?: return emptyList()
-        return graph.database.spaceMemoDao().getSpaceMemosForSync(key, space.name)
-            .filter { !it.archived && !it.isDeleted }
-            .sortedWith(compareByDescending<SpaceMemoEntity> { it.pinned }.thenByDescending { it.date })
+    suspend fun refreshCurrentUser() {
+        (graph.memoService.getRepository() as? SyncingRepository)?.refreshCurrentUser()
     }
 
-    suspend fun listAllCachedSpaceMemos(spaces: List<MemoSpace>): List<SpaceMemoEntity> {
-        val key = graph.accountService.currentAccount.first()?.accountKey() ?: return emptyList()
-        val dao = graph.database.spaceMemoDao()
-        return spaces.flatMap { space ->
-            dao.getSpaceMemosForSync(key, space.name)
-                .filter { !it.archived && !it.isDeleted }
-        }.sortedWith(compareByDescending<SpaceMemoEntity> { it.pinned }.thenByDescending { it.date })
+    suspend fun syncSpace(space: MemoSpace) {
+        (graph.memoService.getRepository() as? SyncingRepository)?.syncSpace(space)
+    }
+
+    fun spaceMemoCapabilities(memo: SpaceMemoEntity, account: Account?): MemoCapabilities =
+        MemoPermissions.forSpaceMemo(memo, account)
+
+    fun memoCapabilities(memo: MemoEntity, account: Account?): MemoCapabilities? {
+        if (account == null || memo.isDeleted || memo.accountKey != account.accountKey()) return null
+        return MemoPermissions.forMemo(memo, account.toUser(), account)
+    }
+
+    @Throws(Exception::class)
+    suspend fun saveSpaceMemoEdit(
+        original: SpaceMemoEntity,
+        content: String,
+        visibility: MemoVisibility,
+    ): IosSimpleResult {
+        val repo = graph.memoService.getRepository() as? SyncingRepository
+            ?: return IosSimpleResult(false, strings.memoNotFound)
+        return repo.saveSpaceMemoEdit(original, content, visibility).simpleResult()
+    }
+
+    @Throws(Exception::class)
+    suspend fun manageSpaceMemo(memo: SpaceMemoEntity, action: MemoManagementAction): IosSimpleResult {
+        val repo = graph.memoService.getRepository() as? SyncingRepository
+            ?: return IosSimpleResult(false, strings.memoNotFound)
+        return repo.manageSpaceMemo(memo, action).simpleResult()
+    }
+
+    private fun ApiResult<*>.simpleResult(): IosSimpleResult = when (this) {
+        is ApiResult.Success -> IosSimpleResult(true)
+        is ApiResult.Failure -> IosSimpleResult(false, getErrorMessage(strings))
     }
 
     fun extractTags(markdown: String): List<String> =
@@ -358,20 +385,17 @@ class IosAppFacade(
         }
     }
 
-    suspend fun deleteMemo(identifier: String): IosSimpleResult {
-        val res = graph.memoService.getRepository().deleteMemo(identifier)
-        return when (res) {
-            is ApiResult.Success -> IosSimpleResult(true)
-            else -> IosSimpleResult(false, res.getErrorMessage(strings))
-        }
-    }
-
-    suspend fun archiveMemo(identifier: String): IosSimpleResult {
-        val res = graph.memoService.getRepository().archiveMemo(identifier)
-        return when (res) {
-            is ApiResult.Success -> IosSimpleResult(true)
-            else -> IosSimpleResult(false, res.getErrorMessage(strings))
-        }
+    @Throws(Exception::class)
+    suspend fun manageMemo(memo: MemoEntity, action: MemoManagementAction): IosSimpleResult {
+        val account = graph.accountService.currentAccount.first()
+        if (memoCapabilities(memo, account)?.allows(action) != true) return IosSimpleResult(false, strings.memoNotFound)
+        val repo = graph.memoService.getRepository()
+        return when (action) {
+            MemoManagementAction.PIN, MemoManagementAction.UNPIN ->
+                repo.updateMemo(identifier = memo.identifier, pinned = action == MemoManagementAction.PIN)
+            MemoManagementAction.ARCHIVE -> repo.archiveMemo(memo.identifier)
+            MemoManagementAction.DELETE_MEMO -> repo.deleteMemo(memo.identifier)
+        }.simpleResult()
     }
 
     suspend fun listArchivedMemos(): List<MemoEntity> {

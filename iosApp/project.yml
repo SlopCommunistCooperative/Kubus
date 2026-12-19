@@ -16,6 +16,11 @@ settings:
     Release:
       KUBUS_FRAMEWORK_DIR: "releaseFramework"
 
+packages:
+  Textual:
+    url: https://github.com/gonzalezreal/textual.git
+    exactVersion: "0.5.0"
+
 targets:
   Kubus:
     type: application
@@ -49,6 +54,7 @@ targets:
         SWIFT_STRICT_CONCURRENCY: "minimal"
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
     dependencies:
+      - package: Textual
       - framework: ../shared/build/bin/iosArm64/$(KUBUS_FRAMEWORK_DIR)/KubusShared.framework
         embed: false
 

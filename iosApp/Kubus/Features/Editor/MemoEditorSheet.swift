@@ -7,7 +7,12 @@ struct MemoEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     let store: KubusAppStore
-    let editingMemo: MemoEntity?
+    let editingMemo: SpaceFeedItem?
+
+    private var sharedMemo: SpaceMemoEntity? {
+        if case .other(let memo) = editingMemo { return memo }
+        return nil
+    }
 
     @State private var content: String = ""
     @State private var selectedSpace: MemoSpace? = nil
@@ -29,6 +34,14 @@ struct MemoEditorSheet: View {
     }
 
     var body: some View {
+        if let sharedMemo, sharedMemo.hasConflict {
+            SpaceConflictResolverView(store: store, entity: sharedMemo)
+        } else {
+            editor
+        }
+    }
+
+    private var editor: some View {
         NavigationStack {
             VStack(spacing: KubusSpacing.md) {
                 // Destination & mode bar
@@ -53,7 +66,7 @@ struct MemoEditorSheet: View {
                                 .padding(.vertical, 6)
                         }
                         .glassEffect(.regular.tint(KubusColors.glassTintPrimary(for: colorScheme)).interactive(), in: .capsule)
-                        .disabled(!destinationReady)
+                        .disabled(!destinationReady || sharedMemo != nil)
                     }
 
                     Menu {
@@ -94,11 +107,11 @@ struct MemoEditorSheet: View {
 
                 if isPreviewMode {
                     ScrollView {
-                        Text(markdownAttributed(content.isEmpty ? "_Nothing to preview_" : content))
-                            .font(.body)
-                            .foregroundStyle(KubusColors.ink(for: colorScheme))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(KubusSpacing.lg)
+                        MemoMarkdown(
+                            content: content.isEmpty ? "_Nothing to preview_" : content,
+                            host: store.activeHost
+                        )
+                        .padding(KubusSpacing.lg)
                     }
                     .background(KubusColors.cardSurface(for: colorScheme))
                     .clipShape(RoundedRectangle(cornerRadius: KubusRadius.md))
@@ -136,18 +149,16 @@ struct MemoEditorSheet: View {
                         .padding(.horizontal, KubusSpacing.lg)
                 }
 
-                // Bottom accessory bar
-                HStack(spacing: KubusSpacing.md) {
+                if sharedMemo == nil {
                     PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
                         Label("Attach Image", systemImage: "photo.badge.plus")
                             .font(.system(.caption, design: .monospaced, weight: .semibold))
                     }
                     .buttonStyle(.glass)
-
-                    Spacer()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, KubusSpacing.lg)
+                    .padding(.bottom, KubusSpacing.sm)
                 }
-                .padding(.horizontal, KubusSpacing.lg)
-                .padding(.bottom, KubusSpacing.sm)
             }
             .padding(.top, KubusSpacing.md)
             .background(KubusColors.canvas(for: colorScheme))
@@ -164,11 +175,11 @@ struct MemoEditorSheet: View {
                         if isSaving {
                             ProgressView()
                         } else {
-                            Text("Post")
+                            Text(editingMemo == nil ? "Post" : "Save")
                                 .fontWeight(.bold)
                         }
                     }
-                    .disabled(isSaving || (!destinationReady && editingMemo == nil) || (content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && attachedResourceIds.isEmpty))
+                    .disabled(isSaving || !destinationReady || (content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && attachedResourceIds.isEmpty))
                 }
             }
             .task {
@@ -184,9 +195,13 @@ struct MemoEditorSheet: View {
     private func initializeEditor() async {
         if let editing = editingMemo {
             content = editing.content
-            visibility = editing.visibility
-            if let spaceName = editing.space {
-                selectedSpace = store.spaces.first { $0.name == spaceName }
+            selectedSpace = store.spaces.first { $0.name == editing.spaceName }
+            switch editing {
+            case .own(let memo):
+                visibility = memo.visibility
+            case .other(let memo):
+                visibility = memo.visibility
+                attachedFilenames = memo.parsedResources.map(\.filename)
             }
             destinationReady = true
             return
@@ -244,6 +259,7 @@ struct MemoEditorSheet: View {
     }
 
     private func saveMemo() async {
+        guard !isSaving else { return }
         let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty || !attachedResourceIds.isEmpty else {
             dismiss()
@@ -255,7 +271,12 @@ struct MemoEditorSheet: View {
 
         do {
             let result: IosSimpleResult
-            if let editing = editingMemo {
+            switch editingMemo {
+            case .other(let memo):
+                result = try await store.facade.saveSpaceMemoEdit(
+                    original: memo, content: content, visibility: visibility
+                )
+            case .own(let editing):
                 result = try await store.facade.updateMemo(
                     identifier: editing.identifier,
                     content: content,
@@ -265,7 +286,7 @@ struct MemoEditorSheet: View {
                     locationChanged: false,
                     location: nil
                 )
-            } else {
+            case nil:
                 result = try await store.facade.createMemo(
                     content: content,
                     visibility: visibility,
@@ -281,7 +302,7 @@ struct MemoEditorSheet: View {
                 }
             }
             if result.success {
-                await store.refreshAccountData()
+                if sharedMemo == nil { await store.refreshAccountData() }
                 dismiss()
             } else {
                 errorMessage = result.errorMessage ?? "Unable to save memo."

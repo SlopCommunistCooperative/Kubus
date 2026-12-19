@@ -1,6 +1,7 @@
 ﻿package io.github.slopcommunistcooperative.meowmos.data.model
 
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
+import io.github.slopcommunistcooperative.meowmos.data.local.entity.SpaceMemoEntity
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -12,6 +13,36 @@ class MemoPermissionsTest {
         MemosAccount(host = "https://example.com", remoteIdentifier = "users/admin")
     )
     private val localAccount = Account.Local(LocalAccount())
+
+    @Test fun cachedSpaceEditsRequireTheActiveAccountAndCurrentRole() {
+        val admin = Account.MemosV1(memosV1Account.info.copy(role = "ADMIN"))
+        val cached = SpaceMemoEntity(
+            accountKey = admin.accountKey(), remoteId = "memos/shared", space = "spaces/family",
+            content = "Original", creatorId = "users/member", date = Instant.fromEpochSeconds(1),
+            visibility = MemoVisibility.SPACE, pinned = false,
+        )
+        fun assertManagement(expected: Boolean, caps: MemoCapabilities) {
+            assertEquals(expected, caps.canEdit)
+            MemoManagementAction.entries.forEach { assertEquals(expected, caps.allows(it), it.name) }
+        }
+        val capabilities = MemoPermissions.forSpaceMemo(cached, admin)
+        assertManagement(true, capabilities)
+        assertEquals(MemoPermissions.forMemo(cached.toMemo(), admin.toUser(), admin), capabilities)
+        assertManagement(true, MemoPermissions.forSpaceMemo(cached, Account.MemosV1(admin.info.copy(role = "HOST"))))
+        assertManagement(true, MemoPermissions.forSpaceMemo(cached.copy(creatorId = admin.info.remoteIdentifier), memosV1Account))
+        assertManagement(false, MemoPermissions.forSpaceMemo(cached, memosV1Account))
+        assertManagement(false, MemoPermissions.forSpaceMemo(cached, admin, admin.toUser().copy(role = UserRole.USER)))
+        assertManagement(false, MemoPermissions.forSpaceMemo(cached, admin, admin.toUser().copy(identifier = "users/other")))
+        assertManagement(false, MemoPermissions.forSpaceMemo(cached.copy(accountKey = "other"), admin))
+        assertManagement(false, MemoPermissions.forSpaceMemo(cached.copy(isDeleted = true), admin))
+        assertManagement(false, MemoPermissions.forSpaceMemo(cached, localAccount))
+        val archived = MemoPermissions.forSpaceMemo(cached.copy(archived = true), admin)
+        assertFalse(archived.canEdit || archived.canPin || archived.canArchive)
+        assertTrue(archived.canDelete)
+        val conflict = MemoPermissions.forSpaceMemo(cached.copy(hasConflict = true), admin)
+        assertTrue(conflict.canEdit)
+        assertFalse(conflict.canPin || conflict.canArchive)
+    }
 
     private fun remoteSpaceMemo(
         creatorId: String = "users/other",

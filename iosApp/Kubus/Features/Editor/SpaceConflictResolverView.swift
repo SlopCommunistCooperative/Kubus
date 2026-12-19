@@ -9,6 +9,8 @@ struct SpaceConflictResolverView: View {
     let entity: SpaceMemoEntity
 
     @State private var choices: [Int: HunkChoice] = [:]
+    @State private var isSaving = false
+    @State private var errorMessage: String?
 
     private var mergeResult: ThreeWayMergeResult {
         store.facade.mergeSpaceConflict(
@@ -27,6 +29,7 @@ struct SpaceConflictResolverView: View {
                         .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))
 
                     let hunks = mergeResult.hunks
+                    if let errorMessage { Text(errorMessage).foregroundStyle(KubusColors.error(for: colorScheme)) }
                     ForEach(Array(hunks.enumerated()), id: \.offset) { idx, hunk in
                         if let clean = hunk as? MergeHunk.Clean {
                             Text(clean.lines.joined(separator: "\n"))
@@ -54,6 +57,7 @@ struct SpaceConflictResolverView: View {
                         Task { await applyResolution() }
                     }
                     .fontWeight(.bold)
+                    .disabled(isSaving || store.capabilities(for: .other(entity))?.canEdit != true)
                 }
             }
         }
@@ -92,6 +96,9 @@ struct SpaceConflictResolverView: View {
     }
 
     private func applyResolution() async {
+        guard !isSaving else { return }
+        isSaving = true
+        defer { isSaving = false }
         var kotlinChoices: [KotlinInt: HunkChoice] = [:]
         var conflictCounter = 0
         for (idx, hunk) in mergeResult.hunks.enumerated() {
@@ -101,16 +108,17 @@ struct SpaceConflictResolverView: View {
             }
         }
         let resolvedText = store.facade.resolveSpaceConflict(mergeResult: mergeResult, choices: kotlinChoices)
-        _ = try? await store.facade.updateMemo(
-            identifier: entity.remoteId,
-            content: resolvedText,
-            visibility: entity.visibility,
-            pinned: KotlinBoolean(bool: entity.pinned),
-            spaceName: entity.space,
-            locationChanged: false,
-            location: nil
-        )
-        await store.sync(force: true)
-        dismiss()
+        do {
+            let result = try await store.facade.saveSpaceMemoEdit(
+                original: entity, content: resolvedText, visibility: entity.visibility
+            )
+            if result.success {
+                dismiss()
+            } else {
+                errorMessage = result.errorMessage ?? String(localized: "Unable to save memo.")
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 }

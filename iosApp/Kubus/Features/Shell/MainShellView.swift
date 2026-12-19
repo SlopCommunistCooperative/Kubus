@@ -1,73 +1,116 @@
 import SwiftUI
 import KubusShared
 
-enum KubusTab: Hashable {
-    case memos
-    case gallery
-    case me
-    case search
-}
-
 struct MainShellView: View {
-    let store: KubusAppStore
-    @State private var selectedTab: KubusTab = .memos
-    @State private var memosPath = NavigationPath()
-    @State private var showingComposer: Bool = false
-    @State private var memosReselectNonce: Int = 0
-    @State private var lastDetailPopDate: Date = .distantPast
+    private enum Page: Hashable { case feed, insights, places, gallery, settings, search }
 
-    private var tabSelection: Binding<KubusTab> {
-        Binding(
-            get: { selectedTab },
-            set: { newValue in
-                if newValue == selectedTab && newValue == .memos {
-                    if !memosPath.isEmpty {
-                        memosPath = NavigationPath()
-                        lastDetailPopDate = Date()
-                    } else if Date().timeIntervalSince(lastDetailPopDate) >= 0.4 {
-                        memosReselectNonce &+= 1
-                    }
-                }
-                selectedTab = newValue
-            }
-        )
-    }
+    let store: KubusAppStore
+    @Environment(\.colorScheme) private var scheme
+    @State private var path: [Page] = [.feed]
 
     var body: some View {
-        TabView(selection: tabSelection) {
-            Tab("Memos", systemImage: "note.text", value: .memos) {
-                MemosFeedView(
-                    store: store,
-                    path: $memosPath,
-                    reselectNonce: memosReselectNonce,
-                    onCompose: { showingComposer = true }
-                )
-            }
+        NavigationStack(path: $path) {
+            library
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            Button("Search", systemImage: "magnifyingglass") { path.append(.search) }
+                            if store.isRemoteAccount {
+                                Button("Sync Now", systemImage: "arrow.clockwise") {
+                                    Task { await store.sync() }
+                                }
+                                .disabled(store.syncStatus.syncing)
+                            }
+                        } label: {
+                            Label("More", systemImage: "ellipsis")
+                        }
+                    }
+                }
+                .navigationDestination(for: Page.self) { page in
+                    switch page {
+                    case .feed:
+                        if store.isRestoringFeed {
+                            ProgressView()
+                        } else {
+                            MemosFeedView(store: store)
+                        }
+                    case .insights: InsightsView(store: store)
+                    case .places: PlacesView(store: store)
+                    case .gallery: GalleryView(store: store)
+                    case .settings: MeView(store: store)
+                    case .search: SearchView(store: store)
+                    }
+                }
+        }
+    }
 
-            Tab("Gallery", systemImage: "photo.on.rectangle.angled", value: .gallery) {
-                GalleryView(store: store)
+    private var library: some View {
+        let items = store.libraryItems
+        let counts = Dictionary(grouping: items, by: { $0.spaceName }).mapValues(\.count)
+        let places = items.compactMap(LocatedMemo.init)
+        return List {
+            Section {
+                Button { path.append(.insights) } label: {
+                    InsightsPreview(memos: store.memos)
+                }
+                Button { path.append(.places) } label: {
+                    PlacesPreview(places: places)
+                }
             }
+            .buttonStyle(.plain)
+            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 16, trailing: 0))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
 
-            Tab("Me", systemImage: "person.crop.circle", value: .me) {
-                MeView(store: store)
+            Section("Spaces") {
+                spaceRow(nil, count: counts["", default: 0])
+                ForEach(store.spaces, id: \.name) { space in
+                    spaceRow(space, count: counts[space.name, default: 0])
+                }
+                if store.isLoadingSpaces && store.spaces.isEmpty {
+                    ProgressView()
+                }
             }
+            Section {
+                NavigationLink(value: Page.gallery) {
+                    Label("Gallery", systemImage: "photo.on.rectangle.angled")
+                }
+            }
+            Section {
+                NavigationLink(value: Page.settings) {
+                    Label("Settings", systemImage: "gearshape")
+                }
+            }
+        }
+        .listSectionSpacing(16)
+        .scrollContentBackground(.hidden)
+        .background(KubusColors.canvas(for: scheme))
+        .refreshable { await store.sync() }
+    }
 
-            Tab(value: .search, role: .search) {
-                SearchView(store: store)
+    private func spaceRow(_ space: MemoSpace?, count: Int) -> some View {
+        Button {
+            store.selectSpace(space)
+            path.append(.feed)
+        } label: {
+            HStack {
+                Label {
+                    Text(space?.title ?? String(localized: "Personal"))
+                        .foregroundStyle(.primary)
+                } icon: {
+                    Image(systemName: space == nil ? "person.fill" : "person.2.fill")
+                        .foregroundStyle(KubusColors.adaptivePrimary)
+                }
+                Spacer()
+                Text(count, format: .number).foregroundStyle(.secondary)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.bold())
+                    .foregroundStyle(.tertiary)
             }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
-        .tabBarMinimizeBehavior(.onScrollDown)
-        .onChange(of: memosPath.count) { oldValue, newValue in
-            if oldValue > 0 && newValue == 0 {
-                lastDetailPopDate = Date()
-            }
-        }
-        .sheet(isPresented: $showingComposer) {
-            MemoEditorSheet(store: store, editingMemo: nil)
-        }
-        .task {
-            await store.restoreSavedHomeFeed()
-            await store.refreshAccountData()
-        }
+        .buttonStyle(.plain)
     }
 }

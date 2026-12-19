@@ -45,8 +45,12 @@ final class KubusAppStore {
     var archivedMemos: [MemoEntity] = []
     var spaces: [MemoSpace] = []
     var selectedSpace: MemoSpace? = nil
-    var spaceMemos: [SpaceMemoEntity] = []
-    var allSpaceMemos: [SpaceMemoEntity] = []
+    private var cachedSpaceMemos: [SpaceMemoEntity] = []
+    var allSpaceMemos: [SpaceMemoEntity] {
+        let names = Set(spaces.map(\.name))
+        let key = currentAccountKey
+        return cachedSpaceMemos.filter { $0.accountKey == key && names.contains($0.space) }
+    }
     var tags: [String] = []
     var selectedTag: String? = nil
     var resources: [ResourceEntity] = []
@@ -56,9 +60,11 @@ final class KubusAppStore {
         errorMessage: nil
     )
     var isLoadingSpaces: Bool = false
+    private(set) var isRestoringFeed = true
     var errorBanner: String? = nil
 
     @ObservationIgnored nonisolated(unsafe) private var handles: [KubusFlowHandle] = []
+    @ObservationIgnored private var selectionRevision = 0
 
     init(
         facade: IosAppFacade = IosAppFacade(
@@ -101,12 +107,25 @@ final class KubusAppStore {
         return nil
     }
 
+    var libraryItems: [SpaceFeedItem] {
+        let ownIDs = Set(memos.compactMap { $0.remoteId })
+        let others = allSpaceMemos.filter { !ownIDs.contains($0.remoteId) }
+        return memos.map(SpaceFeedItem.own) + others.map(SpaceFeedItem.other)
+    }
+
+    func capabilities(for item: SpaceFeedItem) -> MemoCapabilities? {
+        switch item {
+        case .own(let memo): facade.memoCapabilities(memo: memo, account: currentAccount)
+        case .other(let memo): facade.spaceMemoCapabilities(memo: memo, account: currentAccount)
+        }
+    }
+
     var activeFeedTags: [String] {
         var collected = Set<String>()
         if let space = selectedSpace {
             let ownInSpace = memos.filter { $0.space == space.name }
             let ownRemoteIds = Set(ownInSpace.compactMap { $0.remoteId })
-            let othersInSpace = spaceMemos.filter { !ownRemoteIds.contains($0.remoteId) }
+            let othersInSpace = allSpaceMemos.filter { $0.space == space.name && !ownRemoteIds.contains($0.remoteId) }
             for memo in ownInSpace {
                 collected.formUnion(facade.extractTags(markdown: memo.content))
             }
@@ -150,7 +169,7 @@ final class KubusAppStore {
     func filteredSpaceFeedItems(for space: MemoSpace) -> [SpaceFeedItem] {
         let ownInSpace = memos.filter { $0.space == space.name }
         let ownRemoteIds = Set(ownInSpace.compactMap { $0.remoteId })
-        let othersInSpace = spaceMemos.filter { !ownRemoteIds.contains($0.remoteId) }
+        let othersInSpace = allSpaceMemos.filter { $0.space == space.name && !ownRemoteIds.contains($0.remoteId) }
 
         let combined: [SpaceFeedItem] =
             ownInSpace.map { .own($0) } + othersInSpace.map { .other($0) }
@@ -187,14 +206,22 @@ final class KubusAppStore {
                 let changed = self.currentAccount?.accountKey() != account?.accountKey()
                 self.currentAccount = account
                 if changed {
+                    self.selectionRevision += 1
+                    self.isRestoringFeed = self.isRemoteAccount
                     self.selectedSpace = nil
                     self.selectedTag = nil
                     self.spaces = []
-                    self.spaceMemos = []
-                    self.allSpaceMemos = []
+                    if self.isRemoteAccount {
+                        Task { try? await self.facade.refreshCurrentUser() }
+                    }
+                    let revision = self.selectionRevision
                     Task {
+                        guard revision == self.selectionRevision else { return }
                         await self.restoreSavedHomeFeed()
-                        await self.refreshAccountData()
+                        if revision == self.selectionRevision { self.isRestoringFeed = false }
+                        if self.currentAccountKey == account?.accountKey() {
+                            await self.refreshAccountData()
+                        }
                     }
                 }
             }
@@ -205,8 +232,14 @@ final class KubusAppStore {
             }
         )
         handles.append(
+            facade.watchSpaceMemos { [weak self] list in
+                self?.cachedSpaceMemos = list
+            }
+        )
+        handles.append(
             facade.watchSyncStatus { [weak self] status in
                 self?.syncStatus = status
+                if let error = status.errorMessage { self?.errorBanner = error }
             }
         )
     }
@@ -216,11 +249,8 @@ final class KubusAppStore {
         if isRemoteAccount {
             await loadSpaces()
             if let space = selectedSpace {
-                await loadSpaceMemos(space)
+                try? await facade.syncSpace(space: space)
             }
-            await refreshAllCachedSpaceMemos()
-        } else {
-            allSpaceMemos = []
         }
         await loadResources()
     }
@@ -234,9 +264,6 @@ final class KubusAppStore {
                 errorBanner = nil
             }
             await refreshAccountData()
-            if let space = selectedSpace {
-                await loadSpaceMemos(space)
-            }
         } catch {
             errorBanner = error.localizedDescription
         }
@@ -244,7 +271,9 @@ final class KubusAppStore {
 
     func restoreSavedHomeFeed() async {
         guard isRemoteAccount, !currentAccountKey.isEmpty else { return }
+        let revision = selectionRevision
         let cached = (try? await facade.cachedSpaces(accountKey: currentAccountKey)) ?? []
+        guard revision == selectionRevision else { return }
         if !cached.isEmpty && spaces.isEmpty {
             spaces = cached
         }
@@ -253,63 +282,43 @@ final class KubusAppStore {
             availableSpaces: spaces,
             spacesConfirmedFromServer: false
         )
+        guard revision == selectionRevision else { return }
         selectedSpace = restored
-        if let restored {
-            await loadSpaceMemos(restored)
-        }
     }
 
     func loadSpaces() async {
+        let revision = selectionRevision
+        let key = currentAccountKey
         isLoadingSpaces = true
         defer { isLoadingSpaces = false }
-        if let res = try? await facade.listSpaces(), res.errorMessage == nil {
+        if let res = try? await facade.listSpaces(), res.errorMessage == nil, key == currentAccountKey {
             spaces = res.spaces
-            if !currentAccountKey.isEmpty {
+            if !key.isEmpty && revision == selectionRevision {
                 let confirmed = try? await facade.resolveSavedHomeFeedSpace(
                     accountKey: currentAccountKey,
                     availableSpaces: res.spaces,
                     spacesConfirmedFromServer: true
                 )
+                guard revision == selectionRevision else { return }
                 if selectedSpace?.name != confirmed?.name || selectedSpace?.title != confirmed?.title {
                     selectedSpace = confirmed
                 }
-                if let confirmed {
-                    await loadSpaceMemos(confirmed)
-                } else {
-                    spaceMemos = []
-                }
-                await refreshAllCachedSpaceMemos()
             }
         }
     }
 
-    func selectSpace(_ space: MemoSpace?) async {
+    func selectSpace(_ space: MemoSpace?) {
+        selectionRevision += 1
+        isRestoringFeed = false
         selectedSpace = space
         selectedTag = nil
-        if isRemoteAccount && !currentAccountKey.isEmpty {
-            try? await facade.saveHomeFeedSpace(accountKey: currentAccountKey, space: space)
-        }
-        if let space {
-            await loadSpaceMemos(space)
-        } else {
-            spaceMemos = []
-        }
-    }
-
-    func loadSpaceMemos(_ space: MemoSpace) async {
-        if let items = try? await facade.listSpaceMemos(space: space) {
-            spaceMemos = items
-        }
-        await refreshAllCachedSpaceMemos()
-    }
-
-    func refreshAllCachedSpaceMemos() async {
-        guard isRemoteAccount, !spaces.isEmpty else {
-            allSpaceMemos = []
-            return
-        }
-        if let items = try? await facade.listAllCachedSpaceMemos(spaces: spaces) {
-            allSpaceMemos = items
+        let key = currentAccountKey
+        guard isRemoteAccount, !key.isEmpty else { return }
+        Task {
+            try? await facade.saveHomeFeedSpace(accountKey: key, space: space)
+            if let space, currentAccountKey == key, selectedSpace?.name == space.name {
+                try? await facade.syncSpace(space: space)
+            }
         }
     }
 
@@ -325,23 +334,21 @@ final class KubusAppStore {
         }
     }
 
-    func togglePin(_ memo: MemoEntity) async {
-        _ = try? await facade.updateMemo(
-            identifier: memo.identifier,
-            content: nil,
-            visibility: nil,
-            pinned: KotlinBoolean(bool: !memo.pinned),
-            spaceName: nil,
-            locationChanged: false,
-            location: nil
-        )
-    }
-
-    func archiveMemo(_ memo: MemoEntity) async {
-        _ = try? await facade.archiveMemo(identifier: memo.identifier)
-    }
-
-    func deleteMemo(_ memo: MemoEntity) async {
-        _ = try? await facade.deleteMemo(identifier: memo.identifier)
+    func perform(_ action: MemoManagementAction, on item: SpaceFeedItem) async -> Bool {
+        guard capabilities(for: item)?.allows(action: action) == true else { return false }
+        do {
+            let result: IosSimpleResult
+            switch item {
+            case .own(let memo):
+                result = try await facade.manageMemo(memo: memo, action: action)
+            case .other(let memo):
+                result = try await facade.manageSpaceMemo(memo: memo, action: action)
+            }
+            if !result.success { errorBanner = result.errorMessage }
+            return result.success
+        } catch {
+            errorBanner = error.localizedDescription
+            return false
+        }
     }
 }

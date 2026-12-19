@@ -1,21 +1,63 @@
 import SwiftUI
 import KubusShared
 
+extension SpaceFeedItem {
+    var model: any MemoRepresentable {
+        switch self {
+        case .own(let memo): memo
+        case .other(let memo): memo.toMemo()
+        }
+    }
+
+    var attachments: [KubusAttachmentItem] {
+        switch self {
+        case .own(let memo): memo.resources.map(KubusAttachmentItem.init)
+        case .other(let memo): memo.parsedResources.map(KubusAttachmentItem.init)
+        }
+    }
+}
+
 struct MemoDetailView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
 
     let store: KubusAppStore
-    let memo: MemoEntity
+    let original: SpaceFeedItem
+
+    private var current: SpaceFeedItem? {
+        switch original {
+        case .own(let memo):
+            guard memo.accountKey == store.currentAccountKey else { return nil }
+            if memo.archived { return original }
+            return store.memos.first { $0.identifier == memo.identifier && $0.accountKey == memo.accountKey }
+                .map(SpaceFeedItem.own)
+        case .other(let memo):
+            return store.allSpaceMemos.first { $0.accountKey == memo.accountKey && $0.remoteId == memo.remoteId }
+                .map(SpaceFeedItem.other)
+        }
+    }
 
     @State private var comments: [Memo] = []
     @State private var isLoadingComments: Bool = false
-    @State private var showingEditor: Bool = false
+    @State private var menu = MemoMenuState()
     @State private var showingCommentSheet: Bool = false
     @State private var selectedAttachment: KubusAttachmentItem? = nil
 
     var body: some View {
-        ScrollView {
+        Group {
+            if let current {
+                detail(current)
+            } else {
+                ContentUnavailableView("Memo Unavailable", systemImage: "note.text")
+            }
+        }
+        .memoPresentations(store: store, state: $menu) { dismiss() }
+    }
+
+    private func detail(_ item: SpaceFeedItem) -> some View {
+        let memo = item.model
+        let permissions = store.capabilities(for: item)
+        return ScrollView {
             VStack(alignment: .leading, spacing: KubusSpacing.lg) {
                 VStack(alignment: .leading, spacing: KubusSpacing.md) {
                     HStack(spacing: KubusSpacing.sm) {
@@ -23,13 +65,7 @@ struct MemoDetailView: View {
                             .font(.system(.caption, design: .monospaced))
                             .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))
 
-                        if memo.pinned {
-                            KubusStatusBadge(
-                                text: String(localized: "PINNED"),
-                                background: KubusColors.primary(for: colorScheme),
-                                foreground: KubusColors.onPrimary(for: colorScheme)
-                            )
-                        }
+                        if memo.pinned { MemoPinnedBadge() }
 
                         Spacer()
 
@@ -40,14 +76,14 @@ struct MemoDetailView: View {
                         )
                     }
 
+                    if case .other(let entity) = item, let author = entity.creatorName, !author.isEmpty {
+                        Text(author).font(.subheadline.bold())
+                    }
                     if !memo.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        Text(markdownAttributed(memo.content))
-                            .font(.body)
-                            .foregroundStyle(KubusColors.ink(for: colorScheme))
-                            .textSelection(.enabled)
+                        MemoMarkdown(content: memo.content, host: store.activeHost)
                     }
 
-                    let attachments = memo.resources.map(KubusAttachmentItem.init)
+                    let attachments = item.attachments
                     if !attachments.isEmpty {
                         MemoAttachmentsView(
                             items: attachments,
@@ -71,7 +107,7 @@ struct MemoDetailView: View {
                 .background(KubusColors.cardSurface(for: colorScheme))
                 .clipShape(RoundedRectangle(cornerRadius: KubusRadius.lg))
 
-                if store.isRemoteAccount, let remoteId = memo.remoteId, !memo.archived {
+                if permissions?.canReply == true, let remoteId = memo.remoteId {
                     VStack(alignment: .leading, spacing: KubusSpacing.md) {
                         HStack {
                             Text("COMMENTS")
@@ -108,9 +144,8 @@ struct MemoDetailView: View {
                                             .font(.system(.caption2, design: .monospaced))
                                             .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))
                                     }
-                                    Text(markdownAttributed(comment.content))
+                                    MemoMarkdown(content: comment.content, host: store.activeHost)
                                         .font(.subheadline)
-                                        .foregroundStyle(KubusColors.ink(for: colorScheme))
                                 }
                                 .padding(KubusSpacing.md)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -132,41 +167,17 @@ struct MemoDetailView: View {
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button {
-                    showingEditor = true
-                } label: {
-                    Image(systemName: "pencil")
+                if permissions?.canEdit == true {
+                    Button(item.hasConflict ? "Resolve Conflict" : "Edit", systemImage: "pencil") {
+                        menu.editing = item
+                    }
                 }
-
                 Menu {
-                    Button {
-                        Task { await store.togglePin(memo) }
-                    } label: {
-                        Label(memo.pinned ? "Unpin" : "Pin", systemImage: memo.pinned ? "pin.slash" : "pin")
-                    }
-                    Button {
-                        Task {
-                            await store.archiveMemo(memo)
-                            dismiss()
-                        }
-                    } label: {
-                        Label("Archive", systemImage: "archivebox")
-                    }
-                    Button(role: .destructive) {
-                        Task {
-                            await store.deleteMemo(memo)
-                            dismiss()
-                        }
-                    } label: {
-                        Label("Delete", systemImage: "trash")
-                    }
+                    MemoMenuItems(store: store, item: item, state: $menu, showsEdit: false) { dismiss() }
                 } label: {
-                    Image(systemName: "ellipsis.circle")
+                    Label("More", systemImage: "ellipsis.circle")
                 }
             }
-        }
-        .sheet(isPresented: $showingEditor) {
-            MemoEditorSheet(store: store, editingMemo: memo)
         }
         .sheet(isPresented: $showingCommentSheet) {
             if let remoteId = memo.remoteId {
@@ -174,7 +185,7 @@ struct MemoDetailView: View {
                     store: store,
                     parentRemoteId: remoteId,
                     parentVisibility: memo.visibility,
-                    spaceName: memo.space
+                    spaceName: item.spaceName.isEmpty ? nil : item.spaceName
                 ) {
                     Task { await loadComments(remoteId: remoteId) }
                 }

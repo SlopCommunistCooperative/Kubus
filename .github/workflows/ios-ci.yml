@@ -2,7 +2,7 @@ name: iOS Build & IPA (CircleCI Bridge)
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "experiment/ios-journal"]
     paths:
       - "shared/**"
       - "iosApp/**"
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ios-circleci-bridge
+  group: ios-circleci-bridge-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -148,7 +148,54 @@ jobs:
           path: Kubus-unsigned.ipa
           retention-days: 14
 
+      - name: Publish Journal preview and BariStore source
+        if: github.ref_name == 'experiment/ios-journal'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import datetime, json, os, pathlib, plistlib, zipfile
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          sha = os.environ["GITHUB_SHA"]
+          base = f"https://github.com/{repo}/releases/download/ios-journal"
+          ipa = pathlib.Path("Kubus-unsigned.ipa")
+          with zipfile.ZipFile(ipa) as archive:
+              info = plistlib.loads(archive.read("Payload/Kubus.app/Info.plist"))
+          version = info["CFBundleShortVersionString"]
+          filename = f"Kubus-Journal-{version}.ipa"
+          release = {
+              "version": version, "buildVersion": info["CFBundleVersion"],
+              "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "downloadURL": f"{base}/{filename}", "size": ipa.stat().st_size,
+              "minOSVersion": info["MinimumOSVersion"],
+              "localizedDescription": f"Journal navigation preview · {sha[:7]}",
+          }
+          icon = f"https://raw.githubusercontent.com/{repo}/{sha}/fastlane/metadata/android/en-US/images/icon.png"
+          app = {
+              "name": "Kubus", "bundleIdentifier": info["CFBundleIdentifier"],
+              "developerName": "SlopCommunistCooperative", "iconURL": icon,
+              "tintColor": "0047FF", "versions": [release], **release,
+              "localizedDescription": "Kubus for iOS · Journal navigation preview",
+              "versionDate": release["date"], "versionDescription": release["localizedDescription"],
+          }
+          source = {
+              "name": "Kubus Journal", "identifier": info["CFBundleIdentifier"] + ".journal",
+              "sourceURL": f"{base}/apps.json", "iconURL": icon, "apps": [app], "news": [],
+          }
+          pathlib.Path("apps.json").write_text(json.dumps(source, indent=2))
+          ipa.rename(filename)
+          PY
+          if ! gh release view ios-journal --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create ios-journal --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" \
+              --prerelease --title "Kubus iOS · Journal" --notes "Journal navigation preview for BariStore."
+          fi
+          gh release upload ios-journal Kubus-Journal-*.ipa --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload ios-journal apps.json --repo "$GITHUB_REPOSITORY" --clobber
+
       - name: Update rolling ios-dev Release for direct BariStore install
+        if: github.ref_name == 'main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}

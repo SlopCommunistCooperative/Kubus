@@ -10,7 +10,6 @@
 "Tap New Memo to capture your first note." = "点击「写笔记」记录你的第一条想法。";
 "No Notes in %@" = "「%@」暂无笔记";
 "Pull to refresh or post a shared note to this Space." = "下拉刷新，或在此空间发布一条共享笔记。";
-"Search Memos" = "搜索笔记";
 "Sync" = "同步";
 "Syncing…" = "正在同步…";
 "PINNED" = "置顶";
@@ -36,6 +35,9 @@
 
 /* Editor & Conflicts */
 "Edit Memo" = "编辑笔记";
+"Save" = "保存";
+"Memo Unavailable" = "笔记不可用";
+"Unable to save memo." = "无法保存笔记。";
 "Close" = "关闭";
 "Write" = "编辑";
 "Preview" = "预览";
@@ -49,17 +51,23 @@
 "Both" = "两者都保留";
 
 /* Search */
+"1 Memo" = "1 条笔记";
+"1 Attachment" = "1 个附件";
+"%lld Attachments" = "%lld 个附件";
+"Suggested" = "建议";
+"Attachments Only" = "仅附件";
+"Text Only" = "纯文本";
+"Photos" = "照片";
+"Videos" = "视频";
+"Archived" = "已归档";
+"Clear Search" = "清空搜索";
 "Search" = "搜索";
 "Search notes and attachments" = "搜索笔记与附件";
-"Scope" = "范围";
 "All" = "全部";
-"Attachments" = "附件";
 "Space" = "空间";
 "ARCHIVED" = "已归档";
-"Include Archived" = "包含已归档";
 "Done" = "完成";
 "No Results" = "未找到结果";
-"Try a different keyword or include archived notes." = "换个关键词试试，或勾选包含已归档笔记。";
 
 /* Gallery & Lightbox */
 "No Attachments" = "暂无附件";
@@ -86,3 +94,40 @@
 "Version" = "版本";
 "Core" = "核心";
 "Design" = "设计";
+
+/* Library and memo actions */
+"Settings" = "设置";
+"More" = "更多";
+"Spaces" = "空间";
+"Insights" = "洞察";
+"Places" = "位置";
+"%lld Places" = "位置 · %lld";
+"%lld Memos" = "%lld 条笔记";
+"Sort By" = "排序方式";
+"Pinned First" = "置顶优先";
+"Newest First" = "从新到旧";
+"Oldest First" = "从旧到新";
+"Select Memos" = "选择笔记";
+"Select All" = "全选";
+"Tags" = "标签";
+"Export Text" = "导出文本";
+"Print" = "打印";
+"Delete Memo?" = "删除这条笔记？";
+"Memos This Year" = "今年的笔记";
+"%lld Days" = "%lld 天";
+"%lld Words" = "%lld 词";
+"%lld Weeks" = "%lld 周";
+"Streaks" = "连续记录";
+"Current Streak" = "当前连续天数";
+"Longest Daily Streak" = "最长连续天数";
+"Longest Weekly Streak" = "最长连续周数";
+"Stats" = "统计";
+"Words" = "词数";
+"Days With Memos" = "记录天数";
+"Calendar" = "日历";
+"Previous Month" = "上个月";
+"Next Month" = "下个月";
+"No Locations" = "暂无位置";
+"Memos with a location will appear here." = "带有位置信息的笔记会显示在这里。";
+"Show All" = "显示全部";
+"Map Style" = "地图样式";

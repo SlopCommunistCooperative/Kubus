@@ -1,99 +1,66 @@
 import SwiftUI
+import UIKit
 import KubusShared
 
+extension SpaceFeedItem {
+    var hasConflict: Bool {
+        if case .other(let memo) = self { return memo.hasConflict }
+        return false
+    }
+
+    var spaceName: String {
+        switch self {
+        case .own(let memo): memo.space ?? ""
+        case .other(let memo): memo.space
+        }
+    }
+
+    var content: String {
+        switch self {
+        case .own(let memo): memo.content
+        case .other(let memo): memo.content
+        }
+    }
+
+    var exportText: String {
+        "\(formatTimestamp(epochMillis))\n\(content)"
+    }
+}
+
 struct MemosFeedView: View {
+    private enum Order { case pinned, newest, oldest }
+
     @Environment(\.colorScheme) private var colorScheme
     let store: KubusAppStore
-    @Binding var path: NavigationPath
-    let reselectNonce: Int
-    let onCompose: () -> Void
+    @State private var menu = MemoMenuState()
+    @State private var composing = false
+    @State private var order: Order = .pinned
+    @State private var selecting = false
+    @State private var selection = Set<String>()
 
-    @State private var editingMemo: MemoEntity? = nil
-    @State private var conflictEntity: SpaceMemoEntity? = nil
-    @State private var scrollPosition = ScrollPosition(idType: String.self)
-    @State private var isAtTop: Bool = true
-    @State private var isTabRefreshing: Bool = false
-    @State private var tabRefreshFeedbackNonce: Int = 0
+    private var items: [SpaceFeedItem] {
+        let feed = store.selectedSpace.map { store.filteredSpaceFeedItems(for: $0) }
+            ?? store.filteredPersonalMemos.map(SpaceFeedItem.own)
+        switch order {
+        case .pinned: return feed
+        case .newest: return feed.sorted { $0.epochMillis > $1.epochMillis }
+        case .oldest: return feed.sorted { $0.epochMillis < $1.epochMillis }
+        }
+    }
 
     var body: some View {
-        NavigationStack(path: $path) {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: KubusSpacing.md) {
-                    if isTabRefreshing {
-                        HStack(spacing: KubusSpacing.xs) {
-                            ProgressView()
-                                .controlSize(.small)
-                            Text("Syncing…")
-                                .font(.system(.caption, design: .monospaced, weight: .medium))
-                                .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, KubusSpacing.xs)
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                    }
-
-                    if store.isRemoteAccount && !store.spaces.isEmpty {
-                        spaceSwitcher
-                    }
-
-                    if !store.activeFeedTags.isEmpty {
-                        tagFilterRail
-                    }
-
-                    if let err = store.errorBanner {
-                        errorCard(err)
-                    }
-
-                    if let space = store.selectedSpace {
-                        spaceFeedContent(space)
-                    } else {
-                        personalFeedContent
-                    }
-                }
-                .padding(.horizontal, KubusSpacing.lg)
-                .padding(.top, KubusSpacing.sm)
-                .padding(.bottom, KubusSpacing.xl)
-            }
-            .background(KubusColors.canvas(for: colorScheme))
-            .scrollPosition($scrollPosition)
-            .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.contentOffset.y + geometry.contentInsets.top <= 4
-            } action: { _, newIsAtTop in
-                isAtTop = newIsAtTop
-            }
-            .sensoryFeedback(.impact(weight: .light), trigger: tabRefreshFeedbackNonce)
-            .refreshable {
-                await store.sync(force: true)
-            }
-            .onChange(of: reselectNonce) { _, newValue in
-                guard newValue > 0, path.isEmpty else { return }
-                if !isAtTop {
-                    withAnimation(KubusMotion.heroChrome) {
-                        scrollPosition.scrollTo(edge: .top)
-                    }
-                } else {
-                    guard !isTabRefreshing && !store.syncStatus.syncing else { return }
-                    tabRefreshFeedbackNonce &+= 1
-                    withAnimation(KubusMotion.supportControl) {
-                        isTabRefreshing = true
-                    }
-                    Task {
-                        await store.sync(force: true)
-                        withAnimation(KubusMotion.supportControl) {
-                            isTabRefreshing = false
+        let feed = items
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: KubusSpacing.lg) {
+                HStack {
+                    Text("\(feed.count) Memos").foregroundStyle(.secondary)
+                    if let tag = store.effectiveSelectedTag {
+                        Button { store.selectedTag = nil } label: {
+                            Label("#\(tag)", systemImage: "xmark.circle.fill")
                         }
                     }
-                }
-            }
-            .navigationTitle(store.selectedSpace?.title ?? "Kubus")
-            .navigationDestination(for: String.self) { memoId in
-                if let memo = store.memos.first(where: { $0.identifier == memoId }) {
-                    MemoDetailView(store: store, memo: memo)
-                }
-            }
-            .toolbar {
-                if store.syncStatus.unsyncedCount > 0 {
-                    ToolbarItem(placement: .topBarLeading) {
+                    Spacer()
+                    if store.syncStatus.unsyncedCount > 0 {
                         KubusStatusBadge(
                             text: String(localized: "\(Int(store.syncStatus.unsyncedCount)) PENDING"),
                             background: KubusColors.neonLime,
@@ -101,191 +68,155 @@ struct MemosFeedView: View {
                         )
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: onCompose) {
-                        Image(systemName: "square.and.pencil")
+                .font(.subheadline)
+                if let message = store.errorBanner { errorCard(message) }
+                if feed.isEmpty {
+                    ContentUnavailableView("No Notes Yet", systemImage: "note.text",
+                        description: Text("Tap New Memo to capture your first note."))
+                }
+                ForEach(feed) { item in
+                    if selecting {
+                        Button {
+                            if !selection.insert(item.id).inserted { selection.remove(item.id) }
+                        } label: {
+                            HStack {
+                                Image(systemName: selection.contains(item.id) ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(KubusColors.adaptivePrimary)
+                                card(item).allowsHitTesting(false)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selection.contains(item.id) ? .isSelected : [])
+                    } else {
+                        row(item)
+                    }
+                }
+            }
+            .padding(.horizontal, KubusSpacing.lg)
+            .padding(.bottom, 96)
+        }
+        .background(KubusColors.canvas(for: colorScheme))
+        .refreshable { await store.sync() }
+        .navigationTitle(store.selectedSpace?.title ?? String(localized: "Personal"))
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if selecting {
+                    Button("Done") {
+                        selection.removeAll()
+                        selecting = false
+                    }
+                } else {
+                    NavigationLink {
+                        SearchView(store: store)
+                    } label: {
+                        Label("Search", systemImage: "magnifyingglass")
+                    }
+                    feedMenu(feed)
+                }
+            }
+            if selecting {
+                ToolbarItemGroup(placement: .bottomBar) {
+                    let chosen = feed.filter { selection.contains($0.id) }
+                    Button("Select All") { selection = Set(feed.map(\.id)) }
+                    Spacer()
+                    MemoExportButtons(entries: chosen, export: $menu.export)
+                        .disabled(chosen.isEmpty)
+                }
+            }
+        }
+        .overlay {
+            if !selecting {
+                GeometryReader { bounds in
+                    // Measure from the screen edge, including the home indicator inset only once.
+                    let margin: CGFloat = 27
+                    Button { composing = true } label: {
+                        Image(systemName: "plus")
+                            .font(.title2.weight(.medium))
+                            .frame(width: 50, height: 50)
                             .foregroundStyle(KubusColors.onNeonLime)
                     }
-                    .buttonStyle(.glassProminent)
-                    .tint(KubusColors.neonLime)
-                    .accessibilityLabel("New Memo")
-                }
-            }
-            .sheet(item: $editingMemo) { memo in
-                MemoEditorSheet(store: store, editingMemo: memo)
-            }
-            .sheet(item: $conflictEntity) { entity in
-                SpaceConflictResolverView(store: store, entity: entity)
-            }
-        }
-    }
-
-    private var spaceSwitcher: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            GlassEffectContainer(spacing: 8) {
-                HStack(spacing: KubusSpacing.sm) {
-                    spacePill(title: String(localized: "Personal"), isSelected: store.selectedSpace == nil) {
-                        Task {
-                            withAnimation(KubusMotion.heroChrome) {
-                                store.selectedSpace = nil
-                            }
-                            await store.selectSpace(nil)
-                        }
-                    }
-                    ForEach(store.spaces, id: \.name) { space in
-                        spacePill(
-                            title: space.title,
-                            isSelected: store.selectedSpace?.name == space.name
-                        ) {
-                            Task {
-                                withAnimation(KubusMotion.heroChrome) {
-                                    store.selectedSpace = space
-                                }
-                                await store.selectSpace(space)
-                            }
-                        }
-                    }
-                }
-                .padding(.vertical, 6)
-                .padding(.horizontal, 2)
-            }
-        }
-        .scrollClipDisabled()
-    }
-
-    private func spacePill(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(.subheadline, design: .monospaced, weight: isSelected ? .bold : .medium))
-                .foregroundStyle(
-                    isSelected
-                        ? KubusColors.onGlassTintPrimary(for: colorScheme)
-                        : KubusColors.ink(for: colorScheme)
-                )
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(
-            isSelected
-                ? .regular.tint(KubusColors.glassTintPrimary(for: colorScheme)).interactive()
-                : .regular.interactive(),
-            in: .capsule
-        )
-    }
-
-    private var tagFilterRail: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: KubusSpacing.sm) {
-                ForEach(store.activeFeedTags, id: \.self) { tag in
-                    let isSelected = store.effectiveSelectedTag == tag
-                    Button {
-                        withAnimation(KubusMotion.supportControl) {
-                            store.selectedTag = isSelected ? nil : tag
-                        }
-                    } label: {
-                        Text("#\(tag)")
-                            .font(.system(.caption, design: .monospaced, weight: .semibold))
-                            .foregroundStyle(
-                                isSelected
-                                    ? KubusColors.onNeonLime
-                                    : KubusColors.ink(for: colorScheme)
-                            )
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(
-                                isSelected
-                                    ? KubusColors.neonLime
-                                    : KubusColors.cardSurface(for: colorScheme)
-                            )
-                            .clipShape(Capsule())
-                    }
                     .buttonStyle(.plain)
-                }
-            }
-            .padding(.vertical, 4)
-        }
-        .scrollClipDisabled()
-    }
-
-    @ViewBuilder
-    private var personalFeedContent: some View {
-        let items = store.filteredPersonalMemos
-        if items.isEmpty {
-            ContentUnavailableView(
-                "No Notes Yet",
-                systemImage: "note.text",
-                description: Text("Tap New Memo to capture your first note.")
-            )
-            .padding(.top, 48)
-        } else {
-            ForEach(items, id: \.identifier) { memo in
-                ownMemoRow(memo)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func ownMemoRow(_ memo: MemoEntity) -> some View {
-        NavigationLink(value: memo.identifier) {
-            PersonalMemoCard(
-                memo: memo,
-                preview: store.facade.previewContent(markdown: memo.content),
-                accessToken: store.activeAccessToken,
-                activeHost: store.activeHost
-            )
-        }
-        .buttonStyle(.plain)
-        .contextMenu {
-            Button {
-                editingMemo = memo
-            } label: {
-                Label("Edit", systemImage: "pencil")
-            }
-            Button {
-                Task { await store.togglePin(memo) }
-            } label: {
-                Label(memo.pinned ? "Unpin" : "Pin", systemImage: memo.pinned ? "pin.slash" : "pin")
-            }
-            Button {
-                Task { await store.archiveMemo(memo) }
-            } label: {
-                Label("Archive", systemImage: "archivebox")
-            }
-            Button(role: .destructive) {
-                Task { await store.deleteMemo(memo) }
-            } label: {
-                Label("Delete", systemImage: "trash")
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func spaceFeedContent(_ space: MemoSpace) -> some View {
-        let items = store.filteredSpaceFeedItems(for: space)
-        if items.isEmpty {
-            ContentUnavailableView(
-                "No Notes in \(space.title)",
-                systemImage: "person.2",
-                description: Text("Pull to refresh or post a shared note to this Space.")
-            )
-            .padding(.top, 48)
-        } else {
-            ForEach(items) { item in
-                switch item {
-                case .own(let memo):
-                    ownMemoRow(memo)
-                case .other(let entity):
-                    SpaceMemoCard(
-                        entity: entity,
-                        preview: store.facade.previewContent(markdown: entity.content),
-                        accessToken: store.activeAccessToken,
-                        activeHost: store.activeHost,
-                        onResolveConflict: { conflictEntity = entity }
-                    )
+                    .glassEffect(.regular.tint(KubusColors.neonLime).interactive(), in: .circle)
+                    .accessibilityLabel("New Memo")
+                    .padding(.trailing, margin)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .offset(y: min(bounds.safeAreaInsets.bottom, 34) - margin)
                 }
             }
         }
+        .sheet(isPresented: $composing) { MemoEditorSheet(store: store, editingMemo: nil) }
+        .memoPresentations(store: store, state: $menu)
+    }
+
+    private func feedMenu(_ feed: [SpaceFeedItem]) -> some View {
+        Menu {
+            Menu {
+                Picker("Sort By", selection: $order) {
+                    Text("Pinned First").tag(Order.pinned)
+                    Text("Newest First").tag(Order.newest)
+                    Text("Oldest First").tag(Order.oldest)
+                }
+            } label: { Label("Sort By", systemImage: "arrow.up.arrow.down") }
+            Button("Select Memos", systemImage: "checkmark.circle") { selecting = true }
+                .disabled(feed.isEmpty)
+            let tags = store.activeFeedTags
+            if !tags.isEmpty {
+                Menu {
+                    Picker("Tags", selection: Binding(get: { store.effectiveSelectedTag }, set: { store.selectedTag = $0 })) {
+                        Text("All").tag(nil as String?)
+                        ForEach(tags, id: \.self) { tag in Text("#\(tag)").tag(Optional(tag)) }
+                    }
+                } label: { Label("Tags", systemImage: "tag") }
+            }
+            Divider()
+            MemoExportButtons(entries: feed, export: $menu.export).disabled(feed.isEmpty)
+        } label: {
+            Label("More", systemImage: "ellipsis")
+        }
+    }
+
+    @ViewBuilder
+    private func row(_ item: SpaceFeedItem) -> some View {
+        Group {
+            if item.hasConflict && store.capabilities(for: item)?.canEdit == true {
+                card(item)
+            } else {
+                NavigationLink { MemoDetailView(store: store, original: item) } label: { card(item) }
+                    .buttonStyle(.plain)
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            Menu { MemoMenuItems(store: store, item: item, state: $menu) } label: {
+                Image(systemName: "ellipsis").frame(width: 48, height: 44)
+            }
+            .foregroundStyle(.secondary)
+            .accessibilityLabel("More")
+        }
+        .contextMenu { MemoMenuItems(store: store, item: item, state: $menu) }
+    }
+
+    private func card(_ item: SpaceFeedItem) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            switch item {
+            case .own(let memo):
+                PersonalMemoCard(memo: memo, preview: store.facade.previewContent(markdown: memo.content),
+                    accessToken: store.activeAccessToken, activeHost: store.activeHost)
+            case .other(let entity):
+                SpaceMemoCard(entity: entity, preview: store.facade.previewContent(markdown: entity.content),
+                    accessToken: store.activeAccessToken, activeHost: store.activeHost,
+                    onResolveConflict: entity.hasConflict && store.capabilities(for: item)?.canEdit == true ? { menu.editing = item } : nil)
+            }
+            Divider()
+            Text(formatTimestamp(item.epochMillis))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.leading, KubusSpacing.lg)
+                .padding(.trailing, 48)
+                .frame(minHeight: 44)
+        }
+        .background(KubusColors.cardSurface(for: colorScheme))
+        .clipShape(RoundedRectangle(cornerRadius: KubusRadius.lg))
     }
 
     private func errorCard(_ message: String) -> some View {
@@ -319,17 +250,8 @@ private struct PersonalMemoCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: KubusSpacing.sm) {
             HStack(spacing: KubusSpacing.sm) {
-                Text(formatTimestamp(memo.date.toEpochMilliseconds()))
-                    .font(.system(.caption, design: .monospaced))
-                    .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))
 
-                if memo.pinned {
-                    KubusStatusBadge(
-                        text: String(localized: "PINNED"),
-                        background: KubusColors.primary(for: colorScheme),
-                        foreground: KubusColors.onPrimary(for: colorScheme)
-                    )
-                }
+                if memo.pinned { MemoPinnedBadge() }
 
                 if memo.needsSync {
                     KubusStatusBadge(
@@ -373,8 +295,7 @@ private struct PersonalMemoCard: View {
         }
         .padding(KubusSpacing.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(KubusColors.cardSurface(for: colorScheme))
-        .clipShape(RoundedRectangle(cornerRadius: KubusRadius.lg))
+
     }
 }
 
@@ -384,21 +305,19 @@ private struct SpaceMemoCard: View {
     let preview: IosMemoPreview
     let accessToken: String?
     let activeHost: String?
-    let onResolveConflict: () -> Void
+    let onResolveConflict: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: KubusSpacing.sm) {
             HStack(spacing: KubusSpacing.sm) {
+                if entity.pinned { MemoPinnedBadge() }
                 if let author = entity.creatorName, !author.isEmpty {
                     Text(author)
                         .font(.system(.caption, design: .monospaced, weight: .bold))
                         .foregroundStyle(KubusColors.primary(for: colorScheme))
                 }
-                Text(formatTimestamp(entity.date.toEpochMilliseconds()))
-                    .font(.system(.caption, design: .monospaced))
-                    .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))
                 Spacer()
-                if entity.hasConflict {
+                if entity.hasConflict, let onResolveConflict {
                     Button("Resolve", action: onResolveConflict)
                         .font(.system(.caption2, design: .monospaced, weight: .bold))
                         .padding(.horizontal, 8)
@@ -406,6 +325,9 @@ private struct SpaceMemoCard: View {
                         .background(KubusColors.error(for: colorScheme))
                         .foregroundStyle(KubusColors.onError(for: colorScheme))
                         .clipShape(Capsule())
+                } else if entity.needsSync {
+                    KubusStatusBadge(text: String(localized: "PENDING"),
+                        background: KubusColors.neonLime, foreground: KubusColors.onNeonLime)
                 }
             }
 
@@ -427,8 +349,7 @@ private struct SpaceMemoCard: View {
         }
         .padding(KubusSpacing.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(KubusColors.cardSurface(for: colorScheme))
-        .clipShape(RoundedRectangle(cornerRadius: KubusRadius.lg))
+
     }
 }
 

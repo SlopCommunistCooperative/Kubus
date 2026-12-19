@@ -3,6 +3,7 @@ package io.github.slopcommunistcooperative.meowmos.data.repository
 import io.github.slopcommunistcooperative.meowmos.data.model.ApiResult
 import io.github.slopcommunistcooperative.meowmos.data.model.getErrorMessage
 import io.github.slopcommunistcooperative.meowmos.data.model.getOrNull
+import io.github.slopcommunistcooperative.meowmos.data.model.mapSuccess
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -27,8 +28,11 @@ import io.github.slopcommunistcooperative.meowmos.data.local.entity.SpaceMemoEnt
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.encodeSpaceResources
 import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.data.model.Memo
+import io.github.slopcommunistcooperative.meowmos.data.model.MemoCapabilities
+import io.github.slopcommunistcooperative.meowmos.data.model.MemoManagementAction
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocation
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocationChange
+import io.github.slopcommunistcooperative.meowmos.data.model.MemoPermissions
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoSpace
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
 import io.github.slopcommunistcooperative.meowmos.data.model.PlatformUri
@@ -422,6 +426,10 @@ class SyncingRepository(
 
     override suspend fun getCurrentUser(): ApiResult<User> {
         return ApiResult.Success(currentUser)
+    }
+
+    suspend fun refreshCurrentUser(): ApiResult<Unit> = operationMutex.withLock {
+        refreshCurrentUserFromRemoteStrict()
     }
 
     override suspend fun sync(): ApiResult<Unit> {
@@ -1088,6 +1096,55 @@ class SyncingRepository(
         return spaceMemoDao?.getByRemoteId(accountKey, remoteId)
     }
 
+    // Check the live account and the revision shown in the editor before queuing a write.
+    private suspend fun <T> withSpaceMemo(
+        original: SpaceMemoEntity,
+        allowed: (MemoCapabilities) -> Boolean,
+        write: suspend (SpaceMemoEntity) -> ApiResult<T>,
+    ): ApiResult<T> = operationMutex.withLock {
+        if (original.accountKey != accountKey) return@withLock ApiResult.exception(KubusException.notLogin)
+        val current = getSpaceMemo(original.remoteId)
+            ?: return@withLock ApiResult.Failure.Error(ApiResult.HTTP_NOT_FOUND, strings.memoNotFound)
+        if (!allowed(MemoPermissions.forSpaceMemo(current, account, currentUser))) {
+            return@withLock ApiResult.Failure.Error(ApiResult.HTTP_FORBIDDEN, "You cannot edit this memo.")
+        }
+        if (current.content != original.content || current.visibility != original.visibility ||
+            current.space != original.space || current.hasConflict != original.hasConflict ||
+            current.conflictRemoteContent != original.conflictRemoteContent ||
+            current.conflictRemoteUpdatedAt != original.conflictRemoteUpdatedAt
+        ) {
+            return@withLock ApiResult.Failure.Error(409, "This memo changed. Reopen it before saving.")
+        }
+        write(current)
+    }
+
+    suspend fun saveSpaceMemoEdit(
+        original: SpaceMemoEntity,
+        content: String,
+        visibility: MemoVisibility,
+    ): ApiResult<SpaceMemoEntity> = withSpaceMemo(original, { it.canEdit }) { current ->
+        when {
+            current.hasConflict -> resolveSpaceMemoConflict(current.remoteId, content, visibility)
+            current.content == content && current.visibility == visibility -> ApiResult.Success(current)
+            else -> updateSpaceMemo(current.remoteId, content = content, visibility = visibility)
+        }
+    }
+
+    suspend fun manageSpaceMemo(
+        original: SpaceMemoEntity,
+        action: MemoManagementAction,
+    ): ApiResult<Unit> = withSpaceMemo(original, { it.allows(action) }) { current ->
+        when (action) {
+            MemoManagementAction.PIN, MemoManagementAction.UNPIN -> {
+                val pinned = action == MemoManagementAction.PIN
+                if (pinned == current.pinned) ApiResult.Success(Unit)
+                else updateSpaceMemo(current.remoteId, pinned = pinned).mapSuccess { Unit }
+            }
+            MemoManagementAction.ARCHIVE -> updateSpaceMemo(current.remoteId, archived = true).mapSuccess { Unit }
+            MemoManagementAction.DELETE_MEMO -> deleteSpaceMemo(current.remoteId)
+        }
+    }
+
     suspend fun updateSpaceMemo(
         remoteId: String,
         content: String? = null,
@@ -1474,7 +1531,7 @@ class SyncingRepository(
 
     private suspend fun handleSpaceForbidden(dao: SpaceMemoDao, local: SpaceMemoEntity) {
         refreshCurrentUserFromRemoteStrict()
-        if (!local.isDeleted && local.content != (local.baseContent ?: "")) {
+        if (!local.isDeleted && local.baseContent != null && local.content != local.baseContent) {
             preserveSpaceEditAsPrivateCopy(local)
         }
         val remote = (remoteRepository.getMemo(local.remoteId) as? ApiResult.Success)?.data

@@ -10,7 +10,6 @@
 "Tap New Memo to capture your first note." = "Tap New Memo to capture your first note.";
 "No Notes in %@" = "No Notes in %@";
 "Pull to refresh or post a shared note to this Space." = "Pull to refresh or post a shared note to this Space.";
-"Search Memos" = "Search Memos";
 "Sync" = "Sync";
 "Syncing…" = "Syncing…";
 "PINNED" = "PINNED";
@@ -36,6 +35,9 @@
 
 /* Editor & Conflicts */
 "Edit Memo" = "Edit Memo";
+"Save" = "Save";
+"Memo Unavailable" = "Memo Unavailable";
+"Unable to save memo." = "Unable to save memo.";
 "Close" = "Close";
 "Write" = "Write";
 "Preview" = "Preview";
@@ -49,17 +51,23 @@
 "Both" = "Both";
 
 /* Search */
+"1 Memo" = "1 Memo";
+"1 Attachment" = "1 Attachment";
+"%lld Attachments" = "%lld Attachments";
+"Suggested" = "Suggested";
+"Attachments Only" = "Attachments Only";
+"Text Only" = "Text Only";
+"Photos" = "Photos";
+"Videos" = "Videos";
+"Archived" = "Archived";
+"Clear Search" = "Clear Search";
 "Search" = "Search";
 "Search notes and attachments" = "Search notes and attachments";
-"Scope" = "Scope";
 "All" = "All";
-"Attachments" = "Attachments";
 "Space" = "Space";
 "ARCHIVED" = "ARCHIVED";
-"Include Archived" = "Include Archived";
 "Done" = "Done";
 "No Results" = "No Results";
-"Try a different keyword or include archived notes." = "Try a different keyword or include archived notes.";
 
 /* Gallery & Lightbox */
 "No Attachments" = "No Attachments";
@@ -86,3 +94,40 @@
 "Version" = "Version";
 "Core" = "Core";
 "Design" = "Design";
+
+/* Library and memo actions */
+"Settings" = "Settings";
+"More" = "More";
+"Spaces" = "Spaces";
+"Insights" = "Insights";
+"Places" = "Places";
+"%lld Places" = "%lld Places";
+"%lld Memos" = "%lld Memos";
+"Sort By" = "Sort By";
+"Pinned First" = "Pinned First";
+"Newest First" = "Newest First";
+"Oldest First" = "Oldest First";
+"Select Memos" = "Select Memos";
+"Select All" = "Select All";
+"Tags" = "Tags";
+"Export Text" = "Export Text";
+"Print" = "Print";
+"Delete Memo?" = "Delete Memo?";
+"Memos This Year" = "Memos This Year";
+"%lld Days" = "%lld Days";
+"%lld Words" = "%lld Words";
+"%lld Weeks" = "%lld Weeks";
+"Streaks" = "Streaks";
+"Current Streak" = "Current Streak";
+"Longest Daily Streak" = "Longest Daily Streak";
+"Longest Weekly Streak" = "Longest Weekly Streak";
+"Stats" = "Stats";
+"Words" = "Words";
+"Days With Memos" = "Days With Memos";
+"Calendar" = "Calendar";
+"Previous Month" = "Previous Month";
+"Next Month" = "Next Month";
+"No Locations" = "No Locations";
+"Memos with a location will appear here." = "Memos with a location will appear here.";
+"Show All" = "Show All";
+"Map Style" = "Map Style";
