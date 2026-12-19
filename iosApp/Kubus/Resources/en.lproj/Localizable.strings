@@ -35,6 +35,9 @@
 
 /* Editor & Conflicts */
 "Edit Memo" = "Edit Memo";
+"Save" = "Save";
+"Memo Unavailable" = "Memo Unavailable";
+"Unable to save memo." = "Unable to save memo.";
 "Close" = "Close";
 "Write" = "Write";
 "Preview" = "Preview";

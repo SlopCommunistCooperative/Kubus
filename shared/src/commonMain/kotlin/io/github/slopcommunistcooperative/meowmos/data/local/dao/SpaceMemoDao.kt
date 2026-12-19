@@ -10,6 +10,9 @@ import kotlin.time.Instant
 
 @Dao
 interface SpaceMemoDao {
+    @Query("SELECT * FROM space_memos WHERE accountKey = :accountKey AND archived = 0 AND isDeleted = 0 ORDER BY pinned DESC, date DESC")
+    fun observeActiveSpaceMemos(accountKey: String): Flow<List<SpaceMemoEntity>>
+
     @Query(
         """
         SELECT * FROM space_memos

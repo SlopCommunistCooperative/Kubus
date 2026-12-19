@@ -35,6 +35,9 @@
 
 /* Editor & Conflicts */
 "Edit Memo" = "编辑笔记";
+"Save" = "保存";
+"Memo Unavailable" = "笔记不可用";
+"Unable to save memo." = "无法保存笔记。";
 "Close" = "关闭";
 "Write" = "编辑";
 "Preview" = "预览";

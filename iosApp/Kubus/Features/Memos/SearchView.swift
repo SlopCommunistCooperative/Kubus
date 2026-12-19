@@ -260,7 +260,6 @@ struct SearchView: View {
         .task {
             await store.loadArchivedMemos()
             await store.loadResources()
-            await store.refreshAllCachedSpaceMemos()
         }
         .fullScreenCover(item: $selectedAttachment) { item in
             AttachmentLightboxView(
@@ -416,7 +415,13 @@ struct SearchView: View {
                     }
                     .buttonStyle(.plain)
                 case .space(let entity, let spaceTitle):
-                    spaceSearchCard(entity, spaceTitle: spaceTitle)
+                    NavigationLink {
+                        SpaceMemoDetailView(store: store, original: entity)
+                            .toolbar(.visible, for: .navigationBar)
+                    } label: {
+                        spaceSearchCard(entity, spaceTitle: spaceTitle)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }

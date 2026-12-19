@@ -1,6 +1,51 @@
 import SwiftUI
 import KubusShared
 
+struct SpaceMemoDetailView: View {
+    let store: KubusAppStore
+    let original: SpaceMemoEntity
+    @State private var editing: SpaceMemoEntity?
+    @State private var attachment: KubusAttachmentItem?
+
+    var body: some View {
+        Group {
+            if let memo = store.allSpaceMemos.first(where: {
+                $0.accountKey == original.accountKey && $0.remoteId == original.remoteId
+            }) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: KubusSpacing.md) {
+                        Text(memo.creatorName ?? String(localized: "Member")).font(.headline)
+                        Text(formatTimestamp(memo.date.toEpochMilliseconds()))
+                            .font(.caption).foregroundStyle(.secondary)
+                        MemoMarkdown(content: memo.content, host: store.activeHost)
+                        MemoAttachmentsView(items: memo.parsedResources.map(KubusAttachmentItem.init),
+                            accessToken: store.activeAccessToken, activeHost: store.activeHost,
+                            onSelect: { attachment = $0 })
+                    }
+                    .padding(KubusSpacing.lg)
+                }
+                .toolbar {
+                    if store.canEdit(memo) {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button(memo.hasConflict ? "Resolve Conflict" : "Edit", systemImage: "pencil") {
+                                editing = memo
+                            }
+                        }
+                    }
+                }
+            } else {
+                ContentUnavailableView("Memo Unavailable", systemImage: "note.text")
+            }
+        }
+        .navigationTitle("Memo")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $editing) { MemoEditorSheet(store: store, editingMemo: .other($0)) }
+        .fullScreenCover(item: $attachment) {
+            AttachmentLightboxView(item: $0, accessToken: store.activeAccessToken, activeHost: store.activeHost)
+        }
+    }
+}
+
 struct MemoDetailView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
@@ -162,7 +207,7 @@ struct MemoDetailView: View {
             }
         }
         .sheet(isPresented: $showingEditor) {
-            MemoEditorSheet(store: store, editingMemo: memo)
+            MemoEditorSheet(store: store, editingMemo: .own(memo))
         }
         .sheet(isPresented: $showingCommentSheet) {
             if let remoteId = memo.remoteId {

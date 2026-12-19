@@ -11,6 +11,7 @@ import io.github.slopcommunistcooperative.meowmos.data.model.LocalAccount
 import io.github.slopcommunistcooperative.meowmos.data.model.Memo
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocation
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocationChange
+import io.github.slopcommunistcooperative.meowmos.data.model.MemoPermissions
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoSpace
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
 import io.github.slopcommunistcooperative.meowmos.data.model.MemosAccount
@@ -97,6 +98,9 @@ class IosAppFacade(
 
     fun watchMemos(onEach: (List<MemoEntity>) -> Unit): KubusFlowHandle =
         IosSharedGraphFactory.watchMemos(graph, onEach)
+
+    fun watchSpaceMemos(onEach: (List<SpaceMemoEntity>) -> Unit): KubusFlowHandle =
+        IosSharedGraphFactory.watchSpaceMemos(graph, onEach)
 
     fun watchSyncStatus(onEach: (SyncStatus) -> Unit): KubusFlowHandle =
         IosSharedGraphFactory.watchSyncStatus(graph, onEach)
@@ -285,22 +289,29 @@ class IosAppFacade(
         }
     }
 
-    suspend fun listSpaceMemos(space: MemoSpace): List<SpaceMemoEntity> {
-        val syncing = graph.memoService.getRepository() as? SyncingRepository ?: return emptyList()
-        syncing.syncSpace(space)
-        val key = graph.accountService.currentAccount.first()?.accountKey() ?: return emptyList()
-        return graph.database.spaceMemoDao().getSpaceMemosForSync(key, space.name)
-            .filter { !it.archived && !it.isDeleted }
-            .sortedWith(compareByDescending<SpaceMemoEntity> { it.pinned }.thenByDescending { it.date })
+    suspend fun refreshCurrentUser() {
+        (graph.memoService.getRepository() as? SyncingRepository)?.refreshCurrentUser()
     }
 
-    suspend fun listAllCachedSpaceMemos(spaces: List<MemoSpace>): List<SpaceMemoEntity> {
-        val key = graph.accountService.currentAccount.first()?.accountKey() ?: return emptyList()
-        val dao = graph.database.spaceMemoDao()
-        return spaces.flatMap { space ->
-            dao.getSpaceMemosForSync(key, space.name)
-                .filter { !it.archived && !it.isDeleted }
-        }.sortedWith(compareByDescending<SpaceMemoEntity> { it.pinned }.thenByDescending { it.date })
+    suspend fun syncSpace(space: MemoSpace) {
+        (graph.memoService.getRepository() as? SyncingRepository)?.syncSpace(space)
+    }
+
+    fun canEditSpaceMemo(memo: SpaceMemoEntity, account: Account?): Boolean =
+        MemoPermissions.canEditSpaceMemo(memo, account)
+
+    @Throws(Exception::class)
+    suspend fun saveSpaceMemoEdit(
+        original: SpaceMemoEntity,
+        content: String,
+        visibility: MemoVisibility,
+    ): IosSimpleResult {
+        val repo = graph.memoService.getRepository() as? SyncingRepository
+            ?: return IosSimpleResult(false, strings.memoNotFound)
+        return when (val result = repo.saveSpaceMemoEdit(original, content, visibility)) {
+            is ApiResult.Success -> IosSimpleResult(true)
+            is ApiResult.Failure -> IosSimpleResult(false, result.getErrorMessage(strings))
+        }
     }
 
     fun extractTags(markdown: String): List<String> =

@@ -29,6 +29,7 @@ import io.github.slopcommunistcooperative.meowmos.data.model.Account
 import io.github.slopcommunistcooperative.meowmos.data.model.Memo
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocation
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoLocationChange
+import io.github.slopcommunistcooperative.meowmos.data.model.MemoPermissions
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoSpace
 import io.github.slopcommunistcooperative.meowmos.data.model.MemoVisibility
 import io.github.slopcommunistcooperative.meowmos.data.model.PlatformUri
@@ -422,6 +423,10 @@ class SyncingRepository(
 
     override suspend fun getCurrentUser(): ApiResult<User> {
         return ApiResult.Success(currentUser)
+    }
+
+    suspend fun refreshCurrentUser(): ApiResult<Unit> = operationMutex.withLock {
+        refreshCurrentUserFromRemoteStrict()
     }
 
     override suspend fun sync(): ApiResult<Unit> {
@@ -1086,6 +1091,32 @@ class SyncingRepository(
 
     suspend fun getSpaceMemo(remoteId: String): SpaceMemoEntity? {
         return spaceMemoDao?.getByRemoteId(accountKey, remoteId)
+    }
+
+    // Check the live account and the revision shown in the editor before queuing a write.
+    suspend fun saveSpaceMemoEdit(
+        original: SpaceMemoEntity,
+        content: String,
+        visibility: MemoVisibility,
+    ): ApiResult<SpaceMemoEntity> = operationMutex.withLock {
+        if (original.accountKey != accountKey) return@withLock ApiResult.exception(KubusException.notLogin)
+        val current = getSpaceMemo(original.remoteId)
+            ?: return@withLock ApiResult.Failure.Error(ApiResult.HTTP_NOT_FOUND, strings.memoNotFound)
+        if (!MemoPermissions.canEditSpaceMemo(current, account, currentUser)) {
+            return@withLock ApiResult.Failure.Error(ApiResult.HTTP_FORBIDDEN, "You cannot edit this memo.")
+        }
+        if (current.content != original.content || current.visibility != original.visibility ||
+            current.space != original.space || current.hasConflict != original.hasConflict ||
+            current.conflictRemoteContent != original.conflictRemoteContent ||
+            current.conflictRemoteUpdatedAt != original.conflictRemoteUpdatedAt
+        ) {
+            return@withLock ApiResult.Failure.Error(409, "This memo changed. Reopen it before saving.")
+        }
+        when {
+            current.hasConflict -> resolveSpaceMemoConflict(current.remoteId, content, visibility)
+            current.content == content && current.visibility == visibility -> ApiResult.Success(current)
+            else -> updateSpaceMemo(current.remoteId, content = content, visibility = visibility)
+        }
     }
 
     suspend fun updateSpaceMemo(

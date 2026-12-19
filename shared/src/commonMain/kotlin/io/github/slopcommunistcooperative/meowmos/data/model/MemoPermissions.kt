@@ -1,5 +1,7 @@
 package io.github.slopcommunistcooperative.meowmos.data.model
 
+import io.github.slopcommunistcooperative.meowmos.data.local.entity.SpaceMemoEntity
+
 data class MemoCapabilities(
     val canEdit: Boolean,
     val canToggleCheckboxes: Boolean,
@@ -10,17 +12,27 @@ data class MemoCapabilities(
 )
 
 object MemoPermissions {
+    private fun canManageRemote(creatorId: String?, currentUser: User?, account: Account?): Boolean {
+        if (currentUser == null) return false
+        return creatorId == currentUser.identifier ||
+            (account != null && account !is Account.Local && currentUser.role.isInstanceAdmin)
+    }
+
+    fun canEditSpaceMemo(
+        memo: SpaceMemoEntity,
+        account: Account?,
+        currentUser: User? = account?.toUser(),
+    ): Boolean = account is Account.MemosV1 && account.accountKey() == memo.accountKey &&
+        currentUser?.identifier == account.info.remoteIdentifier &&
+        !memo.isDeleted && !memo.archived && canManageRemote(memo.creatorId, currentUser, account)
+
     fun forMemo(
         memo: MemoRepresentable,
         currentUser: User?,
         account: Account?,
         hasConflict: Boolean = false,
     ): MemoCapabilities {
-        val isOwner = memo !is Memo ||
-            (currentUser != null && memo.creator?.identifier == currentUser.identifier)
-        val isGlobalAdmin = account != null && account !is Account.Local &&
-            currentUser?.role?.isInstanceAdmin == true
-        val canManage = isOwner || isGlobalAdmin
+        val canManage = memo !is Memo || canManageRemote(memo.creator?.identifier, currentUser, account)
         val canEdit = canManage && !memo.archived
         return MemoCapabilities(
             canEdit = canEdit,
@@ -38,9 +50,6 @@ object MemoPermissions {
         currentUser: User?,
         account: Account?,
     ): Boolean {
-        if (parentArchived || currentUser == null) return false
-        val isOwner = comment.creator?.identifier == currentUser.identifier
-        val isGlobalAdmin = account != null && account !is Account.Local && currentUser.role.isInstanceAdmin
-        return isOwner || isGlobalAdmin
+        return !parentArchived && canManageRemote(comment.creator?.identifier, currentUser, account)
     }
 }

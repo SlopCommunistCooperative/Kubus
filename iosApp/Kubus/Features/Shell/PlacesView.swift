@@ -125,13 +125,7 @@ struct PlacesView: View {
                                 case .own(let memo):
                                     MemoDetailView(store: store, memo: memo)
                                 case .other(let memo):
-                                    ScrollView {
-                                        MemoMarkdown(content: memo.content, host: store.activeHost)
-                                        MemoAttachmentsView(items: memo.parsedResources.map(KubusAttachmentItem.init),
-                                            accessToken: store.activeAccessToken, activeHost: store.activeHost)
-                                    }
-                                    .padding()
-                                    .navigationTitle(place.name)
+                                    SpaceMemoDetailView(store: store, original: memo)
                                 }
                             } label: {
                                 HStack {

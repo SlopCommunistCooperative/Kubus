@@ -1,6 +1,7 @@
 ﻿package io.github.slopcommunistcooperative.meowmos.data.model
 
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.MemoEntity
+import io.github.slopcommunistcooperative.meowmos.data.local.entity.SpaceMemoEntity
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -12,6 +13,25 @@ class MemoPermissionsTest {
         MemosAccount(host = "https://example.com", remoteIdentifier = "users/admin")
     )
     private val localAccount = Account.Local(LocalAccount())
+
+    @Test fun cachedSpaceEditsRequireTheActiveAccountAndCurrentRole() {
+        val admin = Account.MemosV1(memosV1Account.info.copy(role = "ADMIN"))
+        val cached = SpaceMemoEntity(
+            accountKey = admin.accountKey(), remoteId = "memos/shared", space = "spaces/family",
+            content = "Original", creatorId = "users/member", date = Instant.fromEpochSeconds(1),
+            visibility = MemoVisibility.SPACE, pinned = false,
+        )
+        assertTrue(MemoPermissions.canEditSpaceMemo(cached, admin))
+        assertTrue(MemoPermissions.canEditSpaceMemo(cached, Account.MemosV1(admin.info.copy(role = "HOST"))))
+        assertTrue(MemoPermissions.canEditSpaceMemo(cached.copy(creatorId = admin.info.remoteIdentifier), memosV1Account))
+        assertFalse(MemoPermissions.canEditSpaceMemo(cached, memosV1Account))
+        assertFalse(MemoPermissions.canEditSpaceMemo(cached, admin, admin.toUser().copy(role = UserRole.USER)))
+        assertFalse(MemoPermissions.canEditSpaceMemo(cached, admin, admin.toUser().copy(identifier = "users/other")))
+        assertFalse(MemoPermissions.canEditSpaceMemo(cached.copy(accountKey = "other"), admin))
+        assertFalse(MemoPermissions.canEditSpaceMemo(cached.copy(archived = true), admin))
+        assertFalse(MemoPermissions.canEditSpaceMemo(cached.copy(isDeleted = true), admin))
+        assertFalse(MemoPermissions.canEditSpaceMemo(cached, localAccount))
+    }
 
     private fun remoteSpaceMemo(
         creatorId: String = "users/other",

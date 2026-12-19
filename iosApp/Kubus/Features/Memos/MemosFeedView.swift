@@ -27,8 +27,7 @@ struct MemosFeedView: View {
 
     @Environment(\.colorScheme) private var colorScheme
     let store: KubusAppStore
-    @State private var editingMemo: MemoEntity?
-    @State private var conflictEntity: SpaceMemoEntity?
+    @State private var editingMemo: SpaceFeedItem?
     @State private var composing = false
     @State private var order: Order = .pinned
     @State private var selecting = false
@@ -146,7 +145,6 @@ struct MemosFeedView: View {
         .sheet(isPresented: $composing) { MemoEditorSheet(store: store, editingMemo: nil) }
         .sheet(item: $export) { MemoShareSheet(text: $0.text) }
         .sheet(item: $editingMemo) { MemoEditorSheet(store: store, editingMemo: $0) }
-        .sheet(item: $conflictEntity) { SpaceConflictResolverView(store: store, entity: $0) }
         .alert("Delete Memo?", isPresented: Binding(
             get: { pendingDeletion != nil },
             set: { if !$0 { pendingDeletion = nil } }
@@ -202,8 +200,11 @@ struct MemosFeedView: View {
             case .own(let memo):
                 NavigationLink { MemoDetailView(store: store, memo: memo) } label: { card(item) }
                     .buttonStyle(.plain)
-            case .other:
+            case .other(let memo) where memo.hasConflict && store.canEdit(memo):
                 card(item)
+            case .other(let memo):
+                NavigationLink { SpaceMemoDetailView(store: store, original: memo) } label: { card(item) }
+                    .buttonStyle(.plain)
             }
         }
         .overlay(alignment: .bottomTrailing) {
@@ -218,8 +219,11 @@ struct MemosFeedView: View {
 
     @ViewBuilder
     private func entryActions(_ item: SpaceFeedItem) -> some View {
+        if case .other(let memo) = item, store.canEdit(memo) {
+            Button(memo.hasConflict ? "Resolve Conflict" : "Edit", systemImage: "pencil") { editingMemo = item }
+        }
         if case .own(let memo) = item {
-            Button("Edit", systemImage: "pencil") { editingMemo = memo }
+            Button("Edit", systemImage: "pencil") { editingMemo = item }
             Button(memo.pinned ? "Unpin" : "Pin", systemImage: memo.pinned ? "pin.slash" : "pin") {
                 Task { await store.togglePin(memo) }
             }
@@ -241,7 +245,7 @@ struct MemosFeedView: View {
             case .other(let entity):
                 SpaceMemoCard(entity: entity, preview: store.facade.previewContent(markdown: entity.content),
                     accessToken: store.activeAccessToken, activeHost: store.activeHost,
-                    onResolveConflict: { conflictEntity = entity })
+                    onResolveConflict: store.canEdit(entity) ? { editingMemo = item } : nil)
             }
             Divider()
             Text(formatTimestamp(item.epochMillis))
@@ -366,7 +370,7 @@ private struct SpaceMemoCard: View {
     let preview: IosMemoPreview
     let accessToken: String?
     let activeHost: String?
-    let onResolveConflict: () -> Void
+    let onResolveConflict: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: KubusSpacing.sm) {
@@ -377,7 +381,7 @@ private struct SpaceMemoCard: View {
                         .foregroundStyle(KubusColors.primary(for: colorScheme))
                 }
                 Spacer()
-                if entity.hasConflict {
+                if entity.hasConflict, let onResolveConflict {
                     Button("Resolve", action: onResolveConflict)
                         .font(.system(.caption2, design: .monospaced, weight: .bold))
                         .padding(.horizontal, 8)
@@ -385,6 +389,9 @@ private struct SpaceMemoCard: View {
                         .background(KubusColors.error(for: colorScheme))
                         .foregroundStyle(KubusColors.onError(for: colorScheme))
                         .clipShape(Capsule())
+                } else if entity.needsSync {
+                    KubusStatusBadge(text: String(localized: "PENDING"),
+                        background: KubusColors.neonLime, foreground: KubusColors.onNeonLime)
                 }
             }
 
