@@ -1,0 +1,68 @@
+name: Check search field geometry
+on:
+  push:
+    branches: [experiment/ios-journal]
+    paths: ['.github/workflows/ios-journal-check.yml']
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render the actual search bar in the iPhone simulator
+        run: |
+          export DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer
+          udid=$(xcrun simctl list devices available -j | jq -r '[.devices|to_entries[]|select(.key|contains("iOS-26"))|.value[]|select(.name|startswith("iPhone"))]|last.udid')
+          xcrun simctl boot "$udid"
+          mkdir -p Check.app shots
+          python3 - <<'PY'
+          from pathlib import Path
+          import plistlib
+          src = Path("iosApp/Kubus/Features/Memos/SearchView.swift").read_text().replace("import KubusShared", "")
+          types = src[:src.index("private enum SearchMemoResult")]
+          bar = src[src.index("    private var searchBar:"):src.index("    private var results:")]
+          code = types + """
+          @main struct Check: App {
+              var body: some Scene { WindowGroup { Sample() } }
+          }
+          private struct Sample: View {
+              @Environment(\\.dismiss) private var dismiss
+              @State private var focusRequest = 0
+              @State private var query = ""
+              @State private var suggestion: SearchSuggestion?
+              var body: some View {
+                  VStack(spacing: 20) {
+                      Text("Original")
+                      searchBar
+                      Text("Centered")
+                      adjustedBar
+                  }.frame(maxWidth: .infinity,maxHeight: .infinity).background(Color(white:0.92).ignoresSafeArea())
+                  .task {
+                      try? await Task.sleep(for: .seconds(1))
+                      suggestion = .text
+                      try? await Task.sleep(for: .seconds(8))
+                      suggestion = .attachments
+                      query = "demo"
+                  }
+              }
+          """ + bar + bar.replace("var searchBar:", "var adjustedBar:").replace("HStack(spacing: 4)", "HStack(spacing: 0)").replace(".frame(maxWidth: .infinity, minHeight: 48, maxHeight: 48)", ".frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32).padding(.vertical, 8)") + "}"
+          Path("Check.swift").write_text(code)
+          info = dict(CFBundleExecutable="Check",CFBundleIdentifier="org.example.SearchCheck",CFBundleName="Check",CFBundleVersion="1",CFBundleShortVersionString="1.0",CFBundlePackageType="APPL",MinimumOSVersion="26.1",UILaunchScreen={},UIDeviceFamily=[1])
+          Path("Check.app/Info.plist").write_bytes(plistlib.dumps(info))
+          PY
+          xcrun --sdk iphonesimulator swiftc -parse-as-library -target arm64-apple-ios26.1-simulator Check.swift -o Check.app/Check
+          codesign -s - --force Check.app
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" Check.app
+          xcrun simctl launch "$udid" org.example.SearchCheck
+          for n in 1 2 3 4 5; do
+            sleep 4
+            xcrun simctl io "$udid" screenshot "shots/$n.png"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simulator
+          path: shots
+          retention-days: 1
