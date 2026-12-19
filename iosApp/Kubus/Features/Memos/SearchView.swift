@@ -145,6 +145,7 @@ private enum SearchMemoResult: Identifiable {
 
 struct SearchView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let store: KubusAppStore
 
     @Environment(\.dismiss) private var dismiss
@@ -152,6 +153,9 @@ struct SearchView: View {
     @State private var suggestion: SearchSuggestion?
     @State private var query: String = ""
     @State private var selectedAttachment: KubusAttachmentItem? = nil
+
+    private var fade: Animation? { reduceMotion ? nil : KubusMotion.supportControl }
+    private var showingSuggestions: Bool { trimmedQuery.isEmpty && suggestion == nil }
 
     private var trimmedQuery: String {
         query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -236,11 +240,14 @@ struct SearchView: View {
 
     var body: some View {
         ScrollView {
-            if trimmedQuery.isEmpty && suggestion == nil {
-                suggestions
-            } else {
-                results
+            ZStack(alignment: .topLeading) {
+                if showingSuggestions {
+                    suggestions.transition(.opacity)
+                } else {
+                    results.transition(.opacity)
+                }
             }
+            .animation(fade, value: showingSuggestions)
         }
         .scrollDismissesKeyboard(.interactively)
         .toolbar(.hidden, for: .navigationBar)
@@ -298,9 +305,31 @@ struct SearchView: View {
     }
 
     private var searchBar: some View {
-        GlassEffectContainer(spacing: 0) {
+        let canClear = !query.isEmpty || suggestion != nil
+        return GlassEffectContainer(spacing: 0) {
             HStack(spacing: 10) {
-                HStack(spacing: 4) {
+                HStack(spacing: 0) {
+                    MemoSearchField(query: $query, suggestion: $suggestion, focusRequest: focusRequest)
+                        .frame(maxWidth: .infinity, minHeight: 48, maxHeight: 48)
+                        // UISearchTextField already reserves space before its first token.
+                        .padding(.leading, 22)
+                    Button {
+                        query = ""
+                        suggestion = nil
+                        focusRequest += 1
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 44, height: 48)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Clear Search")
+                    .disabled(!canClear)
+                    .accessibilityHidden(!canClear)
+                    .opacity(canClear ? 1 : 0)
+                    .animation(fade, value: canClear)
+                }
+                .overlay(alignment: .leading) {
                     Button { focusRequest += 1 } label: {
                         Image(systemName: "magnifyingglass")
                             .font(.body.weight(.medium))
@@ -309,23 +338,7 @@ struct SearchView: View {
                     }
                     .keyboardShortcut("f", modifiers: .command)
                     .accessibilityLabel("Search")
-                    MemoSearchField(query: $query, suggestion: $suggestion, focusRequest: focusRequest)
-                        .frame(maxWidth: .infinity, minHeight: 48, maxHeight: 48)
-                    if !query.isEmpty || suggestion != nil {
-                        Button {
-                            query = ""
-                            suggestion = nil
-                            focusRequest += 1
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(.secondary)
-                                .frame(width: 44, height: 48)
-                                .contentShape(Rectangle())
-                        }
-                        .accessibilityLabel("Clear Search")
-                    }
                 }
-                .padding(.trailing, query.isEmpty && suggestion == nil ? 16 : 0)
                 .glassEffect(.regular, in: .capsule)
 
                 Button {
@@ -351,21 +364,30 @@ struct SearchView: View {
     private var results: some View {
         let memos = suggestion?.searchesAttachments == true ? [] : memoResults
         let attachments = suggestion?.searchesAttachments == false ? [] : attachmentResults
-        return LazyVStack(alignment: .leading, spacing: 0) {
-            if !memos.isEmpty {
-                resultHeading(memos.count == 1 ? "1 Memo" : "\(memos.count) Memos")
-                memoResultsSection(memos)
-                    .padding(.bottom, KubusSpacing.lg)
-            }
-            if !attachments.isEmpty {
-                resultHeading(attachments.count == 1 ? "1 Attachment" : "\(attachments.count) Attachments")
-                attachmentResultsSection(attachments)
-            }
-            if memos.isEmpty && attachments.isEmpty {
+        let empty = memos.isEmpty && attachments.isEmpty
+        return ZStack(alignment: .topLeading) {
+            if empty {
                 ContentUnavailableView("No Results", systemImage: "magnifyingglass")
                     .padding(.top, 48)
+                    .transition(.opacity)
+            } else {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    if !memos.isEmpty {
+                        resultHeading(memos.count == 1 ? "1 Memo" : "\(memos.count) Memos")
+                        memoResultsSection(memos)
+                            .padding(.bottom, KubusSpacing.lg)
+                    }
+                    if !attachments.isEmpty {
+                        resultHeading(attachments.count == 1 ? "1 Attachment" : "\(attachments.count) Attachments")
+                        attachmentResultsSection(attachments)
+                    }
+                }
+                .id(suggestion)
+                .transition(.opacity)
             }
         }
+        .animation(fade, value: empty)
+        .animation(fade, value: suggestion)
         .padding(.horizontal, 20)
         .padding(.top, 10)
         .padding(.bottom, KubusSpacing.lg)
@@ -374,6 +396,8 @@ struct SearchView: View {
     private func resultHeading(_ title: LocalizedStringKey) -> some View {
         Text(title)
             .font(.title3.bold())
+            .contentTransition(.opacity)
+            .animation(fade, value: title)
             .accessibilityAddTraits(.isHeader)
             .padding(.leading, 4)
             .padding(.bottom, 6)

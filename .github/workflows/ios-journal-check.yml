@@ -30,24 +30,20 @@ jobs:
           private struct Sample: View {
               @Environment(\\.dismiss) private var dismiss
               @State private var focusRequest = 0
-              @State private var query = ""
-              @State private var suggestion: SearchSuggestion?
+              @State private var query = "demo"
+              @State private var suggestion: SearchSuggestion? = .attachments
               var body: some View {
                   VStack(spacing: 20) {
-                      Text("Original")
+                      shortBar
                       searchBar
-                      Text("Centered")
-                      adjustedBar
+                      emptyBar
                   }.frame(maxWidth: .infinity,maxHeight: .infinity).background(Color(white:0.92).ignoresSafeArea())
-                  .task {
-                      try? await Task.sleep(for: .seconds(1))
-                      suggestion = .text
-                      try? await Task.sleep(for: .seconds(8))
-                      suggestion = .attachments
-                      query = "demo"
-                  }
               }
-          """ + bar + bar.replace("var searchBar:", "var adjustedBar:").replace("HStack(spacing: 4)", "HStack(spacing: 0)").replace(".frame(maxWidth: .infinity, minHeight: 48, maxHeight: 48)", ".frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32).padding(.vertical, 8)") + "}"
+              let fade: Animation? = nil
+              @State private var empty: SearchSuggestion?
+              @State private var shortFilter: SearchSuggestion? = .text
+              @State private var blank = ""
+          """ + bar.replace("var searchBar:", "var shortBar:").replace("suggestion","shortFilter").replace("shortFilter: $shortFilter", "suggestion: $shortFilter").replace("query","blank").replace("blank: $blank","query: $blank") + bar + bar.replace("var searchBar:", "var emptyBar:").replace("suggestion","empty").replace("empty: $empty", "suggestion: $empty").replace("query","blank").replace("blank: $blank","query: $blank") + "}"
           Path("Check.swift").write_text(code)
           info = dict(CFBundleExecutable="Check",CFBundleIdentifier="org.example.SearchCheck",CFBundleName="Check",CFBundleVersion="1",CFBundleShortVersionString="1.0",CFBundlePackageType="APPL",MinimumOSVersion="26.1",UILaunchScreen={},UIDeviceFamily=[1])
           Path("Check.app/Info.plist").write_bytes(plistlib.dumps(info))
