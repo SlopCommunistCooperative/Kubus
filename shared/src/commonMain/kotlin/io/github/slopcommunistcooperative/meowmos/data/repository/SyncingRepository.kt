@@ -1141,7 +1141,7 @@ class SyncingRepository(
                 else updateSpaceMemo(current.remoteId, pinned = pinned).mapSuccess { Unit }
             }
             MemoManagementAction.ARCHIVE -> updateSpaceMemo(current.remoteId, archived = true).mapSuccess { Unit }
-            MemoManagementAction.DELETE -> deleteSpaceMemo(current.remoteId)
+            MemoManagementAction.DELETE_MEMO -> deleteSpaceMemo(current.remoteId)
         }
     }
 

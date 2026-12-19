@@ -394,7 +394,7 @@ class IosAppFacade(
             MemoManagementAction.PIN, MemoManagementAction.UNPIN ->
                 repo.updateMemo(identifier = memo.identifier, pinned = action == MemoManagementAction.PIN)
             MemoManagementAction.ARCHIVE -> repo.archiveMemo(memo.identifier)
-            MemoManagementAction.DELETE -> repo.deleteMemo(memo.identifier)
+            MemoManagementAction.DELETE_MEMO -> repo.deleteMemo(memo.identifier)
         }.simpleResult()
     }
 

@@ -2,7 +2,7 @@ package io.github.slopcommunistcooperative.meowmos.data.model
 
 import io.github.slopcommunistcooperative.meowmos.data.local.entity.SpaceMemoEntity
 
-enum class MemoManagementAction { PIN, UNPIN, ARCHIVE, DELETE }
+enum class MemoManagementAction { PIN, UNPIN, ARCHIVE, DELETE_MEMO }
 
 data class MemoCapabilities(
     val canEdit: Boolean,
@@ -15,7 +15,7 @@ data class MemoCapabilities(
     fun allows(action: MemoManagementAction): Boolean = when (action) {
         MemoManagementAction.PIN, MemoManagementAction.UNPIN -> canPin
         MemoManagementAction.ARCHIVE -> canArchive
-        MemoManagementAction.DELETE -> canDelete
+        MemoManagementAction.DELETE_MEMO -> canDelete
     }
 }
 

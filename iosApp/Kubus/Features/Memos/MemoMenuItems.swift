@@ -51,7 +51,7 @@ extension View {
                 set: { if !$0 { state.wrappedValue.pendingDeletion = nil } }
             ), presenting: state.wrappedValue.pendingDeletion) { item in
                 Button("Delete", role: .destructive) {
-                    Task { if await store.perform(.delete, on: item) { onRemoval() } }
+                    Task { if await store.perform(.deleteMemo, on: item) { onRemoval() } }
                 }
                 Button("Cancel", role: .cancel) {}
             }
