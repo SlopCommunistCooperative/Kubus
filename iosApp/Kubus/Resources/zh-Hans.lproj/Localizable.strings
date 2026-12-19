@@ -12,6 +12,7 @@
 "Pull to refresh or post a shared note to this Space." = "下拉刷新，或在此空间发布一条共享笔记。";
 "Search Memos" = "搜索笔记";
 "Sync" = "同步";
+"Syncing…" = "正在同步…";
 "PINNED" = "置顶";
 "LOCAL" = "本地";
 "PENDING" = "待同步";

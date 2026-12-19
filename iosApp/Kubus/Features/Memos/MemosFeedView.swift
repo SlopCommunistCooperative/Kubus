@@ -5,15 +5,33 @@ struct MemosFeedView: View {
     @Environment(\.colorScheme) private var colorScheme
     let store: KubusAppStore
     @Binding var path: NavigationPath
+    let reselectNonce: Int
     let onCompose: () -> Void
 
     @State private var editingMemo: MemoEntity? = nil
     @State private var conflictEntity: SpaceMemoEntity? = nil
+    @State private var scrollPosition = ScrollPosition(idType: String.self)
+    @State private var isAtTop: Bool = true
+    @State private var isTabRefreshing: Bool = false
+    @State private var tabRefreshFeedbackNonce: Int = 0
 
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: KubusSpacing.md) {
+                    if isTabRefreshing {
+                        HStack(spacing: KubusSpacing.xs) {
+                            ProgressView()
+                                .controlSize(.small)
+                            Text("Syncing…")
+                                .font(.system(.caption, design: .monospaced, weight: .medium))
+                                .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, KubusSpacing.xs)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+
                     if store.isRemoteAccount && !store.spaces.isEmpty {
                         spaceSwitcher
                     }
@@ -37,8 +55,35 @@ struct MemosFeedView: View {
                 .padding(.bottom, KubusSpacing.xl)
             }
             .background(KubusColors.canvas(for: colorScheme))
+            .scrollPosition($scrollPosition)
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top <= 4
+            } action: { _, newIsAtTop in
+                isAtTop = newIsAtTop
+            }
+            .sensoryFeedback(.impact(weight: .light), trigger: tabRefreshFeedbackNonce)
             .refreshable {
                 await store.sync(force: true)
+            }
+            .onChange(of: reselectNonce) { _, newValue in
+                guard newValue > 0, path.isEmpty else { return }
+                if !isAtTop {
+                    withAnimation(KubusMotion.heroChrome) {
+                        scrollPosition.scrollTo(edge: .top)
+                    }
+                } else {
+                    guard !isTabRefreshing && !store.syncStatus.syncing else { return }
+                    tabRefreshFeedbackNonce &+= 1
+                    withAnimation(KubusMotion.supportControl) {
+                        isTabRefreshing = true
+                    }
+                    Task {
+                        await store.sync(force: true)
+                        withAnimation(KubusMotion.supportControl) {
+                            isTabRefreshing = false
+                        }
+                    }
+                }
             }
             .navigationTitle(store.selectedSpace?.title ?? "Kubus")
             .navigationDestination(for: String.self) { memoId in
@@ -47,11 +92,8 @@ struct MemosFeedView: View {
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    if store.syncStatus.syncing {
-                        ProgressView()
-                            .controlSize(.small)
-                    } else if store.syncStatus.unsyncedCount > 0 {
+                if store.syncStatus.unsyncedCount > 0 {
+                    ToolbarItem(placement: .topBarLeading) {
                         KubusStatusBadge(
                             text: String(localized: "\(Int(store.syncStatus.unsyncedCount)) PENDING"),
                             background: KubusColors.neonLime,
@@ -59,15 +101,6 @@ struct MemosFeedView: View {
                         )
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        Task { await store.sync(force: true) }
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
-                    }
-                    .accessibilityLabel("Sync")
-                }
-                ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(action: onCompose) {
                         Image(systemName: "square.and.pencil")
