@@ -17,8 +17,6 @@ extension SpaceFeedItem {
         }
     }
 
-    var date: Date { Date(timeIntervalSince1970: Double(epochMillis) / 1000) }
-
     var exportText: String {
         "\(formatTimestamp(epochMillis))\n\(content)"
     }
@@ -36,6 +34,7 @@ struct MemosFeedView: View {
     @State private var selecting = false
     @State private var selection = Set<String>()
     @State private var pendingDeletion: MemoEntity?
+    @State private var export: MemoExport?
 
     private var items: [SpaceFeedItem] {
         let feed = store.selectedSpace.map { store.filteredSpaceFeedItems(for: $0) }
@@ -54,7 +53,9 @@ struct MemosFeedView: View {
                 HStack {
                     Text("\(feed.count) Memos").foregroundStyle(.secondary)
                     if let tag = store.effectiveSelectedTag {
-                        Button("#\(tag) ×") { store.selectedTag = nil }
+                        Button { store.selectedTag = nil } label: {
+                            Label("#\(tag)", systemImage: "xmark.circle.fill")
+                        }
                     }
                     Spacer()
                     if store.syncStatus.unsyncedCount > 0 {
@@ -138,6 +139,7 @@ struct MemosFeedView: View {
             }
         }
         .sheet(isPresented: $composing) { MemoEditorSheet(store: store, editingMemo: nil) }
+        .sheet(item: $export) { MemoShareSheet(text: $0.text) }
         .sheet(item: $editingMemo) { MemoEditorSheet(store: store, editingMemo: $0) }
         .sheet(item: $conflictEntity) { SpaceConflictResolverView(store: store, entity: $0) }
         .alert("Delete Memo?", isPresented: Binding(
@@ -178,11 +180,12 @@ struct MemosFeedView: View {
 
     @ViewBuilder
     private func exportActions(_ entries: [SpaceFeedItem]) -> some View {
-        let text = entries.map(\.exportText).joined(separator: "\n\n---\n\n")
-        ShareLink(item: text) { Label("Export Text", systemImage: "square.and.arrow.up") }
+        Button("Export Text", systemImage: "square.and.arrow.up") {
+            export = MemoExport(entries)
+        }
         Button("Print", systemImage: "printer") {
             let printer = UIPrintInteractionController.shared
-            printer.printFormatter = UISimpleTextPrintFormatter(text: text)
+            printer.printFormatter = UISimpleTextPrintFormatter(text: MemoExport(entries).text)
             printer.present(animated: true, completionHandler: nil)
         }
     }
@@ -266,6 +269,25 @@ struct MemosFeedView: View {
         .background(KubusColors.cardSurface(for: colorScheme))
         .clipShape(RoundedRectangle(cornerRadius: KubusRadius.md))
     }
+}
+
+private struct MemoExport: Identifiable {
+    let id = UUID()
+    let text: String
+
+    init(_ entries: [SpaceFeedItem]) {
+        text = entries.map(\.exportText).joined(separator: "\n\n---\n\n")
+    }
+}
+
+private struct MemoShareSheet: UIViewControllerRepresentable {
+    let text: String
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [text], applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 
 private struct PersonalMemoCard: View {

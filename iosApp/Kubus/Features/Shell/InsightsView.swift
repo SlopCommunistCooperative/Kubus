@@ -6,7 +6,6 @@ import Charts
 private struct ActivityStats {
     let days: [Date: [MemoEntity]]
     let monthly: [Int]
-    let words: Int
     let dailyStreak: Int
     let weeklyStreak: Int
     let currentStreak: Int
@@ -24,12 +23,6 @@ private struct ActivityStats {
             if month <= counts.count { counts[month - 1] += entries.count }
         }
         monthly = counts
-        let tokenizer = NLTokenizer(unit: .word)
-        words = memos.reduce(0) { count, memo in
-            let text = memo.content
-            tokenizer.string = text
-            return count + tokenizer.tokens(for: text.startIndex..<text.endIndex).count
-        }
         let dates = groups.keys.sorted()
         let weeks = Set(dates.compactMap { calendar.dateInterval(of: .weekOfYear, for: $0)?.start })
         func streak(_ starts: [Date], step: Calendar.Component) -> (longest: Int, last: Int) {
@@ -52,6 +45,40 @@ private struct ActivityStats {
     }
 }
 
+private struct WordCount: View {
+    let memos: [MemoEntity]
+    @State private var total: Int?
+
+    var body: some View {
+        Group {
+            if let total {
+                Text("\(total) Words")
+            } else {
+                ProgressView().controlSize(.small)
+            }
+        }
+        .task(id: memos) {
+            let result = await Self.count(memos.map(\.content))
+            if !Task.isCancelled { total = result }
+        }
+    }
+
+    @concurrent
+    private static func count(_ texts: [String]) async -> Int {
+        let tokenizer = NLTokenizer(unit: .word)
+        var total = 0
+        for text in texts {
+            if Task.isCancelled { break }
+            tokenizer.string = text
+            tokenizer.enumerateTokens(in: text.startIndex..<text.endIndex) { _, _ in
+                total += 1
+                return true
+            }
+        }
+        return total
+    }
+}
+
 struct InsightsPreview: View {
     let memos: [MemoEntity]
 
@@ -66,7 +93,7 @@ struct InsightsPreview: View {
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     Label("\(stats.days.count) Days", systemImage: "calendar")
-                    Label("\(stats.words) Words", systemImage: "text.quote")
+                    Label { WordCount(memos: memos) } icon: { Image(systemName: "text.quote") }
                 }
             }
             .font(.subheadline)
@@ -101,7 +128,7 @@ struct InsightsView: View {
                 }
                 .frame(height: 110)
                 LabeledContent("Days With Memos", value: stats.days.count.formatted())
-                LabeledContent("Words", value: stats.words.formatted())
+                WordCount(memos: store.memos)
             }
             Section("Calendar") {
                 calendarGrid(stats)

@@ -56,9 +56,11 @@ final class KubusAppStore {
         errorMessage: nil
     )
     var isLoadingSpaces: Bool = false
+    private(set) var isRestoringFeed = true
     var errorBanner: String? = nil
 
     @ObservationIgnored nonisolated(unsafe) private var handles: [KubusFlowHandle] = []
+    @ObservationIgnored private var selectionRevision = 0
 
     init(
         facade: IosAppFacade = IosAppFacade(
@@ -193,14 +195,21 @@ final class KubusAppStore {
                 let changed = self.currentAccount?.accountKey() != account?.accountKey()
                 self.currentAccount = account
                 if changed {
+                    self.selectionRevision += 1
+                    self.isRestoringFeed = self.isRemoteAccount
                     self.selectedSpace = nil
                     self.selectedTag = nil
                     self.spaces = []
                     self.spaceMemos = []
                     self.allSpaceMemos = []
+                    let revision = self.selectionRevision
                     Task {
+                        guard revision == self.selectionRevision else { return }
                         await self.restoreSavedHomeFeed()
-                        await self.refreshAccountData()
+                        if revision == self.selectionRevision { self.isRestoringFeed = false }
+                        if self.currentAccountKey == account?.accountKey() {
+                            await self.refreshAccountData()
+                        }
                     }
                 }
             }
@@ -223,8 +232,9 @@ final class KubusAppStore {
             await loadSpaces()
             if let space = selectedSpace {
                 await loadSpaceMemos(space)
+            } else {
+                await refreshAllCachedSpaceMemos()
             }
-            await refreshAllCachedSpaceMemos()
         } else {
             allSpaceMemos = []
         }
@@ -240,9 +250,6 @@ final class KubusAppStore {
                 errorBanner = nil
             }
             await refreshAccountData()
-            if let space = selectedSpace {
-                await loadSpaceMemos(space)
-            }
         } catch {
             errorBanner = error.localizedDescription
         }
@@ -250,7 +257,9 @@ final class KubusAppStore {
 
     func restoreSavedHomeFeed() async {
         guard isRemoteAccount, !currentAccountKey.isEmpty else { return }
+        let revision = selectionRevision
         let cached = (try? await facade.cachedSpaces(accountKey: currentAccountKey)) ?? []
+        guard revision == selectionRevision else { return }
         if !cached.isEmpty && spaces.isEmpty {
             spaces = cached
         }
@@ -259,37 +268,40 @@ final class KubusAppStore {
             availableSpaces: spaces,
             spacesConfirmedFromServer: false
         )
+        guard revision == selectionRevision else { return }
         selectedSpace = restored
         if let restored {
-            await loadSpaceMemos(restored)
+            await refreshAllCachedSpaceMemos()
+            guard revision == selectionRevision else { return }
+            spaceMemos = allSpaceMemos.filter { $0.space == restored.name }
         }
     }
 
     func loadSpaces() async {
+        let revision = selectionRevision
+        let key = currentAccountKey
         isLoadingSpaces = true
         defer { isLoadingSpaces = false }
-        if let res = try? await facade.listSpaces(), res.errorMessage == nil {
+        if let res = try? await facade.listSpaces(), res.errorMessage == nil, key == currentAccountKey {
             spaces = res.spaces
-            if !currentAccountKey.isEmpty {
+            if !key.isEmpty && revision == selectionRevision {
                 let confirmed = try? await facade.resolveSavedHomeFeedSpace(
                     accountKey: currentAccountKey,
                     availableSpaces: res.spaces,
                     spacesConfirmedFromServer: true
                 )
+                guard revision == selectionRevision else { return }
                 if selectedSpace?.name != confirmed?.name || selectedSpace?.title != confirmed?.title {
                     selectedSpace = confirmed
+                    spaceMemos = allSpaceMemos.filter { $0.space == confirmed?.name }
                 }
-                if let confirmed {
-                    await loadSpaceMemos(confirmed)
-                } else {
-                    spaceMemos = []
-                }
-                await refreshAllCachedSpaceMemos()
             }
         }
     }
 
     func selectSpace(_ space: MemoSpace?) {
+        selectionRevision += 1
+        isRestoringFeed = false
         selectedSpace = space
         selectedTag = nil
         spaceMemos = allSpaceMemos.filter { $0.space == space?.name }

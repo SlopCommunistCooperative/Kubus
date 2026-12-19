@@ -29,7 +29,12 @@ struct MainShellView: View {
                 }
                 .navigationDestination(for: Page.self) { page in
                     switch page {
-                    case .feed: MemosFeedView(store: store)
+                    case .feed:
+                        if store.isRestoringFeed {
+                            ProgressView()
+                        } else {
+                            MemosFeedView(store: store)
+                        }
                     case .insights: InsightsView(store: store)
                     case .places: PlacesView(store: store)
                     case .gallery: GalleryView(store: store)
