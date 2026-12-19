@@ -94,11 +94,11 @@ struct MemoEditorSheet: View {
 
                 if isPreviewMode {
                     ScrollView {
-                        Text(markdownAttributed(content.isEmpty ? "_Nothing to preview_" : content))
-                            .font(.body)
-                            .foregroundStyle(KubusColors.ink(for: colorScheme))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(KubusSpacing.lg)
+                        MemoMarkdown(
+                            content: content.isEmpty ? "_Nothing to preview_" : content,
+                            host: store.activeHost
+                        )
+                        .padding(KubusSpacing.lg)
                     }
                     .background(KubusColors.cardSurface(for: colorScheme))
                     .clipShape(RoundedRectangle(cornerRadius: KubusRadius.md))

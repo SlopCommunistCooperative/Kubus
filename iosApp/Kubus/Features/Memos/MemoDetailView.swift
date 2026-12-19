@@ -41,10 +41,7 @@ struct MemoDetailView: View {
                     }
 
                     if !memo.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        Text(markdownAttributed(memo.content))
-                            .font(.body)
-                            .foregroundStyle(KubusColors.ink(for: colorScheme))
-                            .textSelection(.enabled)
+                        MemoMarkdown(content: memo.content, host: store.activeHost)
                     }
 
                     let attachments = memo.resources.map(KubusAttachmentItem.init)
@@ -108,9 +105,8 @@ struct MemoDetailView: View {
                                             .font(.system(.caption2, design: .monospaced))
                                             .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))
                                     }
-                                    Text(markdownAttributed(comment.content))
+                                    MemoMarkdown(content: comment.content, host: store.activeHost)
                                         .font(.subheadline)
-                                        .foregroundStyle(KubusColors.ink(for: colorScheme))
                                 }
                                 .padding(KubusSpacing.md)
                                 .frame(maxWidth: .infinity, alignment: .leading)

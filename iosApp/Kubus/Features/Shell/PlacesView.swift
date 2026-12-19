@@ -126,7 +126,7 @@ struct PlacesView: View {
                                     MemoDetailView(store: store, memo: memo)
                                 case .other(let memo):
                                     ScrollView {
-                                        Text(markdownAttributed(memo.content))
+                                        MemoMarkdown(content: memo.content, host: store.activeHost)
                                         MemoAttachmentsView(items: memo.parsedResources.map(KubusAttachmentItem.init),
                                             accessToken: store.activeAccessToken, activeHost: store.activeHost)
                                     }
