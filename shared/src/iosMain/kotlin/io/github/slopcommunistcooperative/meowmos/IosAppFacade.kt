@@ -33,6 +33,7 @@ import io.github.slopcommunistcooperative.meowmos.ext.updateUserSettings
 import io.github.slopcommunistcooperative.meowmos.util.archivedSearchResults
 import io.github.slopcommunistcooperative.meowmos.util.extractCustomTags
 import io.github.slopcommunistcooperative.meowmos.util.extractPreviewContent
+import io.github.slopcommunistcooperative.meowmos.util.hasCustomTag
 import io.github.slopcommunistcooperative.meowmos.util.memoMatchesSearch
 import kotlinx.coroutines.flow.first
 
@@ -292,6 +293,21 @@ class IosAppFacade(
             .filter { !it.archived && !it.isDeleted }
             .sortedWith(compareByDescending<SpaceMemoEntity> { it.pinned }.thenByDescending { it.date })
     }
+
+    suspend fun listAllCachedSpaceMemos(spaces: List<MemoSpace>): List<SpaceMemoEntity> {
+        val key = graph.accountService.currentAccount.first()?.accountKey() ?: return emptyList()
+        val dao = graph.database.spaceMemoDao()
+        return spaces.flatMap { space ->
+            dao.getSpaceMemosForSync(key, space.name)
+                .filter { !it.archived && !it.isDeleted }
+        }.sortedWith(compareByDescending<SpaceMemoEntity> { it.pinned }.thenByDescending { it.date })
+    }
+
+    fun extractTags(markdown: String): List<String> =
+        extractCustomTags(markdown).sorted()
+
+    fun memoHasTag(markdown: String, tag: String): Boolean =
+        hasCustomTag(markdown, tag)
 
     suspend fun createMemo(
         content: String,

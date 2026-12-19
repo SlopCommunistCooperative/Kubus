@@ -5,8 +5,8 @@ struct MemosFeedView: View {
     @Environment(\.colorScheme) private var colorScheme
     let store: KubusAppStore
     @Binding var path: NavigationPath
+    let onCompose: () -> Void
 
-    @State private var showingSearch: Bool = false
     @State private var editingMemo: MemoEntity? = nil
     @State private var conflictEntity: SpaceMemoEntity? = nil
 
@@ -18,7 +18,7 @@ struct MemosFeedView: View {
                         spaceSwitcher
                     }
 
-                    if store.selectedSpace == nil && !store.tags.isEmpty {
+                    if !store.activeFeedTags.isEmpty {
                         tagFilterRail
                     }
 
@@ -59,14 +59,7 @@ struct MemosFeedView: View {
                         )
                     }
                 }
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button {
-                        showingSearch = true
-                    } label: {
-                        Image(systemName: "magnifyingglass")
-                    }
-                    .accessibilityLabel("Search Memos")
-
+                ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         Task { await store.sync(force: true) }
                     } label: {
@@ -74,9 +67,16 @@ struct MemosFeedView: View {
                     }
                     .accessibilityLabel("Sync")
                 }
-            }
-            .sheet(isPresented: $showingSearch) {
-                SearchView(store: store)
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: onCompose) {
+                        Image(systemName: "square.and.pencil")
+                            .foregroundStyle(KubusColors.onNeonLime)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .tint(KubusColors.neonLime)
+                    .accessibilityLabel("New Memo")
+                }
             }
             .sheet(item: $editingMemo) { memo in
                 MemoEditorSheet(store: store, editingMemo: memo)
@@ -144,8 +144,8 @@ struct MemosFeedView: View {
     private var tagFilterRail: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: KubusSpacing.sm) {
-                ForEach(store.tags, id: \.self) { tag in
-                    let isSelected = store.selectedTag == tag
+                ForEach(store.activeFeedTags, id: \.self) { tag in
+                    let isSelected = store.effectiveSelectedTag == tag
                     Button {
                         withAnimation(KubusMotion.supportControl) {
                             store.selectedTag = isSelected ? nil : tag

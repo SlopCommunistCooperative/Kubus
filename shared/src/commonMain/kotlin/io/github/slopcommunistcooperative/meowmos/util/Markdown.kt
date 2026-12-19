@@ -9,13 +9,19 @@ import org.intellij.markdown.flavours.gfm.GFMTokenTypes
 import org.intellij.markdown.parser.MarkdownParser
 import org.intellij.markdown.parser.CancellationToken
 
-private val customTagPattern = Regex("""#([\p{L}\p{M}\p{N}\p{S}_/&\u200D-]+)""")
+private const val TAG_SEGMENT = """[\p{L}\p{M}\p{N}\p{S}_&\u200D+-]+"""
+private val customTagPattern = Regex("""#($TAG_SEGMENT(?:/$TAG_SEGMENT)*)""")
+private val htmlCharRefPattern = Regex("""&(?:#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});""")
 private val customTagExcludedTypes = setOf(
     MarkdownElementTypes.CODE_BLOCK,
     MarkdownElementTypes.CODE_FENCE,
     MarkdownElementTypes.CODE_SPAN,
     MarkdownTokenTypes.CODE_LINE,
     MarkdownTokenTypes.CODE_FENCE_CONTENT,
+    MarkdownElementTypes.HTML_BLOCK,
+    MarkdownTokenTypes.HTML_TAG,
+    MarkdownTokenTypes.HTML_BLOCK_CONTENT,
+    MarkdownTokenTypes.ATX_HEADER,
     MarkdownElementTypes.LINK_DEFINITION,
     MarkdownElementTypes.INLINE_LINK,
     MarkdownElementTypes.FULL_REFERENCE_LINK,
@@ -32,20 +38,59 @@ private val customTagExcludedTypes = setOf(
     GFMTokenTypes.GFM_AUTOLINK
 )
 
+private fun isPrecededByUrlFragment(text: String, hashIndex: Int): Boolean {
+    var tokenStart = hashIndex
+    while (tokenStart > 0 && !text[tokenStart - 1].isWhitespace()) {
+        tokenStart--
+    }
+    if (tokenStart >= hashIndex) return false
+    val prefix = text.substring(tokenStart, hashIndex)
+    return prefix.contains("http://", ignoreCase = true) ||
+        prefix.contains("https://", ignoreCase = true)
+}
+
 fun findCustomTagMatches(text: String): Sequence<MatchResult> {
     return customTagPattern.findAll(text).filter { match ->
+        val start = match.range.first
         var backslashCount = 0
-        var index = match.range.first - 1
+        var index = start - 1
         while (index >= 0 && text[index] == '\\') {
             backslashCount++
             index--
         }
-        backslashCount % 2 == 0
+        if (backslashCount % 2 != 0) return@filter false
+
+        if (start > 0 && text[start - 1] == '&' && htmlCharRefPattern.matchAt(text, start - 1) != null) {
+            return@filter false
+        }
+
+        if (start > 0 && text[start - 1] == '#' && !match.groupValues[1].startsWith("\uFE0F\u20E3")) {
+            return@filter false
+        }
+
+        if (isPrecededByUrlFragment(text, start)) {
+            return@filter false
+        }
+
+        val afterMatch = match.range.last + 1
+        if (afterMatch < text.length && text[afterMatch] == '/') {
+            return@filter false
+        }
+
+        true
     }
 }
 
 fun getCustomTagName(matchResult: MatchResult): String {
-    return matchResult.groupValues[1]
+    val raw = matchResult.groupValues[1]
+    val entityIndex = raw.indexOf('&')
+    if (entityIndex > 0) {
+        val tail = raw.substring(entityIndex)
+        if (tail.startsWith("&#") || Regex("""^&[A-Za-z][A-Za-z0-9]{0,31}$""").matches(tail)) {
+            return raw.substring(0, entityIndex)
+        }
+    }
+    return raw
 }
 
 fun isCustomTagSupportedNode(node: ASTNode): Boolean {

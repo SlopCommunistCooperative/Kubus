@@ -49,6 +49,12 @@
 
 /* Search */
 "Search" = "搜索";
+"Search notes and attachments" = "搜索笔记与附件";
+"Scope" = "范围";
+"All" = "全部";
+"Attachments" = "附件";
+"Space" = "空间";
+"ARCHIVED" = "已归档";
 "Include Archived" = "包含已归档";
 "Done" = "完成";
 "No Results" = "未找到结果";

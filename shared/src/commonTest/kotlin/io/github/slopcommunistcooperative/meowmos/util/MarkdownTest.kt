@@ -119,4 +119,55 @@ class MarkdownTest {
 
         assertEquals(setOf("realTag"), tags)
     }
+
+    @Test
+    fun extractCustomTags_excludesHtmlEntitiesAndBlocks() {
+        val markdown = """
+            Line one&#10;Line two
+            Windows&#13;&#10;break
+            Hex&#x0A;newline
+            Hash&#35;10
+
+            | Col A | Col B |
+            | --- | --- |
+            | First&#10;Second | Value |
+
+            <div>#inHtmlBlock</div>
+            <span data-tag="#inAttr">text</span>
+
+            #realTag
+        """.trimIndent()
+
+        assertEquals(setOf("realTag"), extractCustomTags(markdown))
+        assertFalse(hasCustomTag(markdown, "10"))
+    }
+
+    @Test
+    fun extractCustomTags_excludesMultiHashPrefixesAndGluedUrlFragments() {
+        val markdown = """
+            ##10
+            ###10
+            ## heading
+            详见https://example.com/issues#10
+            参考http://example.com/doc#section
+            #realTag
+        """.trimIndent()
+
+        assertEquals(setOf("realTag"), extractCustomTags(markdown))
+        assertFalse(hasCustomTag(markdown, "10"))
+    }
+
+    @Test
+    fun extractCustomTags_rejectsInvalidSlashBoundariesAndTrimsInlineHtmlEntity() {
+        val markdown = """
+            #/book
+            #book/
+            #book//fiction
+            #R&amp;D
+            #valid/sub
+        """.trimIndent()
+
+        assertEquals(setOf("R", "valid/sub"), extractCustomTags(markdown))
+        assertFalse(hasCustomTag(markdown, "book"))
+    }
 }

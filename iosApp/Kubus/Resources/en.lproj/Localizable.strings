@@ -49,6 +49,12 @@
 
 /* Search */
 "Search" = "Search";
+"Search notes and attachments" = "Search notes and attachments";
+"Scope" = "Scope";
+"All" = "All";
+"Attachments" = "Attachments";
+"Space" = "Space";
+"ARCHIVED" = "ARCHIVED";
 "Include Archived" = "Include Archived";
 "Done" = "Done";
 "No Results" = "No Results";
