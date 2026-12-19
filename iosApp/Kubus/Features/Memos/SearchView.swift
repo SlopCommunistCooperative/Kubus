@@ -1,5 +1,31 @@
 import SwiftUI
+import UIKit
 import KubusShared
+
+// SwiftUI onAppear runs before the navigation push has finished.
+private struct SearchAppearance: UIViewControllerRepresentable {
+    let onPresented: () -> Void
+
+    final class Observer: UIViewController {
+        var onPresented: (() -> Void)?
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            onPresented?()
+            onPresented = nil
+        }
+    }
+
+    func makeUIViewController(context: Context) -> Observer {
+        let observer = Observer()
+        observer.view.isUserInteractionEnabled = false
+        observer.view.backgroundColor = .clear
+        observer.onPresented = onPresented
+        return observer
+    }
+
+    func updateUIViewController(_ observer: Observer, context: Context) {}
+}
 
 private enum SearchScope: String, CaseIterable, Identifiable {
     case all
@@ -82,7 +108,7 @@ struct SearchView: View {
 
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focused: Bool
-    @State private var didRequestFocus = false
+    @State private var isClosing = false
     @State private var suggestion: SearchSuggestion?
     @State private var query: String = ""
     @State private var scope: SearchScope = .all
@@ -179,17 +205,18 @@ struct SearchView: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(KubusColors.canvas(for: colorScheme))
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             searchBar
         }
-        .defaultFocus($focused, true)
-        .onAppear {
-            guard !didRequestFocus else { return }
-            didRequestFocus = true
-            focused = true
+        .background {
+            KubusColors.canvas(for: colorScheme).ignoresSafeArea()
+            SearchAppearance {
+                if !isClosing { focused = true }
+            }
+            .frame(width: 0, height: 0)
         }
+        .onDisappear { focused = false }
         .task {
             await store.loadArchivedMemos()
             await store.loadResources()
@@ -270,10 +297,18 @@ struct SearchView: View {
                 .padding(.trailing, query.isEmpty ? 16 : 0)
                 .glassEffect(.regular, in: .capsule)
 
-                Button { dismiss() } label: {
+                Button {
+                    isClosing = true
+                    focused = false
+                    UIApplication.shared.sendAction(
+                        #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil
+                    )
+                    dismiss()
+                } label: {
                     Image(systemName: "xmark")
                         .font(.title3.weight(.medium))
                         .frame(width: 48, height: 48)
+                        .contentShape(Circle())
                 }
                 .keyboardShortcut(.cancelAction)
                 .accessibilityLabel("Close")
