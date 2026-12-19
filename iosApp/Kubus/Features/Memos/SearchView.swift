@@ -2,46 +2,87 @@ import SwiftUI
 import UIKit
 import KubusShared
 
-// SwiftUI onAppear runs before the navigation push has finished.
-private struct SearchAppearance: UIViewControllerRepresentable {
-    let onPresented: () -> Void
+private struct MemoSearchField: UIViewControllerRepresentable {
+    @Binding var query: String
+    @Binding var suggestion: SearchSuggestion?
+    let focusRequest: Int
 
-    final class Observer: UIViewController {
-        var onPresented: (() -> Void)?
+    final class Controller: UIViewController, UISearchTextFieldDelegate {
+        let field = UISearchTextField()
+        var onChange: ((String, SearchSuggestion?) -> Void)?
+        var focusRequest = 0
+        private var hasAppeared = false
+
+        override func loadView() {
+            field.borderStyle = .none
+            field.backgroundColor = .clear
+            field.leftView = nil
+            field.leftViewMode = .never
+            field.clearButtonMode = .never
+            field.font = .preferredFont(forTextStyle: .body)
+            field.adjustsFontForContentSizeCategory = true
+            field.returnKeyType = .search
+            field.autocorrectionType = .no
+            field.autocapitalizationType = .none
+            field.allowsCopyingTokens = false
+            field.allowsDeletingTokens = true
+            field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            field.accessibilityLabel = String(localized: "Search")
+            field.accessibilityHint = String(localized: "Search notes and attachments")
+            field.delegate = self
+            field.addTarget(self, action: #selector(changed), for: .editingChanged)
+            view = field
+        }
 
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
-            onPresented?()
-            onPresented = nil
+            guard !hasAppeared else { return }
+            hasAppeared = true
+            field.becomeFirstResponder()
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            field.resignFirstResponder()
+            super.viewWillDisappear(animated)
+        }
+
+        @objc private func changed() {
+            guard field.markedTextRange == nil else { return }
+            onChange?(field.text ?? "", field.tokens.first?.representedObject as? SearchSuggestion)
+        }
+
+        func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+            textField.resignFirstResponder()
+            return true
         }
     }
 
-    func makeUIViewController(context: Context) -> Observer {
-        let observer = Observer()
-        observer.view.isUserInteractionEnabled = false
-        observer.view.backgroundColor = .clear
-        observer.onPresented = onPresented
-        return observer
+    func makeUIViewController(context: Context) -> Controller {
+        let controller = Controller()
+        controller.onChange = { text, filter in
+            query = text
+            suggestion = filter
+        }
+        return controller
     }
 
-    func updateUIViewController(_ observer: Observer, context: Context) {}
-}
-
-private enum SearchScope: String, CaseIterable, Identifiable {
-    case all
-    case memos
-    case attachments
-
-    var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .all:
-            return String(localized: "All")
-        case .memos:
-            return String(localized: "Memos")
-        case .attachments:
-            return String(localized: "Attachments")
+    func updateUIViewController(_ controller: Controller, context: Context) {
+        let field = controller.field
+        let current = field.tokens.first?.representedObject as? SearchSuggestion
+        if current != suggestion {
+            if let suggestion {
+                let token = UISearchToken(icon: UIImage(systemName: suggestion.icon), text: suggestion.title)
+                token.representedObject = suggestion
+                field.tokens = [token]
+            } else {
+                field.tokens = []
+            }
+        }
+        field.placeholder = suggestion == nil ? String(localized: "Search") : nil
+        if field.markedTextRange == nil && field.text != query { field.text = query }
+        if controller.focusRequest != focusRequest {
+            controller.focusRequest = focusRequest
+            field.becomeFirstResponder()
         }
     }
 }
@@ -49,14 +90,14 @@ private enum SearchScope: String, CaseIterable, Identifiable {
 private enum SearchSuggestion: CaseIterable {
     case attachments, text, photos, videos, places, archived
 
-    var title: LocalizedStringKey {
+    var title: String {
         switch self {
-        case .attachments: "Attachments Only"
-        case .text: "Text Only"
-        case .photos: "Photos"
-        case .videos: "Videos"
-        case .places: "Places"
-        case .archived: "Archived"
+        case .attachments: String(localized: "Attachments Only")
+        case .text: String(localized: "Text Only")
+        case .photos: String(localized: "Photos")
+        case .videos: String(localized: "Videos")
+        case .places: String(localized: "Places")
+        case .archived: String(localized: "Archived")
         }
     }
 
@@ -71,10 +112,10 @@ private enum SearchSuggestion: CaseIterable {
         }
     }
 
-    var scope: SearchScope {
+    var searchesAttachments: Bool {
         switch self {
-        case .attachments, .photos, .videos: .attachments
-        case .text, .places, .archived: .memos
+        case .attachments, .photos, .videos: true
+        case .text, .places, .archived: false
         }
     }
 }
@@ -107,12 +148,9 @@ struct SearchView: View {
     let store: KubusAppStore
 
     @Environment(\.dismiss) private var dismiss
-    @FocusState private var focused: Bool
-    @State private var isClosing = false
+    @State private var focusRequest = 0
     @State private var suggestion: SearchSuggestion?
     @State private var query: String = ""
-    @State private var scope: SearchScope = .all
-    @State private var includeArchived: Bool = false
     @State private var selectedAttachment: KubusAttachmentItem? = nil
 
     private var trimmedQuery: String {
@@ -134,7 +172,7 @@ struct SearchView: View {
             active: store.memos,
             archived: store.archivedMemos,
             query: trimmedQuery,
-            includeArchived: includeArchived
+            includeArchived: false
         )
         let ownRemoteIds = Set(store.memos.compactMap { $0.remoteId })
         let otherSpaceCandidates = store.allSpaceMemos.filter { !ownRemoteIds.contains($0.remoteId) }
@@ -211,12 +249,7 @@ struct SearchView: View {
         }
         .background {
             KubusColors.canvas(for: colorScheme).ignoresSafeArea()
-            SearchAppearance {
-                if !isClosing { focused = true }
-            }
-            .frame(width: 0, height: 0)
         }
-        .onDisappear { focused = false }
         .task {
             await store.loadArchivedMemos()
             await store.loadResources()
@@ -242,12 +275,13 @@ struct SearchView: View {
                 if item != .attachments { Divider() }
                 Button {
                     suggestion = item
-                    focused = true
+                    focusRequest += 1
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: item.icon)
                             .frame(width: 20)
                             .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
                         Text(item.title)
                     }
                     .padding(.horizontal, 18)
@@ -256,6 +290,7 @@ struct SearchView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(item.title)
             }
         }
         .padding(.horizontal, 20)
@@ -266,40 +301,34 @@ struct SearchView: View {
         GlassEffectContainer(spacing: 0) {
             HStack(spacing: 10) {
                 HStack(spacing: 4) {
-                    Button { focused = true } label: {
+                    Button { focusRequest += 1 } label: {
                         Image(systemName: "magnifyingglass")
                             .font(.body.weight(.medium))
                             .frame(width: 44, height: 48)
+                            .contentShape(Rectangle())
                     }
                     .keyboardShortcut("f", modifiers: .command)
                     .accessibilityLabel("Search")
-                    TextField("Search", text: $query)
-                        .textFieldStyle(.plain)
-                        .focused($focused)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .submitLabel(.search)
-                        .onSubmit { focused = false }
-                        .accessibilityHint("Search notes and attachments")
-                        .frame(minHeight: 48)
-                    if !query.isEmpty {
+                    MemoSearchField(query: $query, suggestion: $suggestion, focusRequest: focusRequest)
+                        .frame(maxWidth: .infinity, minHeight: 48, maxHeight: 48)
+                    if !query.isEmpty || suggestion != nil {
                         Button {
                             query = ""
-                            focused = true
+                            suggestion = nil
+                            focusRequest += 1
                         } label: {
                             Image(systemName: "xmark.circle.fill")
                                 .foregroundStyle(.secondary)
                                 .frame(width: 44, height: 48)
+                                .contentShape(Rectangle())
                         }
                         .accessibilityLabel("Clear Search")
                     }
                 }
-                .padding(.trailing, query.isEmpty ? 16 : 0)
+                .padding(.trailing, query.isEmpty && suggestion == nil ? 16 : 0)
                 .glassEffect(.regular, in: .capsule)
 
                 Button {
-                    isClosing = true
-                    focused = false
                     UIApplication.shared.sendAction(
                         #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil
                     )
@@ -320,86 +349,38 @@ struct SearchView: View {
     }
 
     private var results: some View {
-        let currentScope = suggestion?.scope ?? scope
-        let memos = currentScope == .attachments ? [] : memoResults
-        let attachments = currentScope == .memos ? [] : attachmentResults
-        return LazyVStack(alignment: .leading, spacing: KubusSpacing.md) {
-            if let suggestion {
-                Button {
-                    self.suggestion = nil
-                    focused = true
-                } label: {
-                    HStack {
-                        Label(suggestion.title, systemImage: suggestion.icon)
-                        Image(systemName: "xmark.circle.fill")
-                    }
-                    .frame(minHeight: 44)
-                }
-                .accessibilityHint("Remove Filter")
-            } else {
-                controlsBar
+        let memos = suggestion?.searchesAttachments == true ? [] : memoResults
+        let attachments = suggestion?.searchesAttachments == false ? [] : attachmentResults
+        return LazyVStack(alignment: .leading, spacing: 0) {
+            if !memos.isEmpty {
+                resultHeading(memos.count == 1 ? "1 Memo" : "\(memos.count) Memos")
+                memoResultsSection(memos)
+                    .padding(.bottom, KubusSpacing.lg)
             }
-            memoResultsSection(memos, showHeading: currentScope == .all)
-            attachmentResultsSection(attachments, showHeading: currentScope == .all)
+            if !attachments.isEmpty {
+                resultHeading(attachments.count == 1 ? "1 Attachment" : "\(attachments.count) Attachments")
+                attachmentResultsSection(attachments)
+            }
             if memos.isEmpty && attachments.isEmpty {
                 ContentUnavailableView("No Results", systemImage: "magnifyingglass")
                     .padding(.top, 48)
             }
         }
-        .padding(.horizontal, KubusSpacing.lg)
-        .padding(.vertical, KubusSpacing.md)
+        .padding(.horizontal, 20)
+        .padding(.top, 10)
+        .padding(.bottom, KubusSpacing.lg)
     }
 
-    private var controlsBar: some View {
-        VStack(alignment: .leading, spacing: KubusSpacing.sm) {
-            Picker("Scope", selection: $scope) {
-                ForEach(SearchScope.allCases) { item in
-                    Text(item.label).tag(item)
-                }
-            }
-            .pickerStyle(.segmented)
-
-            if scope != .attachments {
-                Button {
-                    withAnimation(KubusMotion.supportControl) {
-                        includeArchived.toggle()
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: includeArchived ? "checkmark.circle.fill" : "archivebox")
-                            .font(.caption)
-                        Text("Include Archived")
-                            .font(.system(.caption, design: .monospaced, weight: .semibold))
-                    }
-                    .foregroundStyle(
-                        includeArchived
-                            ? KubusColors.onNeonLime
-                            : KubusColors.ink(for: colorScheme)
-                    )
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(
-                        includeArchived
-                            ? KubusColors.neonLime
-                            : KubusColors.cardSurface(for: colorScheme)
-                    )
-                    .clipShape(Capsule())
-                }
-                .buttonStyle(.plain)
-            }
-        }
+    private func resultHeading(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .font(.title3.bold())
+            .accessibilityAddTraits(.isHeader)
+            .padding(.leading, 4)
+            .padding(.bottom, 6)
     }
 
-    @ViewBuilder
-    private func memoResultsSection(_ memoResults: [SearchMemoResult], showHeading: Bool) -> some View {
-        if !memoResults.isEmpty {
-            if showHeading {
-                Text("Memos")
-                    .font(.system(.caption, design: .monospaced, weight: .bold))
-                    .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))
-                    .padding(.top, KubusSpacing.xs)
-            }
-
+    private func memoResultsSection(_ memoResults: [SearchMemoResult]) -> some View {
+        LazyVStack(spacing: KubusSpacing.lg) {
             ForEach(memoResults) { result in
                 switch result {
                 case .own(let memo):
@@ -486,42 +467,32 @@ struct SearchView: View {
         .clipShape(RoundedRectangle(cornerRadius: KubusRadius.lg))
     }
 
-    @ViewBuilder
-    private func attachmentResultsSection(_ attachmentResults: [KubusAttachmentItem], showHeading: Bool) -> some View {
-        if !attachmentResults.isEmpty {
-            if showHeading {
-                Text("Attachments")
-                    .font(.system(.caption, design: .monospaced, weight: .bold))
-                    .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))
-                    .padding(.top, KubusSpacing.xs)
-            }
-
-            LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 112), spacing: KubusSpacing.sm)],
-                spacing: KubusSpacing.sm
-            ) {
-                ForEach(attachmentResults) { item in
-                    Button {
-                        selectedAttachment = item
-                    } label: {
-                        VStack(alignment: .leading, spacing: 6) {
-                            AttachmentThumbnail(
-                                item: item,
-                                accessToken: store.activeAccessToken,
-                                activeHost: store.activeHost,
-                                height: 108
-                            )
-                            Text(item.filename)
-                                .font(.system(.caption2, design: .monospaced))
-                                .foregroundStyle(KubusColors.ink(for: colorScheme))
-                                .lineLimit(1)
-                        }
-                        .padding(6)
-                        .background(KubusColors.cardSurface(for: colorScheme))
-                        .clipShape(RoundedRectangle(cornerRadius: KubusRadius.md))
+    private func attachmentResultsSection(_ attachmentResults: [KubusAttachmentItem]) -> some View {
+        LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: 112), spacing: KubusSpacing.sm)],
+            spacing: KubusSpacing.sm
+        ) {
+            ForEach(attachmentResults) { item in
+                Button {
+                    selectedAttachment = item
+                } label: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        AttachmentThumbnail(
+                            item: item,
+                            accessToken: store.activeAccessToken,
+                            activeHost: store.activeHost,
+                            height: 108
+                        )
+                        Text(item.filename)
+                            .font(.system(.caption2, design: .monospaced))
+                            .foregroundStyle(KubusColors.ink(for: colorScheme))
+                            .lineLimit(1)
                     }
-                    .buttonStyle(.plain)
+                    .padding(6)
+                    .background(KubusColors.cardSurface(for: colorScheme))
+                    .clipShape(RoundedRectangle(cornerRadius: KubusRadius.md))
                 }
+                .buttonStyle(.plain)
             }
         }
     }

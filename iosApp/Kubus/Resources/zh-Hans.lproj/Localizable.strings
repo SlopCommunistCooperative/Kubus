@@ -10,7 +10,6 @@
 "Tap New Memo to capture your first note." = "点击「写笔记」记录你的第一条想法。";
 "No Notes in %@" = "「%@」暂无笔记";
 "Pull to refresh or post a shared note to this Space." = "下拉刷新，或在此空间发布一条共享笔记。";
-"Search Memos" = "搜索笔记";
 "Sync" = "同步";
 "Syncing…" = "正在同步…";
 "PINNED" = "置顶";
@@ -49,6 +48,9 @@
 "Both" = "两者都保留";
 
 /* Search */
+"1 Memo" = "1 条笔记";
+"1 Attachment" = "1 个附件";
+"%lld Attachments" = "%lld 个附件";
 "Suggested" = "建议";
 "Attachments Only" = "仅附件";
 "Text Only" = "纯文本";
@@ -56,18 +58,13 @@
 "Videos" = "视频";
 "Archived" = "已归档";
 "Clear Search" = "清空搜索";
-"Remove Filter" = "移除筛选条件";
 "Search" = "搜索";
 "Search notes and attachments" = "搜索笔记与附件";
-"Scope" = "范围";
 "All" = "全部";
-"Attachments" = "附件";
 "Space" = "空间";
 "ARCHIVED" = "已归档";
-"Include Archived" = "包含已归档";
 "Done" = "完成";
 "No Results" = "未找到结果";
-"Try a different keyword or include archived notes." = "换个关键词试试，或勾选包含已归档笔记。";
 
 /* Gallery & Lightbox */
 "No Attachments" = "暂无附件";

@@ -10,7 +10,6 @@
 "Tap New Memo to capture your first note." = "Tap New Memo to capture your first note.";
 "No Notes in %@" = "No Notes in %@";
 "Pull to refresh or post a shared note to this Space." = "Pull to refresh or post a shared note to this Space.";
-"Search Memos" = "Search Memos";
 "Sync" = "Sync";
 "Syncing…" = "Syncing…";
 "PINNED" = "PINNED";
@@ -49,6 +48,9 @@
 "Both" = "Both";
 
 /* Search */
+"1 Memo" = "1 Memo";
+"1 Attachment" = "1 Attachment";
+"%lld Attachments" = "%lld Attachments";
 "Suggested" = "Suggested";
 "Attachments Only" = "Attachments Only";
 "Text Only" = "Text Only";
@@ -56,18 +58,13 @@
 "Videos" = "Videos";
 "Archived" = "Archived";
 "Clear Search" = "Clear Search";
-"Remove Filter" = "Remove Filter";
 "Search" = "Search";
 "Search notes and attachments" = "Search notes and attachments";
-"Scope" = "Scope";
 "All" = "All";
-"Attachments" = "Attachments";
 "Space" = "Space";
 "ARCHIVED" = "ARCHIVED";
-"Include Archived" = "Include Archived";
 "Done" = "Done";
 "No Results" = "No Results";
-"Try a different keyword or include archived notes." = "Try a different keyword or include archived notes.";
 
 /* Gallery & Lightbox */
 "No Attachments" = "No Attachments";
