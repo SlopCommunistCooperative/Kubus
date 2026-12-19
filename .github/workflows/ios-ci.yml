@@ -18,6 +18,8 @@ jobs:
   circleci-ios-ipa:
     name: Trigger/Sync CircleCI iOS IPA Build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Check CIRCLECI_TOKEN secret
@@ -145,3 +147,18 @@ jobs:
           name: Kubus-unsigned-ipa
           path: Kubus-unsigned.ipa
           retention-days: 14
+
+      - name: Update rolling ios-dev Release for direct BariStore install
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          SHORT_SHA="${COMMIT_SHA:0:7}"
+          if gh release view ios-dev --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload ios-dev Kubus-unsigned.ipa --repo "$REPO" --clobber
+            gh release edit ios-dev --repo "$REPO" --notes "Latest unsigned iOS arm64 development build (commit $SHORT_SHA)."
+          else
+            gh release create ios-dev Kubus-unsigned.ipa --repo "$REPO" --prerelease --title "Kubus iOS Dev (Unsigned IPA)" --notes "Latest unsigned iOS arm64 development build (commit $SHORT_SHA)."
+          fi
