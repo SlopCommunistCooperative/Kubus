@@ -81,7 +81,7 @@ struct SearchView: View {
 
         let combined = ownHits.map { SearchMemoResult.own($0) }
             + spaceHits.map { entity in
-                SearchMemoResult.space(entity, spaceTitle: spaceTitleByName[entity.spaceName] ?? String(localized: "Space"))
+                SearchMemoResult.space(entity, spaceTitle: spaceTitleByName[entity.space] ?? String(localized: "Space"))
             }
         return combined.sorted { $0.epochMillis > $1.epochMillis }
     }
