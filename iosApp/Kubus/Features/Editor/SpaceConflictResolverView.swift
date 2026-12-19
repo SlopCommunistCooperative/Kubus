@@ -57,7 +57,7 @@ struct SpaceConflictResolverView: View {
                         Task { await applyResolution() }
                     }
                     .fontWeight(.bold)
-                    .disabled(isSaving || !store.canEdit(entity))
+                    .disabled(isSaving || store.capabilities(for: .other(entity))?.canEdit != true)
                 }
             }
         }

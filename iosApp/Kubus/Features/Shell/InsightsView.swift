@@ -135,7 +135,7 @@ struct InsightsView: View {
                 if let day = selectedDay {
                     ForEach(stats.days[day] ?? []) { memo in
                         NavigationLink {
-                            MemoDetailView(store: store, memo: memo)
+                            MemoDetailView(store: store, original: .own(memo))
                         } label: {
                             VStack(alignment: .leading) {
                                 Text(day, style: .date).font(.caption).foregroundStyle(.secondary)

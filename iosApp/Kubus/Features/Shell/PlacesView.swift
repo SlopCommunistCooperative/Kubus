@@ -14,10 +14,7 @@ struct LocatedMemo: Identifiable {
         location.placeholder.isEmpty ? formatTimestamp(entry.epochMillis) : location.placeholder
     }
     var photo: KubusAttachmentItem? {
-        switch entry {
-        case .own(let memo): memo.resources.map(KubusAttachmentItem.init).first(where: \.isImage)
-        case .other(let memo): memo.parsedResources.map(KubusAttachmentItem.init).first(where: \.isImage)
-        }
+        entry.attachments.first(where: \.isImage)
     }
 
     init?(_ item: SpaceFeedItem) {
@@ -121,12 +118,7 @@ struct PlacesView: View {
                             .buttonStyle(.plain)
                             .accessibilityLabel(place.name)
                             NavigationLink {
-                                switch place.entry {
-                                case .own(let memo):
-                                    MemoDetailView(store: store, memo: memo)
-                                case .other(let memo):
-                                    SpaceMemoDetailView(store: store, original: memo)
-                                }
+                                MemoDetailView(store: store, original: place.entry)
                             } label: {
                                 HStack {
                                     Text(place.name).lineLimit(1)

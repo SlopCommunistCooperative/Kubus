@@ -113,8 +113,11 @@ final class KubusAppStore {
         return memos.map(SpaceFeedItem.own) + others.map(SpaceFeedItem.other)
     }
 
-    func canEdit(_ memo: SpaceMemoEntity) -> Bool {
-        facade.canEditSpaceMemo(memo: memo, account: currentAccount)
+    func capabilities(for item: SpaceFeedItem) -> MemoCapabilities? {
+        switch item {
+        case .own(let memo): facade.memoCapabilities(memo: memo, account: currentAccount)
+        case .other(let memo): facade.spaceMemoCapabilities(memo: memo, account: currentAccount)
+        }
     }
 
     var activeFeedTags: [String] {
@@ -331,23 +334,21 @@ final class KubusAppStore {
         }
     }
 
-    func togglePin(_ memo: MemoEntity) async {
-        _ = try? await facade.updateMemo(
-            identifier: memo.identifier,
-            content: nil,
-            visibility: nil,
-            pinned: KotlinBoolean(bool: !memo.pinned),
-            spaceName: nil,
-            locationChanged: false,
-            location: nil
-        )
-    }
-
-    func archiveMemo(_ memo: MemoEntity) async {
-        _ = try? await facade.archiveMemo(identifier: memo.identifier)
-    }
-
-    func deleteMemo(_ memo: MemoEntity) async {
-        _ = try? await facade.deleteMemo(identifier: memo.identifier)
+    func perform(_ action: MemoManagementAction, on item: SpaceFeedItem) async -> Bool {
+        guard capabilities(for: item)?.allows(action: action) == true else { return false }
+        do {
+            let result: IosSimpleResult
+            switch item {
+            case .own(let memo):
+                result = try await facade.manageMemo(memo: memo, action: action)
+            case .other(let memo):
+                result = try await facade.manageSpaceMemo(memo: memo, action: action)
+            }
+            if !result.success { errorBanner = result.errorMessage }
+            return result.success
+        } catch {
+            errorBanner = error.localizedDescription
+            return false
+        }
     }
 }

@@ -408,7 +408,7 @@ struct SearchView: View {
                 switch result {
                 case .own(let memo):
                     NavigationLink {
-                        MemoDetailView(store: store, memo: memo)
+                        MemoDetailView(store: store, original: .own(memo))
                             .toolbar(.visible, for: .navigationBar)
                     } label: {
                         ownSearchCard(memo)
@@ -416,7 +416,7 @@ struct SearchView: View {
                     .buttonStyle(.plain)
                 case .space(let entity, let spaceTitle):
                     NavigationLink {
-                        SpaceMemoDetailView(store: store, original: entity)
+                        MemoDetailView(store: store, original: .other(entity))
                             .toolbar(.visible, for: .navigationBar)
                     } label: {
                         spaceSearchCard(entity, spaceTitle: spaceTitle)
@@ -430,6 +430,7 @@ struct SearchView: View {
     private func ownSearchCard(_ memo: MemoEntity) -> some View {
         VStack(alignment: .leading, spacing: KubusSpacing.xs) {
             HStack(spacing: KubusSpacing.sm) {
+                if memo.pinned { MemoPinnedBadge() }
                 Text(formatTimestamp(memo.date.toEpochMilliseconds()))
                     .font(.system(.caption, design: .monospaced))
                     .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))
@@ -468,6 +469,7 @@ struct SearchView: View {
     private func spaceSearchCard(_ entity: SpaceMemoEntity, spaceTitle: String) -> some View {
         VStack(alignment: .leading, spacing: KubusSpacing.xs) {
             HStack(spacing: KubusSpacing.sm) {
+                if entity.pinned { MemoPinnedBadge() }
                 if let author = entity.creatorName, !author.isEmpty {
                     Text(author)
                         .font(.system(.caption, design: .monospaced, weight: .bold))

@@ -3,6 +3,11 @@ import UIKit
 import KubusShared
 
 extension SpaceFeedItem {
+    var hasConflict: Bool {
+        if case .other(let memo) = self { return memo.hasConflict }
+        return false
+    }
+
     var spaceName: String {
         switch self {
         case .own(let memo): memo.space ?? ""
@@ -27,13 +32,11 @@ struct MemosFeedView: View {
 
     @Environment(\.colorScheme) private var colorScheme
     let store: KubusAppStore
-    @State private var editingMemo: SpaceFeedItem?
+    @State private var menu = MemoMenuState()
     @State private var composing = false
     @State private var order: Order = .pinned
     @State private var selecting = false
     @State private var selection = Set<String>()
-    @State private var pendingDeletion: MemoEntity?
-    @State private var export: MemoExport?
 
     private var items: [SpaceFeedItem] {
         let feed = store.selectedSpace.map { store.filteredSpaceFeedItems(for: $0) }
@@ -117,7 +120,7 @@ struct MemosFeedView: View {
                     let chosen = feed.filter { selection.contains($0.id) }
                     Button("Select All") { selection = Set(feed.map(\.id)) }
                     Spacer()
-                    exportActions(chosen)
+                    MemoExportButtons(entries: chosen, export: $menu.export)
                         .disabled(chosen.isEmpty)
                 }
             }
@@ -143,15 +146,7 @@ struct MemosFeedView: View {
             }
         }
         .sheet(isPresented: $composing) { MemoEditorSheet(store: store, editingMemo: nil) }
-        .sheet(item: $export) { MemoShareSheet(text: $0.text) }
-        .sheet(item: $editingMemo) { MemoEditorSheet(store: store, editingMemo: $0) }
-        .alert("Delete Memo?", isPresented: Binding(
-            get: { pendingDeletion != nil },
-            set: { if !$0 { pendingDeletion = nil } }
-        ), presenting: pendingDeletion) { memo in
-            Button("Delete", role: .destructive) { Task { await store.deleteMemo(memo) } }
-            Button("Cancel", role: .cancel) {}
-        }
+        .memoPresentations(store: store, state: $menu)
     }
 
     private func feedMenu(_ feed: [SpaceFeedItem]) -> some View {
@@ -175,65 +170,30 @@ struct MemosFeedView: View {
                 } label: { Label("Tags", systemImage: "tag") }
             }
             Divider()
-            exportActions(feed).disabled(feed.isEmpty)
+            MemoExportButtons(entries: feed, export: $menu.export).disabled(feed.isEmpty)
         } label: {
             Label("More", systemImage: "ellipsis")
         }
     }
 
     @ViewBuilder
-    private func exportActions(_ entries: [SpaceFeedItem]) -> some View {
-        Button("Export Text", systemImage: "square.and.arrow.up") {
-            export = MemoExport(entries)
-        }
-        Button("Print", systemImage: "printer") {
-            let printer = UIPrintInteractionController.shared
-            printer.printFormatter = UISimpleTextPrintFormatter(text: MemoExport(entries).text)
-            printer.present(animated: true, completionHandler: nil)
-        }
-    }
-
-    @ViewBuilder
     private func row(_ item: SpaceFeedItem) -> some View {
         Group {
-            switch item {
-            case .own(let memo):
-                NavigationLink { MemoDetailView(store: store, memo: memo) } label: { card(item) }
-                    .buttonStyle(.plain)
-            case .other(let memo) where memo.hasConflict && store.canEdit(memo):
+            if item.hasConflict && store.capabilities(for: item)?.canEdit == true {
                 card(item)
-            case .other(let memo):
-                NavigationLink { SpaceMemoDetailView(store: store, original: memo) } label: { card(item) }
+            } else {
+                NavigationLink { MemoDetailView(store: store, original: item) } label: { card(item) }
                     .buttonStyle(.plain)
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            Menu { entryActions(item) } label: {
+            Menu { MemoMenuItems(store: store, item: item, state: $menu) } label: {
                 Image(systemName: "ellipsis").frame(width: 48, height: 44)
             }
             .foregroundStyle(.secondary)
             .accessibilityLabel("More")
         }
-        .contextMenu { entryActions(item) }
-    }
-
-    @ViewBuilder
-    private func entryActions(_ item: SpaceFeedItem) -> some View {
-        if case .other(let memo) = item, store.canEdit(memo) {
-            Button(memo.hasConflict ? "Resolve Conflict" : "Edit", systemImage: "pencil") { editingMemo = item }
-        }
-        if case .own(let memo) = item {
-            Button("Edit", systemImage: "pencil") { editingMemo = item }
-            Button(memo.pinned ? "Unpin" : "Pin", systemImage: memo.pinned ? "pin.slash" : "pin") {
-                Task { await store.togglePin(memo) }
-            }
-            Button("Archive", systemImage: "archivebox") { Task { await store.archiveMemo(memo) } }
-        }
-        exportActions([item])
-        if case .own(let memo) = item {
-            Divider()
-            Button("Delete", systemImage: "trash", role: .destructive) { pendingDeletion = memo }
-        }
+        .contextMenu { MemoMenuItems(store: store, item: item, state: $menu) }
     }
 
     private func card(_ item: SpaceFeedItem) -> some View {
@@ -245,7 +205,7 @@ struct MemosFeedView: View {
             case .other(let entity):
                 SpaceMemoCard(entity: entity, preview: store.facade.previewContent(markdown: entity.content),
                     accessToken: store.activeAccessToken, activeHost: store.activeHost,
-                    onResolveConflict: store.canEdit(entity) ? { editingMemo = item } : nil)
+                    onResolveConflict: entity.hasConflict && store.capabilities(for: item)?.canEdit == true ? { menu.editing = item } : nil)
             }
             Divider()
             Text(formatTimestamp(item.epochMillis))
@@ -280,25 +240,6 @@ struct MemosFeedView: View {
     }
 }
 
-private struct MemoExport: Identifiable {
-    let id = UUID()
-    let text: String
-
-    init(_ entries: [SpaceFeedItem]) {
-        text = entries.map(\.exportText).joined(separator: "\n\n---\n\n")
-    }
-}
-
-private struct MemoShareSheet: UIViewControllerRepresentable {
-    let text: String
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: [text], applicationActivities: nil)
-    }
-
-    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
-}
-
 private struct PersonalMemoCard: View {
     @Environment(\.colorScheme) private var colorScheme
     let memo: MemoEntity
@@ -310,13 +251,7 @@ private struct PersonalMemoCard: View {
         VStack(alignment: .leading, spacing: KubusSpacing.sm) {
             HStack(spacing: KubusSpacing.sm) {
 
-                if memo.pinned {
-                    KubusStatusBadge(
-                        text: String(localized: "PINNED"),
-                        background: KubusColors.primary(for: colorScheme),
-                        foreground: KubusColors.onPrimary(for: colorScheme)
-                    )
-                }
+                if memo.pinned { MemoPinnedBadge() }
 
                 if memo.needsSync {
                     KubusStatusBadge(
@@ -375,6 +310,7 @@ private struct SpaceMemoCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: KubusSpacing.sm) {
             HStack(spacing: KubusSpacing.sm) {
+                if entity.pinned { MemoPinnedBadge() }
                 if let author = entity.creatorName, !author.isEmpty {
                     Text(author)
                         .font(.system(.caption, design: .monospaced, weight: .bold))
