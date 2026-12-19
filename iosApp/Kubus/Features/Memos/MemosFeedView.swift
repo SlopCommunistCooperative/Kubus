@@ -123,19 +123,24 @@ struct MemosFeedView: View {
                 }
             }
         }
-        .overlay(alignment: .bottomTrailing) {
+        .overlay {
             if !selecting {
-                Button { composing = true } label: {
-                    Image(systemName: "plus")
-                        .font(.title2.weight(.medium))
-                        .frame(width: 44, height: 44)
-                        .foregroundStyle(KubusColors.onNeonLime)
+                GeometryReader { bounds in
+                    // Measure from the screen edge, including the home indicator inset only once.
+                    let margin: CGFloat = 27
+                    Button { composing = true } label: {
+                        Image(systemName: "plus")
+                            .font(.title2.weight(.medium))
+                            .frame(width: 50, height: 50)
+                            .foregroundStyle(KubusColors.onNeonLime)
+                    }
+                    .buttonStyle(.plain)
+                    .glassEffect(.regular.tint(KubusColors.neonLime).interactive(), in: .circle)
+                    .accessibilityLabel("New Memo")
+                    .padding(.trailing, margin)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .offset(y: min(bounds.safeAreaInsets.bottom, 34) - margin)
                 }
-                .buttonStyle(.glassProminent)
-                .buttonBorderShape(.circle)
-                .tint(KubusColors.neonLime)
-                .accessibilityLabel("New Memo")
-                .padding(KubusSpacing.xl)
             }
         }
         .sheet(isPresented: $composing) { MemoEditorSheet(store: store, editingMemo: nil) }

@@ -20,6 +20,39 @@ private enum SearchScope: String, CaseIterable, Identifiable {
     }
 }
 
+private enum SearchSuggestion: CaseIterable {
+    case attachments, text, photos, videos, places, archived
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .attachments: "Attachments Only"
+        case .text: "Text Only"
+        case .photos: "Photos"
+        case .videos: "Videos"
+        case .places: "Places"
+        case .archived: "Archived"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .attachments: "paperclip"
+        case .text: "text.alignleft"
+        case .photos: "photo"
+        case .videos: "video"
+        case .places: "mappin.and.ellipse"
+        case .archived: "archivebox"
+        }
+    }
+
+    var scope: SearchScope {
+        switch self {
+        case .attachments, .photos, .videos: .attachments
+        case .text, .places, .archived: .memos
+        }
+    }
+}
+
 private enum SearchMemoResult: Identifiable {
     case own(MemoEntity)
     case space(SpaceMemoEntity, spaceTitle: String)
@@ -47,6 +80,10 @@ struct SearchView: View {
     @Environment(\.colorScheme) private var colorScheme
     let store: KubusAppStore
 
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var focused: Bool
+    @State private var didRequestFocus = false
+    @State private var suggestion: SearchSuggestion?
     @State private var query: String = ""
     @State private var scope: SearchScope = .all
     @State private var includeArchived: Bool = false
@@ -61,6 +98,12 @@ struct SearchView: View {
     }
 
     private var memoResults: [SearchMemoResult] {
+        if suggestion == .archived {
+            let archived = store.archivedMemos.filter {
+                trimmedQuery.isEmpty || $0.content.localizedCaseInsensitiveContains(trimmedQuery)
+            }
+            return archived.map(SearchMemoResult.own).sorted { $0.epochMillis > $1.epochMillis }
+        }
         let ownHits = store.facade.searchMemos(
             active: store.memos,
             archived: store.archivedMemos,
@@ -79,11 +122,20 @@ struct SearchView: View {
             }
         }
 
+        let titles = spaceTitleByName
         let combined = ownHits.map { SearchMemoResult.own($0) }
             + spaceHits.map { entity in
-                SearchMemoResult.space(entity, spaceTitle: spaceTitleByName[entity.space] ?? String(localized: "Space"))
+                SearchMemoResult.space(entity, spaceTitle: titles[entity.space] ?? String(localized: "Space"))
             }
-        return combined.sorted { $0.epochMillis > $1.epochMillis }
+        return combined.filter { result in
+            switch (suggestion, result) {
+            case (.text, .own(let memo)): memo.resources.isEmpty && !memo.content.isEmpty
+            case (.text, .space(let memo, _)): memo.parsedResources.isEmpty && !memo.content.isEmpty
+            case (.places, .own(let memo)): memo.location != nil
+            case (.places, .space(let memo, _)): memo.location != nil
+            default: true
+            }
+        }.sorted { $0.epochMillis > $1.epochMillis }
     }
 
     private var attachmentResults: [KubusAttachmentItem] {
@@ -100,7 +152,15 @@ struct SearchView: View {
                 }
             }
         }
-        let allItems = Array(byId.values)
+        let allItems = byId.values.filter { item in
+            switch suggestion {
+            case .photos: item.isImage
+            case .videos:
+                item.mimeType?.lowercased().hasPrefix("video/") == true ||
+                    ["mov", "mp4", "m4v", "webm", "mkv", "avi"].contains((item.filename as NSString).pathExtension.lowercased())
+            default: true
+            }
+        }
         guard !trimmedQuery.isEmpty else {
             return allItems.sorted { $0.filename.localizedStandardCompare($1.filename) == .orderedAscending }
         }
@@ -112,33 +172,29 @@ struct SearchView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: KubusSpacing.md) {
-                controlsBar
-
-                if scope != .attachments {
-                    memoResultsSection
-                }
-
-                if scope != .memos {
-                    attachmentResultsSection
-                }
-
-                if isEmptyState {
-                    ContentUnavailableView(
-                        "No Results",
-                        systemImage: "magnifyingglass",
-                        description: Text("Try a different keyword or include archived notes.")
-                    )
-                    .padding(.top, 48)
-                }
+            if trimmedQuery.isEmpty && suggestion == nil {
+                suggestions
+            } else {
+                results
             }
-            .padding(.horizontal, KubusSpacing.lg)
-            .padding(.top, KubusSpacing.sm)
-            .padding(.bottom, KubusSpacing.xl)
         }
+        .scrollDismissesKeyboard(.interactively)
         .background(KubusColors.canvas(for: colorScheme))
-        .navigationTitle("Search")
-        .searchable(text: $query, prompt: Text("Search notes and attachments"))
+        .toolbar(.hidden, for: .navigationBar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            searchBar
+        }
+        .defaultFocus($focused, true)
+        .onAppear {
+            guard !didRequestFocus else { return }
+            didRequestFocus = true
+            focused = true
+        }
+        .task {
+            await store.loadArchivedMemos()
+            await store.loadResources()
+            await store.refreshAllCachedSpaceMemos()
+        }
         .fullScreenCover(item: $selectedAttachment) { item in
             AttachmentLightboxView(
                 item: item,
@@ -146,22 +202,117 @@ struct SearchView: View {
                 activeHost: store.activeHost
             )
         }
-        .task {
-            await store.loadArchivedMemos()
-            await store.loadResources()
-            await store.refreshAllCachedSpaceMemos()
-        }
     }
 
-    private var isEmptyState: Bool {
-        switch scope {
-        case .all:
-            return memoResults.isEmpty && attachmentResults.isEmpty
-        case .memos:
-            return memoResults.isEmpty
-        case .attachments:
-            return attachmentResults.isEmpty
+    private var suggestions: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Suggested")
+                .font(.title3.bold())
+                .accessibilityAddTraits(.isHeader)
+                .padding(.leading, 4)
+                .padding(.bottom, 6)
+            ForEach(SearchSuggestion.allCases, id: \.self) { item in
+                if item != .attachments { Divider() }
+                Button {
+                    suggestion = item
+                    focused = true
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: item.icon)
+                            .frame(width: 20)
+                            .foregroundStyle(.secondary)
+                        Text(item.title)
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
         }
+        .padding(.horizontal, 20)
+        .padding(.top, 10)
+    }
+
+    private var searchBar: some View {
+        GlassEffectContainer(spacing: 0) {
+            HStack(spacing: 10) {
+                HStack(spacing: 4) {
+                    Button { focused = true } label: {
+                        Image(systemName: "magnifyingglass")
+                            .font(.body.weight(.medium))
+                            .frame(width: 44, height: 48)
+                    }
+                    .keyboardShortcut("f", modifiers: .command)
+                    .accessibilityLabel("Search")
+                    TextField("Search", text: $query)
+                        .textFieldStyle(.plain)
+                        .focused($focused)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.search)
+                        .onSubmit { focused = false }
+                        .accessibilityHint("Search notes and attachments")
+                        .frame(minHeight: 48)
+                    if !query.isEmpty {
+                        Button {
+                            query = ""
+                            focused = true
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(.secondary)
+                                .frame(width: 44, height: 48)
+                        }
+                        .accessibilityLabel("Clear Search")
+                    }
+                }
+                .padding(.trailing, query.isEmpty ? 16 : 0)
+                .glassEffect(.regular, in: .capsule)
+
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark")
+                        .font(.title3.weight(.medium))
+                        .frame(width: 48, height: 48)
+                }
+                .keyboardShortcut(.cancelAction)
+                .accessibilityLabel("Close")
+                .glassEffect(.regular.interactive(), in: .circle)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(8)
+    }
+
+    private var results: some View {
+        let currentScope = suggestion?.scope ?? scope
+        let memos = currentScope == .attachments ? [] : memoResults
+        let attachments = currentScope == .memos ? [] : attachmentResults
+        return LazyVStack(alignment: .leading, spacing: KubusSpacing.md) {
+            if let suggestion {
+                Button {
+                    self.suggestion = nil
+                    focused = true
+                } label: {
+                    HStack {
+                        Label(suggestion.title, systemImage: suggestion.icon)
+                        Image(systemName: "xmark.circle.fill")
+                    }
+                    .frame(minHeight: 44)
+                }
+                .accessibilityHint("Remove Filter")
+            } else {
+                controlsBar
+            }
+            memoResultsSection(memos, showHeading: currentScope == .all)
+            attachmentResultsSection(attachments, showHeading: currentScope == .all)
+            if memos.isEmpty && attachments.isEmpty {
+                ContentUnavailableView("No Results", systemImage: "magnifyingglass")
+                    .padding(.top, 48)
+            }
+        }
+        .padding(.horizontal, KubusSpacing.lg)
+        .padding(.vertical, KubusSpacing.md)
     }
 
     private var controlsBar: some View {
@@ -205,9 +356,9 @@ struct SearchView: View {
     }
 
     @ViewBuilder
-    private var memoResultsSection: some View {
+    private func memoResultsSection(_ memoResults: [SearchMemoResult], showHeading: Bool) -> some View {
         if !memoResults.isEmpty {
-            if scope == .all {
+            if showHeading {
                 Text("Memos")
                     .font(.system(.caption, design: .monospaced, weight: .bold))
                     .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))
@@ -219,6 +370,7 @@ struct SearchView: View {
                 case .own(let memo):
                     NavigationLink {
                         MemoDetailView(store: store, memo: memo)
+                            .toolbar(.visible, for: .navigationBar)
                     } label: {
                         ownSearchCard(memo)
                     }
@@ -300,9 +452,9 @@ struct SearchView: View {
     }
 
     @ViewBuilder
-    private var attachmentResultsSection: some View {
+    private func attachmentResultsSection(_ attachmentResults: [KubusAttachmentItem], showHeading: Bool) -> some View {
         if !attachmentResults.isEmpty {
-            if scope == .all {
+            if showHeading {
                 Text("Attachments")
                     .font(.system(.caption, design: .monospaced, weight: .bold))
                     .foregroundStyle(KubusColors.secondaryInk(for: colorScheme))

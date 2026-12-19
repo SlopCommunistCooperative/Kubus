@@ -49,6 +49,14 @@
 "Both" = "两者都保留";
 
 /* Search */
+"Suggested" = "建议";
+"Attachments Only" = "仅附件";
+"Text Only" = "纯文本";
+"Photos" = "照片";
+"Videos" = "视频";
+"Archived" = "已归档";
+"Clear Search" = "清空搜索";
+"Remove Filter" = "移除筛选条件";
 "Search" = "搜索";
 "Search notes and attachments" = "搜索笔记与附件";
 "Scope" = "范围";
