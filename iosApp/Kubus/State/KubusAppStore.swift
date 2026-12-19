@@ -101,12 +101,18 @@ final class KubusAppStore {
         return nil
     }
 
+    var libraryItems: [SpaceFeedItem] {
+        let ownIDs = Set(memos.compactMap { $0.remoteId })
+        let others = allSpaceMemos.filter { !ownIDs.contains($0.remoteId) }
+        return memos.map(SpaceFeedItem.own) + others.map(SpaceFeedItem.other)
+    }
+
     var activeFeedTags: [String] {
         var collected = Set<String>()
         if let space = selectedSpace {
             let ownInSpace = memos.filter { $0.space == space.name }
             let ownRemoteIds = Set(ownInSpace.compactMap { $0.remoteId })
-            let othersInSpace = spaceMemos.filter { !ownRemoteIds.contains($0.remoteId) }
+            let othersInSpace = spaceMemos.filter { $0.space == space.name && !ownRemoteIds.contains($0.remoteId) }
             for memo in ownInSpace {
                 collected.formUnion(facade.extractTags(markdown: memo.content))
             }
@@ -150,7 +156,7 @@ final class KubusAppStore {
     func filteredSpaceFeedItems(for space: MemoSpace) -> [SpaceFeedItem] {
         let ownInSpace = memos.filter { $0.space == space.name }
         let ownRemoteIds = Set(ownInSpace.compactMap { $0.remoteId })
-        let othersInSpace = spaceMemos.filter { !ownRemoteIds.contains($0.remoteId) }
+        let othersInSpace = spaceMemos.filter { $0.space == space.name && !ownRemoteIds.contains($0.remoteId) }
 
         let combined: [SpaceFeedItem] =
             ownInSpace.map { .own($0) } + othersInSpace.map { .other($0) }
@@ -283,21 +289,24 @@ final class KubusAppStore {
         }
     }
 
-    func selectSpace(_ space: MemoSpace?) async {
+    func selectSpace(_ space: MemoSpace?) {
         selectedSpace = space
         selectedTag = nil
-        if isRemoteAccount && !currentAccountKey.isEmpty {
-            try? await facade.saveHomeFeedSpace(accountKey: currentAccountKey, space: space)
-        }
-        if let space {
-            await loadSpaceMemos(space)
-        } else {
-            spaceMemos = []
+        spaceMemos = allSpaceMemos.filter { $0.space == space?.name }
+        let key = currentAccountKey
+        guard isRemoteAccount, !key.isEmpty else { return }
+        Task {
+            try? await facade.saveHomeFeedSpace(accountKey: key, space: space)
+            if let space, currentAccountKey == key, selectedSpace?.name == space.name {
+                await loadSpaceMemos(space)
+            }
         }
     }
 
     func loadSpaceMemos(_ space: MemoSpace) async {
-        if let items = try? await facade.listSpaceMemos(space: space) {
+        let key = currentAccountKey
+        if let items = try? await facade.listSpaceMemos(space: space),
+           key == currentAccountKey, selectedSpace?.name == space.name {
             spaceMemos = items
         }
         await refreshAllCachedSpaceMemos()
@@ -308,7 +317,8 @@ final class KubusAppStore {
             allSpaceMemos = []
             return
         }
-        if let items = try? await facade.listAllCachedSpaceMemos(spaces: spaces) {
+        let key = currentAccountKey
+        if let items = try? await facade.listAllCachedSpaceMemos(spaces: spaces), key == currentAccountKey {
             allSpaceMemos = items
         }
     }

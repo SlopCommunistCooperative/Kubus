@@ -111,47 +111,45 @@ struct SearchView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: KubusSpacing.md) {
-                    controlsBar
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: KubusSpacing.md) {
+                controlsBar
 
-                    if scope != .attachments {
-                        memoResultsSection
-                    }
-
-                    if scope != .memos {
-                        attachmentResultsSection
-                    }
-
-                    if isEmptyState {
-                        ContentUnavailableView(
-                            "No Results",
-                            systemImage: "magnifyingglass",
-                            description: Text("Try a different keyword or include archived notes.")
-                        )
-                        .padding(.top, 48)
-                    }
+                if scope != .attachments {
+                    memoResultsSection
                 }
-                .padding(.horizontal, KubusSpacing.lg)
-                .padding(.top, KubusSpacing.sm)
-                .padding(.bottom, KubusSpacing.xl)
+
+                if scope != .memos {
+                    attachmentResultsSection
+                }
+
+                if isEmptyState {
+                    ContentUnavailableView(
+                        "No Results",
+                        systemImage: "magnifyingglass",
+                        description: Text("Try a different keyword or include archived notes.")
+                    )
+                    .padding(.top, 48)
+                }
             }
-            .background(KubusColors.canvas(for: colorScheme))
-            .navigationTitle("Search")
-            .searchable(text: $query, prompt: Text("Search notes and attachments"))
-            .fullScreenCover(item: $selectedAttachment) { item in
-                AttachmentLightboxView(
-                    item: item,
-                    accessToken: store.activeAccessToken,
-                    activeHost: store.activeHost
-                )
-            }
-            .task {
-                await store.loadArchivedMemos()
-                await store.loadResources()
-                await store.refreshAllCachedSpaceMemos()
-            }
+            .padding(.horizontal, KubusSpacing.lg)
+            .padding(.top, KubusSpacing.sm)
+            .padding(.bottom, KubusSpacing.xl)
+        }
+        .background(KubusColors.canvas(for: colorScheme))
+        .navigationTitle("Search")
+        .searchable(text: $query, prompt: Text("Search notes and attachments"))
+        .fullScreenCover(item: $selectedAttachment) { item in
+            AttachmentLightboxView(
+                item: item,
+                accessToken: store.activeAccessToken,
+                activeHost: store.activeHost
+            )
+        }
+        .task {
+            await store.loadArchivedMemos()
+            await store.loadResources()
+            await store.refreshAllCachedSpaceMemos()
         }
     }
 

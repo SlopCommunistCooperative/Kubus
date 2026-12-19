@@ -78,6 +78,10 @@ jobs:
               echo "Kubus.app not found at $APP_PATH"
               exit 1
             fi
+            if [ "$CIRCLE_BRANCH" = "experiment/ios-journal" ]; then
+              /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 2.5.$CIRCLE_BUILD_NUM" "$APP_PATH/Info.plist"
+              /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $((100 + CIRCLE_BUILD_NUM))" "$APP_PATH/Info.plist"
+            fi
             rm -rf /tmp/Payload /tmp/artifacts
             mkdir -p /tmp/Payload /tmp/artifacts
             cp -R "$APP_PATH" /tmp/Payload/Kubus.app
@@ -96,3 +100,4 @@ workflows:
             branches:
               only:
                 - main
+                - experiment/ios-journal

@@ -12,48 +12,46 @@ struct GalleryView: View {
     ]
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if store.resources.isEmpty {
-                    ContentUnavailableView(
-                        "No Attachments",
-                        systemImage: "photo.on.rectangle.angled",
-                        description: Text("Images and files attached to your memos will appear here.")
-                    )
-                } else {
-                    ScrollView {
-                        LazyVGrid(columns: columns, spacing: KubusSpacing.sm) {
-                            ForEach(store.resources, id: \.identifier) { resource in
-                                let item = KubusAttachmentItem(resource: resource)
-                                Button {
-                                    selectedAttachment = item
-                                } label: {
-                                    AttachmentThumbnail(
-                                        item: item,
-                                        accessToken: store.activeAccessToken,
-                                        activeHost: store.activeHost,
-                                        height: 120
-                                    )
-                                }
-                                .buttonStyle(.plain)
+        Group {
+            if store.resources.isEmpty {
+                ContentUnavailableView(
+                    "No Attachments",
+                    systemImage: "photo.on.rectangle.angled",
+                    description: Text("Images and files attached to your memos will appear here.")
+                )
+            } else {
+                ScrollView {
+                    LazyVGrid(columns: columns, spacing: KubusSpacing.sm) {
+                        ForEach(store.resources, id: \.identifier) { resource in
+                            let item = KubusAttachmentItem(resource: resource)
+                            Button {
+                                selectedAttachment = item
+                            } label: {
+                                AttachmentThumbnail(
+                                    item: item,
+                                    accessToken: store.activeAccessToken,
+                                    activeHost: store.activeHost,
+                                    height: 120
+                                )
                             }
+                            .buttonStyle(.plain)
                         }
-                        .padding(KubusSpacing.lg)
                     }
+                    .padding(KubusSpacing.lg)
                 }
             }
-            .background(KubusColors.canvas(for: colorScheme))
-            .navigationTitle("Gallery")
-            .refreshable {
-                await store.loadResources()
-            }
-            .fullScreenCover(item: $selectedAttachment) { item in
-                AttachmentLightboxView(
-                    item: item,
-                    accessToken: store.activeAccessToken,
-                    activeHost: store.activeHost
-                )
-            }
+        }
+        .background(KubusColors.canvas(for: colorScheme))
+        .navigationTitle("Gallery")
+        .refreshable {
+            await store.loadResources()
+        }
+        .fullScreenCover(item: $selectedAttachment) { item in
+            AttachmentLightboxView(
+                item: item,
+                accessToken: store.activeAccessToken,
+                activeHost: store.activeHost
+            )
         }
     }
 }
